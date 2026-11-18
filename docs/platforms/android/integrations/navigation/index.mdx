@@ -78,10 +78,7 @@ import androidx.navigation.Navigation;
 import io.sentry.android.navigation.SentryNavigationListener;
 
 private final NavController navController = Navigation.findNavController(this, R.id.nav_host);
-private final SentryNavigationListener navListener = new SentryNavigationListener(
-  /* enableNavigationBreadcrumbs = */ true,
-  /* enableNavigationTracing = */ true
-);
+private final SentryNavigationListener sentryNavListener = new SentryNavigationListener();
 
 @Override
 protected void onResume() {
@@ -376,17 +373,21 @@ SentryAndroid.init(this) { options ->
 
 ## Navigation 3
 
+{/* TODO: Replace TBD with the first SDK release containing SerialName and unknown_entry_reason before publishing. */}
+
 <Alert>
 
 Navigation 3 support is available in `sentry-android-navigation3` `8.60.0` and later.
 
-Review [Supported Setups](#supported-setups) and [Limitations](#limitations) before configuring `SentryNavEffect`.
+`BackStackEntryMapper.SerialName` and the `unknown_entry_reason` fields are available in `sentry-android-navigation3` `TBD` or later. The examples below use `SerialName`.
+
+`SentryNavEffect` tracks the top entry of one back stack. Multiple effects are supported only in certain Activity and Fragment setups. Review [Supported Setups](#supported-setups) and [Limitations](#limitations) before installing.
 
 </Alert>
 
-Android's [Navigation 3 library](https://developer.android.com/guide/navigation/navigation-3) expects apps to manage their own back stack and to push and pop entries in order to navigate. `SentryNavEffect` instruments the back stack passed to your `NavDisplay`. By default, every time the top of the back stack changes, `SentryNavEffect` will:
+Android's [Navigation 3 library](https://developer.android.com/guide/navigation/navigation-3) expects apps to manage their own back stack and to push and pop entries in order to navigate. `SentryNavEffect` instruments the back stack passed to a `NavDisplay`. By default, every time the top of the back stack changes, `SentryNavEffect` will:
 
-- start a new navigation transaction and binds it to the current [Sentry scope](https://docs.sentry.io/platforms/android/enriching-events/scopes/)<sup>†</sup>
+- start a new navigation transaction and bind it to the current [Sentry scope](https://docs.sentry.io/platforms/android/enriching-events/scopes/)<sup>†</sup>
 - emit a breadcrumb
 - update the currently tracked screen name
 - record the latest 5 entries from the back stack as event context
@@ -402,7 +403,7 @@ See [Customize Nav3 Options](#customize-nav3-options) to learn how to modify tho
 
 Install the Android SDK and add the `sentry-android-navigation3` library:
 
-At runtime, this integration requires Compose UI `1.7` or later, or `lifecycle-runtime-compose` `2.8.3` or later.
+Navigation 3 requires Compose `1.8` or later, which already provides `lifecycle-runtime-compose`. You don't need to add a separate lifecycle dependency for this integration.
 
 ```groovy {filename:build.gradle}
 dependencies {
@@ -420,14 +421,24 @@ dependencies {
 
 ### Configure
 
-To use `SentryNavEffect`, add it to the composable that owns your `NavDisplay` and pass your back stack to both:
+#### Basic Setup
+
+To use `SentryNavEffect`, add it to the composable that owns the `NavDisplay` you want to pair it with and pass your back stack to both:
 
 ```kotlin
+import androidx.compose.runtime.Composable
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryNavEffect
+import io.sentry.compose.navigation3.SentryNavOptions
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+
+@Serializable
+@SerialName("Home")
+data object Home : NavKey
 
 @Composable
 fun AppNavigation() {
@@ -435,18 +446,13 @@ fun AppNavigation() {
   val backStack = rememberNavBackStack(Home)
 
   // Place SentryNavEffect in the same composable as your NavDisplay and call the
-  // effect first. Provide a BackStackEntryMapper with the values you want to
-  // show up in Sentry. Omit PII and other sensitive info.
+  // effect first.
   SentryNavEffect(
     backStack = backStack,
-    backStackEntryMapper = { entry ->
-      when (entry) {
-        is Home -> SentryBackStackEntry("Home")
-        is ProductDetail ->
-          SentryBackStackEntry("ProductDetail", mapOf("product_id" to entry.productId))
-        ...
-      }
-    }
+    // Choose the BackStackEntryMapper that best fits your needs.
+    backStackEntryMapper = BackStackEntryMapper.SerialName,
+    // Update nav options to match your preferences, or use the default settings.
+    options = SentryNavOptions(),
   )
 
   // Configure your NavDisplay like usual.
@@ -459,15 +465,13 @@ fun AppNavigation() {
 
 **Note:** Be sure to call `SentryNavEffect` before `NavDisplay` so the effect's transaction-creating machinery can be set up before any spans are produced by the initial nav destination. Otherwise, initial destination spans may be lost or parented under the wrong transaction.
 
-Provide a `BackStackEntryMapper` that maps each entry in your back stack to the name and optional arguments you want displayed in Sentry. Keep names stable and arguments lightweight and performant. Avoid using `::class.simpleName` or anything else that R8 will obfuscate.
+If you use `NavDisplay(entries = ...)` or `NavDisplay(sceneState = ...)`, pass `SentryNavEffect` the original back stack used to build the entries. Mistakenly passing a `NavEntry` list to `SerialName` will record every destination as `/unknown`.
 
-<Alert>
+#### Choose an Appropriate BackStackEntryMapper
 
-Values returned from `BackStackEntryMapper` are **not** scrubbed by the Sentry SDK of PII or other potentially sensitive information before being sent to Sentry. Only return names and arguments known to be safe, or sanitize them yourself in your `BackStackEntryMapper`.
+`BackStackEntryMapper` maps each back stack entry to a screen name and optional arguments. See [Mapping Screen Names and Arguments](#mapping-screen-names-and-arguments) to choose and customize your mapper.
 
-</Alert>
-
-### Customize Nav3 Options
+#### Customize Nav3 Options
 
 Use `SentryNavOptions` to disable breadcrumbs or transactions, or to limit how much of the back stack Sentry stores with captured events.
 
@@ -487,7 +491,7 @@ SentryNavEffect(
 )
 ```
 
-If you want to turn screen names on or off, configure the main SDK options when you initialize the Sentry SDK:
+If you want to turn screen names on or off, configure the main SDK options when you initialize the Sentry Android SDK:
 
 ```kotlin
 import io.sentry.android.core.SentryAndroid
@@ -497,11 +501,11 @@ SentryAndroid.init(this) { options ->
 }
 ```
 
-### Verify
+### Verify Your Setup
 
-The snippet below defines `Home` and `ProductDetail` routes and a composable for displaying them. It adds both routes to an in-memory back stack and captures a message from the `ProductDetail` destination so you can verify the navigation data the Sentry SDK emits.
+You can use the snippet below to help verify your Sentry Nav3 setup. It defines `Home` and `ProductDetail` routes and a composable for displaying them. It adds both routes to an in-memory back stack and captures a message from the `ProductDetail` destination so you can check the navigation data the Sentry Android SDK emits.
 
-The snippet assumes the default `SentryNavOptions`. Screen names additionally require screen tracking to be enabled.
+This example uses a custom mapper to capture the test product ID and delegates other entries to the built-in `SerialName` mapper. The snippet assumes the default `SentryNavOptions`. Screen names additionally require screen tracking to be enabled.
 
 ```kotlin
 import androidx.compose.material3.Button
@@ -514,12 +518,19 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import io.sentry.Sentry
+import io.sentry.compose.navigation3.BackStackEntryMapper
 import io.sentry.compose.navigation3.SentryBackStackEntry
 import io.sentry.compose.navigation3.SentryNavEffect
 import kotlinx.coroutines.delay
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 
+@Serializable
+@SerialName("Home")
 data object Home : NavKey
 
+@Serializable
+@SerialName("ProductDetail")
 data class ProductDetail(val productId: String) : NavKey
 
 @Composable
@@ -528,14 +539,13 @@ fun AppNavigation() {
 
   SentryNavEffect(
     backStack = backStack,
-    backStackEntryMapper = { entry ->
+    backStackEntryMapper = BackStackEntryMapper<Any> { entry ->
       when (entry) {
-        is Home -> SentryBackStackEntry("Home")
         is ProductDetail -> SentryBackStackEntry(
-          name = "ProductDetail",
+          name = ProductDetail.serializer().descriptor.serialName,
           arguments = mapOf("product_id" to entry.productId),
         )
-        else -> null
+        else -> BackStackEntryMapper.SerialName.map(entry)
       }
     },
   )
@@ -595,36 +605,171 @@ Tap **Open product detail**, then **Send test message**. In Sentry, open the eve
 
 ![ProductDetail navigation transaction with its child span and product_id argument](./img/nav-transaction.png)
 
-### Using kotlinx.serialization
+### Mapping Screen Names and Arguments
 
-If your Nav3 back stack uses `@Serializable` keys, you can use [Kotlin serialization](https://kotlinlang.org/docs/serialization.html) to produce stable entry names. For performance reasons, don't serialize keys in their entirety as `arguments` if they might be large, deeply nested, or contain PII or other sensitive information.
+Choose a `BackStackEntryMapper` to control the screen names and arguments Sentry records for each entry in your back stack. Use the built-in `SerialName` mapper for names without arguments, or define a custom mapper to select your own names and arguments.
+
+| Mapper                            | What Sentry Records                                                                                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BackStackEntryMapper.SerialName` | The entry's [serial name](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization.descriptors/-serial-descriptor/serial-name.html), without arguments |
+| A custom `BackStackEntryMapper`   | The name and arguments you specify                                                                                                                                                              |
+
+`SerialName` is compatible with non-generic back stack entry types annotated directly with `@Serializable` and `kotlinx-serialization-core` `1.7.3` or later. The integration uses the `kotlinx-serialization-core` dependency provided by your app's Navigation 3 library. Entries that can't be mapped appear as `/unknown`. See [Troubleshooting Back Stack Mapping](#troubleshooting-back-stack-mapping) for more details.
+
+#### Screen Names
+
+`SerialName` uses the [`SerialDescriptor.serialName`](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization.descriptors/-serial-descriptor/serial-name.html) from the entry type's serializer. For compiler-generated serializers, this is the type's `@SerialName`, or its fully qualified name if no annotation is present. Use explicit `@SerialName` annotations for readable destination names that remain unchanged if you rename or move types.
+
+For custom mappers, keep names stable and avoid `::class.simpleName`, which R8 obfuscates.
+
+**Note:** Enum constants share the enum's destination name. Classes using the same custom serializer share its descriptor's serial name, even if they have different `@SerialName` annotations. Use a custom `BackStackEntryMapper` to distinguish these destinations.
+
+#### Choosing Which Arguments to Send
+
+`BackStackEntryMapper.SerialName` records screen names for each of your back stack entries, but it doesn't map their properties to Sentry arguments.
+
+To capture arguments, use a custom mapper. Keep arguments safe and lightweight, especially when entries are large or deeply nested.
+
+<Alert>
+
+Custom mappers are responsible for scrubbing their own names and arguments. Only return values known to be safe. Neither `sendDefaultPii` nor `dataCollection` changes what mappers return.
+
+</Alert>
+
+For example, given these entry types:
 
 ```kotlin
 import androidx.navigation3.runtime.NavKey
-import io.sentry.compose.navigation3.BackStackEntryMapper
-import io.sentry.compose.navigation3.SentryBackStackEntry
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 @Serializable
-@SerialName("Home")
-data class Home(val userName: String) : NavKey
+enum class Source {
+  SEARCH,
+  DEEP_LINK,
+}
 
 @Serializable
-@SerialName("ProductDetail")
-data class ProductDetail(val userName: String, val productId: String) : NavKey
+@SerialName("Cart")
+data class Cart(
+  val cartId: String,
+  val source: Source,
+  val userEmail: String,
+  val authToken: String,
+) : NavKey
+```
 
-val backStackItemMapper = BackStackEntryMapper<NavKey> { entry ->
+You can use a custom mapper to capture only the safe subset of `Cart`'s properties as arguments. Entries that don't have properties or don't need to be special-cased can be delegated to `SerialName`:
+
+```kotlin
+import io.sentry.compose.navigation3.BackStackEntryMapper
+import io.sentry.compose.navigation3.SentryBackStackEntry
+
+val mapper = BackStackEntryMapper<Any> { entry ->
   when (entry) {
-    is Home -> SentryBackStackEntry(Home.serializer().descriptor.serialName)
-    is ProductDetail -> SentryBackStackEntry(
-      name = ProductDetail.serializer().descriptor.serialName,
-      arguments = mapOf("product_id" to entry.productId)
+    // Special-case any entries with sensitive info.
+    is Cart -> SentryBackStackEntry(
+      name = Cart.serializer().descriptor.serialName,
+      arguments = mapOf("cartId" to entry.cartId, "source" to entry.source),
     )
-    ...
+
+    // Consider falling back to a built-in mapper for the rest.
+    else -> BackStackEntryMapper.SerialName.map(entry)
   }
 }
 ```
+
+#### Troubleshooting Back Stack Mapping
+
+##### Unknown Destination Names
+
+When a `BackStackEntryMapper` can't name an entry, Sentry records `/unknown` as the destination name along with an `unknown_entry_reason`.
+
+The following `unknown_entry_reason`s apply to all back stack mappers, whether custom or built-in:
+
+| Reason           | Meaning                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `unmapped`       | The mapper returned `null` for the entry. Return a `SentryBackStackEntry` to name the entry. |
+| `mapping_failed` | The mapper threw. Fix the exception in the mapper.                                           |
+| `blank_name`     | The mapper returned a blank name. Return a non-blank name. (Arguments are still recorded.)   |
+
+The following reasons are specific to the built-in `SerialName` mapper:
+
+| Reason                          | Meaning                                                                                                                         |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `entry_not_annotated`           | The entry type isn't directly annotated with `@Serializable`.                                                                   |
+| `generic_entry_type`            | The entry type has type parameters.<sup>†</sup>                                                                                 |
+| `kotlinx_serialization_version` | The `kotlinx-serialization-core` dependency was missing at runtime or its version was incompatible with the Sentry Android SDK. |
+| `serializer_not_found`          | No serializer was found for the entry's type, for example because R8 removed information needed for lookup.                     |
+| `serializer_access_threw`       | An exception was thrown while trying to read the class's annotations, serializer, or descriptor.                                |
+
+<small>
+  † Generic entry classes need serializers for their type arguments, but type
+  erasure prevents built-in mappers from reliably recovering those arguments at
+  runtime.
+</small>
+
+`SerialName` returns `null` for entries it can't name; Sentry displays them as `/unknown`. For more detail, enable the SDK's [`debug`](/platforms/android/configuration/options/#debug) option. The first entry of each type that the built-in mapper can't name logs a warning. The fixes below cover the serialization-related reasons.
+
+##### A Custom Mapper Reports `unmapped` Instead of a More Specific Reason
+
+If your custom mapper delegates to `SerialName`, call it on the same thread as the custom mapper. When both return `null`, Sentry preserves `SerialName`'s failure reason. Delegating on another thread loses that reason, so Sentry records `unmapped`.
+
+If your custom mapper returns a fallback name, Sentry records that name without an `unknown_entry_reason`.
+
+##### Custom Arguments Are Dropped
+
+Arguments that are cyclic, too deeply nested, too large, or contain map keys that stringify to the same value are dropped. The `dropped_by_sentry` field in the entry's arguments identifies the reason, such as `duplicate_key`.
+
+**To fix:** Return fewer or smaller arguments, reduce nesting, remove cycles, or ensure map keys have distinct string representations, depending on the reported drop reason.
+
+##### The Entry Type Isn't `@Serializable` or Is Generic
+
+`entry_not_annotated` means the built-in mapper didn't find `@Serializable` on the entry type. This includes types kotlinx.serialization can serialize without the annotation, such as `String`, `List`, and unannotated enums. **To fix:** Annotate the type itself with `@Serializable`, or name it with a custom `BackStackEntryMapper`.
+
+`generic_entry_type` means the entry class has type parameters. Generic classes, such as `SettingsScreen<T>`, need serializer type arguments that can't be recovered at runtime. R8's default rules preserve the generic signature, so minified builds also report `generic_entry_type`. If your app's R8 rules remove the signature, these entries may report `serializer_not_found` instead. **To fix:** Use a custom mapper that names these entries explicitly.
+
+`SerialName` doesn't name types made serializable through a custom annotation marked [`@MetaSerializable`](https://kotlinlang.org/api/kotlinx.serialization/kotlinx-serialization-core/kotlinx.serialization/-meta-serializable/). **To fix:** Use a custom mapper that takes the name from the serializer, such as `MyRoute.serializer().descriptor.serialName`.
+
+##### The Entry's Serializer Throws
+
+`serializer_access_threw` means reading the entry type's annotations, serializer, or descriptor threw. For example, a custom serializer's initializer may throw, or a class it needs may be missing. Only entries of that type are affected.
+
+**To fix:** Use the logged error to correct the serializer or restore a missing dependency. Alternatively, use a custom mapper that supplies names and arguments without calling the failing serializer.
+
+##### The Entry Type Has a Named Companion Object, and the App Uses R8
+
+`serializer_not_found` often occurs only in minified release builds, when R8 removes information needed for serializer lookup. With `kotlinx-serialization-core` older than `1.10.0`, entry classes with named companion objects, such as `companion object Factory`, may be named in unminified debug builds but appear as `/unknown` in minified release builds. Whether this occurs depends on the `kotlinx-serialization-core` version and R8 mode.
+
+**To fix:** Upgrade `kotlinx-serialization-core` to `1.10.0` or later, or add its [named-companion rules](https://github.com/Kotlin/kotlinx.serialization#android) to `proguard-rules.pro`. Replace the example class names with your serializable classes that have named companions:
+
+```proguard {filename:proguard-rules.pro}
+-keepattributes InnerClasses
+
+-if @kotlinx.serialization.Serializable class
+com.example.HasNamedCompanion,
+com.example.HasNamedCompanion2
+{
+    static **$* *;
+}
+-keepnames class <1>$$serializer {
+    static <1>$$serializer INSTANCE;
+}
+
+# R8 full mode also needs this rule.
+-keepclasseswithmembers, allowshrinking, allowobfuscation, allowaccessmodification class
+com.example.HasNamedCompanion,
+com.example.HasNamedCompanion2
+{
+    *;
+}
+```
+
+##### `kotlinx-serialization-core` Is Missing or Incompatible
+
+`SerialName` requires `kotlinx-serialization-core` `1.7.3` or later. If the mapper can't initialize because the library is missing or incompatible, every entry is recorded as `/unknown` with the reason `kotlinx_serialization_version`, and the SDK logs a warning. If reading one entry type's serializer fails, only that type is affected and its reason is `serializer_access_threw`.
+
+**To fix:** Ensure `kotlinx-serialization-core` is available at runtime with version `1.7.3` or later. If your app already meets that minimum, upgrade the Sentry Android SDK. If you're already on the latest Sentry Android SDK, [open an issue](https://github.com/getsentry/sentry-java/issues/new/choose). As a workaround, use a custom `BackStackEntryMapper` until the incompatibility is resolved.
 
 ### Supported Setups
 
