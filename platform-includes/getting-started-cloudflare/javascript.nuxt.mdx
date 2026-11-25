@@ -7,18 +7,18 @@
 
 ## Install
 
-Run the command for your preferred package manager to add the Sentry SDK to your application:
+Run the command for your preferred package manager to add the Sentry Nuxt and Cloudflare SDKs to your application:
 
 ```bash {tabTitle:npm}
-npm install @sentry/nuxt --save
+npm install @sentry/nuxt @sentry/cloudflare --save
 ```
 
 ```bash {tabTitle:yarn}
-yarn add @sentry/nuxt
+yarn add @sentry/nuxt @sentry/cloudflare
 ```
 
 ```bash {tabTitle:pnpm}
-pnpm add @sentry/nuxt
+pnpm add @sentry/nuxt @sentry/cloudflare
 ```
 
 ## Configure
@@ -106,41 +106,57 @@ export default defineNuxtConfig({
   platform="javascript.cloudflare"
 />
 
-#### Add the Nitro Plugin
+#### Add the Sentry Cloudflare Config File
 
-<Alert level="warning" title="Important">
-  If you have an existing `sentry.server.config.ts` file, delete it, as it will
-  conflict with the Cloudflare setup.
-</Alert>
-
-To enable Sentry for your Nuxt app on Cloudflare, create a new file in `server/plugins` and add the code below to it.
+Add a `sentry.cloudflare.config.ts` file to the root of your project, next to `nuxt.config.ts`. With a Cloudflare Nitro preset, the Sentry Nuxt module wraps your Worker with `withSentry` and uses the default export of this file as the SDK options. This requires `@sentry/nuxt` version `11.18.0` or later.
 
 The snippet also turns on:
 
 - Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
 
-```TypeScript {filename:server/plugins/sentry-cloudflare-plugin.ts}
-import { sentryCloudflareNitroPlugin } from '@sentry/nuxt/module/plugins'
+```typescript {filename:sentry.cloudflare.config.ts}
+import { defineCloudflareOptions } from "@sentry/cloudflare";
 
-export default defineNitroPlugin(sentryCloudflareNitroPlugin({
-  dsn: '___PUBLIC_DSN___',
+export default defineCloudflareOptions({
+  dsn: "___PUBLIC_DSN___",
+
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of spans for tracing.
+  // We recommend reducing this value in production.
   tracesSampleRate: 1.0,
-}))
+});
 ```
 
-Or, if you need access to `nitroApp`:
+Or, if you need a secret or variable of the Worker `env`:
 
-```TypeScript {filename:server/plugins/sentry-cloudflare-plugin.ts}
-import { sentryCloudflareNitroPlugin } from '@sentry/nuxt/module/plugins'
+```typescript {filename:sentry.cloudflare.config.ts}
+import { defineCloudflareOptions } from "@sentry/cloudflare";
 
-export default defineNitroPlugin(sentryCloudflareNitroPlugin((nitroApp: NitroApp) => {
-  // You can access `nitroApp` here if needed
-  return {
-    dsn: '___PUBLIC_DSN___',
-    tracesSampleRate: 1.0,
-  }
-}))
+export default defineCloudflareOptions((env) => ({
+  dsn: env.SENTRY_DSN,
+  tracesSampleRate: 1.0,
+}));
 ```
+
+With a Cloudflare preset, the SDK doesn't use `sentry.server.config.ts`. Keep this file only if you also build your app for a Node.js server.
+
+<Alert>
+  `nuxt dev` doesn't run your Worker, so the server side of your app doesn't
+  send data to Sentry in development. To test the server side, build your app
+  and run the build locally with Wrangler.
+</Alert>
+
+<Expandable title="Are you still using the sentryCloudflareNitroPlugin?">
+
+`sentryCloudflareNitroPlugin` is deprecated since version `11.18.0`. It doesn't create middleware, storage, cache, or database spans. To migrate to the config file:
+
+1. Update `@sentry/nuxt` to version `11.18.0` or later, and install `@sentry/cloudflare` with the same version.
+2. Move the options from the plugin into `sentry.cloudflare.config.ts`. If you passed a function to the plugin, the function now gets the Worker `env` instead of `nitroApp`.
+3. Delete the plugin file from `server/plugins`. If you keep it, the plugin does nothing and logs a warning.
+
+If you can't update yet, follow the [setup with the Nitro plugin](/platforms/javascript/guides/nuxt/manual-setup/cloudflare__v10.x/).
+
+</Expandable>
 
 ### Add Readable Stack Traces With Source Maps
 
@@ -186,10 +202,25 @@ To remove all source maps from the build output, set [`sourcemaps.delete: true`]
 
 ### Control the Data You Send to Sentry
 
-<PlatformContent
-  includePath="getting-started-data-collection"
-  platform="javascript.cloudflare"
-/>
+By default, the SDK sends the user's IP address and other data like HTTP bodies and URL query parameters.
+This will give you rich debugging context.
+
+The SDK always filters sensitive values whose keys match a built-in denylist, such as `auth` or `password`, and sends `[Filtered]` instead.
+
+To send less data, turn off the categories you don't need in the `dataCollection` option.
+For the full list of categories and their defaults, <PlatformLink to="/configuration/options/#dataCollection">see the `dataCollection` options</PlatformLink>.
+
+```typescript {filename:sentry.cloudflare.config.ts} {5-8}
+import { defineCloudflareOptions } from "@sentry/cloudflare";
+
+export default defineCloudflareOptions({
+  dsn: "___PUBLIC_DSN___",
+  dataCollection: {
+    userInfo: false,
+    // other categories
+  },
+});
+```
 
 ## Send Logs
 
