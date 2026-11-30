@@ -43,7 +43,7 @@ using Sentry;
 
 var transaction = SentrySdk.StartTransaction("operation-name", "category");
 var span = transaction.StartChild("category", "operation-name");
-span.SetExtra("key", value);
+span.SetData("key", value);
 // ... your code ...
 span.Finish();
 transaction.Finish();
@@ -142,8 +142,8 @@ $spanContext = \Sentry\Tracing\SpanContext::make()
 var transaction = SentrySdk.StartTransaction("checkout-flow", "user.action");
 SentrySdk.ConfigureScope(scope => scope.Transaction = transaction);
 
-transaction.SetExtra("cart.itemCount", 3);
-transaction.SetExtra("user.tier", "premium");
+transaction.SetData("cart.itemCount", 3);
+transaction.SetData("user.tier", "premium");
 
 await ValidateCart();
 await ProcessPayment();
@@ -273,14 +273,14 @@ $spanContext = \Sentry\Tracing\SpanContext::make()
 var transaction = SentrySdk.StartTransaction("shipping-rates-api", "http.client");
 SentrySdk.ConfigureScope(scope => scope.Transaction = transaction);
 
-transaction.SetExtra("http.url", "api.shipper.com/rates");
-transaction.SetExtra("request.itemCount", items.Count);
+transaction.SetData("http.url", "api.shipper.com/rates");
+transaction.SetData("request.itemCount", items.Count);
 
 var stopwatch = Stopwatch.StartNew();
 var response = await httpClient.GetAsync("https://api.shipper.com/rates");
 
-transaction.SetExtra("http.status_code", (int)response.StatusCode);
-transaction.SetExtra("response.timeMs", stopwatch.ElapsedMilliseconds);
+transaction.SetData("http.status_code", (int)response.StatusCode);
+transaction.SetData("response.timeMs", stopwatch.ElapsedMilliseconds);
 transaction.Finish();
 ```
 
@@ -400,12 +400,12 @@ $results = \Sentry\trace(function () use ($dashboardQuery) {
 var transaction = SentrySdk.StartTransaction("load-user-dashboard", "db.query");
 SentrySdk.ConfigureScope(scope => scope.Transaction = transaction);
 
-transaction.SetExtra("db.system", "postgres");
-transaction.SetExtra("query.type", "aggregation");
-transaction.SetExtra("query.dateRange", "30d");
+transaction.SetData("db.system", "postgres");
+transaction.SetData("query.type", "aggregation");
+transaction.SetData("query.dateRange", "30d");
 
 var results = await database.QueryAsync(dashboardQuery);
-transaction.SetExtra("result.rowCount", results.Count);
+transaction.SetData("result.rowCount", results.Count);
 transaction.Finish();
 ```
 
@@ -541,19 +541,19 @@ public async Task ProcessEmailDigest(Job job)
     var transaction = SentrySdk.StartTransaction($"job:{job.Type}", "queue.process");
     SentrySdk.ConfigureScope(scope => scope.Transaction = transaction);
 
-    transaction.SetExtra("job.id", job.Id);
-    transaction.SetExtra("job.type", "email-digest");
-    transaction.SetExtra("queue.name", "notifications");
+    transaction.SetData("job.id", job.Id);
+    transaction.SetData("job.type", "email-digest");
+    transaction.SetData("queue.name", "notifications");
 
     var users = await GetDigestRecipients();
-    transaction.SetExtra("job.recipientCount", users.Count);
+    transaction.SetData("job.recipientCount", users.Count);
 
     foreach (var user in users)
     {
         await SendDigest(user);
     }
 
-    transaction.SetExtra("job.status", "completed");
+    transaction.SetData("job.status", "completed");
     transaction.Finish();
 }
 ```
