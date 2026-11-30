@@ -32,9 +32,10 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v4
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version-file: 'package.json'
 
@@ -42,7 +43,7 @@ jobs:
         id: changed
         run: |
           FILES=$(git diff --name-only --diff-filter=AMR \
-            origin/${{ github.base_ref }}...HEAD \
+            origin/${GITHUB_BASE_REF}...HEAD \
             -- 'docs/**/*.md' 'docs/**/*.mdx' \
                'develop-docs/**/*.md' 'develop-docs/**/*.mdx' \
                'includes/**/*.md' 'includes/**/*.mdx' \
@@ -198,8 +199,11 @@ jobs:
           steps.lint.outputs.exit_code != '0' &&
           !(steps.lint.outputs.exit_code == '1' && steps.lint.outputs.has_results == 'true')
         run: |
-          echo "::error::Trailing slash linter did not complete (exit code '${{ steps.lint.outputs.exit_code }}', results parsed: '${{ steps.lint.outputs.has_results }}'). See the log above."
+          echo "::error::Trailing slash linter did not complete (exit code '${LINT_EXIT_CODE}', results parsed: '${LINT_HAS_RESULTS}'). See the log above."
           exit 1
+        env:
+          LINT_EXIT_CODE: ${{ steps.lint.outputs.exit_code }}
+          LINT_HAS_RESULTS: ${{ steps.lint.outputs.has_results }}
 
       - name: Success
         if: steps.lint.outputs.exit_code == '0'

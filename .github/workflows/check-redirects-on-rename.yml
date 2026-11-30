@@ -20,18 +20,21 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v4
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version-file: 'package.json'
 
       - name: Set up git for diff
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          git fetch origin ${{ github.event.pull_request.base.ref }}:${{ github.event.pull_request.base.ref }}
-          echo "GITHUB_BASE_REF=${{ github.event.pull_request.base.ref }}" >> $GITHUB_ENV
-          echo "GITHUB_BASE_SHA=$(git rev-parse origin/${{ github.event.pull_request.base.ref }})" >> $GITHUB_ENV
-          echo "GITHUB_SHA=${{ github.event.pull_request.head.sha }}" >> $GITHUB_ENV
+          git fetch origin "$GITHUB_BASE_REF:$GITHUB_BASE_REF"
+          echo "GITHUB_BASE_SHA=$(git rev-parse "origin/$GITHUB_BASE_REF")" >> $GITHUB_ENV
+          echo "GITHUB_SHA=$HEAD_SHA" >> $GITHUB_ENV
 
       - name: Run redirect validation
         id: validate
@@ -62,12 +65,10 @@ jobs:
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VALIDATION_RESULT: ${{ steps.validate.outputs.validation_result }}
         with:
           script: |
-            // Use toJSON() to safely escape the JSON string for JavaScript interpolation
-            // toJSON() will JSON-encode the string, so we need to parse it once to get the original JSON string,
-            // then parse again to get the actual object
-            const validationResultJsonString = ${{ toJSON(steps.validate.outputs.validation_result) }};
+            const validationResultJsonString = process.env.VALIDATION_RESULT;
             let validationResult;
             try {
               // First parse: convert from JSON-encoded string to original JSON string
