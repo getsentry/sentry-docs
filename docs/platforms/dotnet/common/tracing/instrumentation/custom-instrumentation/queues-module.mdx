@@ -27,8 +27,8 @@ var connection = MyCustomQueue.Connect();
 var queue = "messages";
 var message = "Hello World!";
 var messageId = "abc123";
-var sentryTrace = SentrySdk.getTraceHeader()?.ToString();
-var baggage = SentrySdk.getBaggage()?.ToString();
+var sentryTrace = SentrySdk.GetTraceHeader()?.ToString();
+var baggage = SentrySdk.GetBaggage()?.ToString();
 
 // Create transaction
 var transaction = SentrySdk.StartTransaction(
@@ -43,9 +43,9 @@ var span = transaction.StartChild(
 );
 
 // Set span data
-span.SetExtra("messaging.message.id", messageId);
-span.SetExtra("messaging.destination.name", queue);
-span.SetExtra("messaging.message.body.size", Encoding.UTF8.GetByteCount(message));
+span.SetData("messaging.message.id", messageId);
+span.SetData("messaging.destination.name", queue);
+span.SetData("messaging.message.body.size", Encoding.UTF8.GetByteCount(message));
 
 // Publish the message to the queue (including current time stamp)
 var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
@@ -76,7 +76,7 @@ To start capturing performance metrics, use the `transaction.StartChild()` funct
 
 Your `queue.process` span must exist inside a transaction in order to be recognized as a consumer span. If you are using a supported framework, the transaction is created by the integration. If you use plain C#, you can start a new one using `SentrySdk.StartTransaction()`.
 
-Use `SentrySdk.ContinueTrace()` to connect your consumer spans to their associated producer spans, and `span.SetExtra()` to mark the trace of your message as success or failed.
+Use `SentrySdk.ContinueTrace()` to connect your consumer spans to their associated producer spans, and `span.Status` to mark the trace of your message as success or failed.
 
 
 ```csharp
@@ -105,11 +105,11 @@ var span = transaction.StartChild(
 );
 
 // Set span data
-span.SetExtra("messaging.message.id", message["message_id"]);
-span.SetExtra("messaging.destination.name", queue);
-span.SetExtra("messaging.message.body.size", Encoding.UTF8.GetByteCount(message["body"]));
-span.SetExtra("messaging.message.receive.latency", latency.TotalMilliseconds);
-span.SetExtra("messaging.message.retry.count", 0);
+span.SetData("messaging.message.id", message["message_id"]);
+span.SetData("messaging.destination.name", queue);
+span.SetData("messaging.message.body.size", Encoding.UTF8.GetByteCount(message["body"]));
+span.SetData("messaging.message.receive.latency", latency.TotalMilliseconds);
+span.SetData("messaging.message.retry.count", 0);
 
 try
 {
