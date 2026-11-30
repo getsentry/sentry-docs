@@ -113,7 +113,7 @@ The SDK applies the defaults below when a field isn't configured. Explicit setti
 | `httpHeaders.request`\*  | `KeyValueCollectionBehavior` | `DENY_LIST`    | Collects request headers and filters sensitive values.                                                                                    |
 | `httpHeaders.response`\* | `KeyValueCollectionBehavior` | `DENY_LIST`    | Collects response headers and filters sensitive values.                                                                                   |
 | `httpBodies`             | `Set<HttpBodyType>`          | all body types | Collects supported incoming and outgoing request and response bodies. An empty set disables body content collection.                      |
-| `urlQueryParams`\*       | `KeyValueCollectionBehavior` | `DENY_LIST`    | Collects URL query parameters and filters sensitive values.                                                                               |
+| `urlQueryParams`\*       | `KeyValueCollectionBehavior` | `DENY_LIST`    | Collects URL query and fragment parameters and filters sensitive values.                                                                  |
 | `graphql.document`       | `boolean`                    | `true`         | Collects GraphQL documents.                                                                                                               |
 | `graphql.variables`      | `boolean`                    | `true`         | Collects GraphQL variables.                                                                                                               |
 | `databaseQueryData`      | `boolean`                    | `true`         | Collects supported database query data.                                                                                                   |
@@ -128,6 +128,8 @@ The `cookies`, `httpHeaders.request`, `httpHeaders.response`, and `urlQueryParam
 - `OFF` (`KeyValueCollectionBehavior.off()`): Don't collect the category.
 - `DENY_LIST` (`KeyValueCollectionBehavior.denyList(...)`): Collect values except those matching the built-in sensitive list or additional configured terms. The no-argument constructor uses this mode without custom terms.
 - `ALLOW_LIST` (`KeyValueCollectionBehavior.allowList(...)`): Include plaintext values only for keys that match configured terms and don't match the built-in sensitive list. Sensitive values are always replaced with `"[Filtered]"`.
+
+`urlQueryParams` applies the selected mode to query strings and URL fragments. The SDK preserves fragment text that isn't a key-value pair in `DENY_LIST` and `ALLOW_LIST` modes. `OFF` omits the full query string and fragment.
 
 Matching is partial and case-insensitive. The built-in terms are `auth`, `token`, `secret`, `password`, `passwd`, `pwd`, `key`, `jwt`, `bearer`, `sso`, `saml`, `csrf`, `xsrf`, `credentials`, `session`, `sid`, and `identity`. Filtered values are replaced with `"[Filtered]"`. Custom deny-list terms extend the built-in list rather than replacing it.
 

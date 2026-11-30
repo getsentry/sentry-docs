@@ -51,7 +51,13 @@ Sentry.init(
 
 The old header filtering also omitted headers such as `X-Forwarded-For`, `X-Real-IP`, and `Remote-Addr`. The default Data Collection deny list filters credential and secret values, but not these identifying headers. To collect headers while continuing to filter them, add `forwarded`, `-ip`, `remote-`, `via`, and `-user` to a custom deny list.
 
-`DataCollection.forceDataCollection()` has also been removed because the defaults now apply automatically. For Logback, use `includeUnencodedMessage` to control whether events include the original message template and parameters when an encoder is configured. OpenTelemetry-derived HTTP headers now follow `dataCollection.httpHeaders.request`.
+`DataCollection.forceDataCollection()` has also been removed because the defaults now apply automatically. For Logback, use `includeUnencodedMessage` to control whether events include the original message template and parameters when an encoder is configured. OpenTelemetry-derived HTTP headers are controlled by OpenTelemetry capture configuration, not Data Collection. Known security cookies remain filtered; use `beforeSendTransaction` for additional scrubbing.
+
+## Review URL Fragment Filtering
+
+Version 9 applies `dataCollection.urlQueryParams` to URL fragments collected by supported HTTP integrations. Previously, URL fragments passed through unchanged.
+
+The default `DENY_LIST` mode filters sensitive key-value pairs while preserving plain anchors and hash-route paths. `OFF` now removes both the query string and the full URL fragment. Configure `urlQueryParams` explicitly if you need different behavior.
 
 ## Removed Hub APIs
 
