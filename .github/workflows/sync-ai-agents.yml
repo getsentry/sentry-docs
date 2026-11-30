@@ -1,0 +1,82 @@
+name: Sync AI Agent User Agents
+
+on:
+  # Run weekly on Mondays at 9:30am UTC
+  schedule:
+    - cron: '30 9 * * 1'
+  # Allow manual trigger
+  workflow_dispatch:
+
+jobs:
+  sync-ai-agents:
+    runs-on: ubuntu-latest
+    name: 'Sync AI agent user agents from ai-robots-txt'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get auth token
+        id: token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
+        with:
+          app-id: ${{ vars.SENTRY_INTERNAL_APP_ID }}
+          private-key: ${{ secrets.SENTRY_INTERNAL_APP_PRIVATE_KEY }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync user agents
+        id: sync
+        run: |
+          node scripts/sync-ai-agents.mjs
+
+          if git diff --quiet; then
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+            echo "No changes detected"
+          else
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+            git diff -U0 src/data/ai-robots-txt.json | grep -E '^[+-]    "' > agent-changes.txt || true
+          fi
+
+      - name: Create Pull Request
+        if: steps.sync.outputs.has_changes == 'true'
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          git config user.email "bot@getsentry.com"
+          git config user.name "getsentry-bot"
+
+          # Create branch with timestamp to avoid collisions on same-day runs
+          branch="bot/sync-ai-agents-$(date +%Y%m%d-%H%M%S)"
+          git checkout -b "$branch"
+
+          git add src/data/ai-robots-txt.json
+          git commit -m "Sync AI agent user agents from ai-robots-txt"
+          git push --set-upstream origin "$branch"
+
+          gh pr create \
+            --title "Sync AI agent user agents from ai-robots-txt" \
+            --body "$(cat <<EOF
+          ## Summary
+
+          Automated weekly sync of [ai-robots-txt](https://github.com/ai-robots-txt/ai.robots.txt) into \`src/data/ai-robots-txt.json\`. Nothing reads this snapshot at runtime, so merging it doesn't change which agents get Markdown.
+
+          ### Changes
+
+          \`\`\`diff
+          $(cat agent-changes.txt)
+          \`\`\`
+
+          Each line shows the name and what upstream says it does.
+
+          ### Review Checklist
+
+          - [ ] Checked each added name: should it get Markdown?
+
+          Add a name to \`MARKDOWN_AGENTS\` in \`src/lib/trafficClassification.ts\` on this branch only if it fetches pages to read them for a person: an assistant answering a prompt, a coding agent, or a notebook source. Leave out search indexers, training crawlers and agents that drive a browser.
+
+          ---
+          *This PR was automatically created by the [AI Agent Sync workflow](https://github.com/getsentry/sentry-docs/actions/workflows/sync-ai-agents.yml).*
+          EOF
+          )"

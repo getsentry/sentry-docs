@@ -25,6 +25,62 @@ export const OTHER_AI_BOT_PATTERN =
   /bytespider|ccbot|applebot-extended|meta-external(?:agent|fetcher)|facebookbot|youbot|diffbot|ai2bot|amazonbot|amzn-user|mistralai-user|deepseek|duckassistbot|google-(?:agent|notebooklm|cloudvertexbot|extended)|openclaw/i;
 
 /**
+ * Agents beyond AI_AGENT_PATTERN that get Markdown for page URLs. Opt-in: each
+ * name is chosen by hand from the ai-robots-txt list (see
+ * src/data/ai-robots-txt.json and scripts/sync-ai-agents.mjs), which lists bots
+ * site owners may want to block, not clients that want Markdown.
+ *
+ * Only add clients that fetch a page to read it for a person: assistants
+ * answering a prompt, coding agents, and notebook sources. Leave out search
+ * indexers and training crawlers, which should see what browsers see, and
+ * agents that drive a browser (Operator, GoogleAgent-Mariner, NovaAct), which
+ * need the HTML to navigate.
+ */
+const MARKDOWN_AGENTS = [
+  // Assistants that fetch a page in response to a user's prompt
+  'Amzn-User',
+  'ExaUser',
+  'GoogleAgent-URLContext',
+  'kagi-fetcher',
+  'Kimi-User',
+  'Liner-User',
+  'Meta-ExternalFetcher',
+  'MistralAI-User',
+  'PhindBot',
+  'Shap-User',
+  'TongyiBot',
+  'YiyanBot',
+  // Pages a user adds as a notebook source (also matches Google-NotebookLM)
+  'NotebookLM',
+  // Coding agents
+  'Devin',
+  'opencode',
+  'qodercli',
+];
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * AI_AGENT_PATTERN plus MARKDOWN_AGENTS, matched as whole tokens so `Devin`
+ * doesn't match `Devinci`. Kept separate from AI_AGENT_PATTERN, which also
+ * drives classification metrics and 100% trace sampling.
+ */
+export const MARKDOWN_AGENT_PATTERN = new RegExp(
+  `${AI_AGENT_PATTERN.source}|(?<![a-z0-9])(?:${MARKDOWN_AGENTS.map(escapeRegExp).join('|')})(?![a-z0-9])`,
+  'i'
+);
+
+/**
+ * Whether a user agent should get Markdown for a page URL, whatever its
+ * Accept header says.
+ */
+export function isMarkdownAgent(userAgentString: string): boolean {
+  return MARKDOWN_AGENT_PATTERN.test(userAgentString);
+}
+
+/**
  * Bots/crawlers to filter out (SEO crawlers, social media, testing tools, monitors).
  * Used as fallback when Next.js isBot detection isn't available.
  */
