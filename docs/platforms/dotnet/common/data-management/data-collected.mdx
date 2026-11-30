@@ -12,6 +12,8 @@ Starting with version 7.1.0, you can control most of these categories with <Plat
 
 Data Collection only affects data the SDK's integrations collect automatically. Data you add yourself, for example through the scope, event processors, or `SetBeforeSend`, is always sent.
 
+Data Collection doesn't filter log messages either. The logging integrations send them as breadcrumbs, as events for errors, and as logs when `EnableLogs` is on. That includes messages your frameworks log, such as the full URL of a request ASP.NET Core receives, or each command Entity Framework Core runs. To leave them out, use `SetBeforeBreadcrumb`, `SetBeforeSend`, and `SetBeforeSendLog`.
+
 Where a category is collected with a deny list, the SDK replaces the values of keys that match a built-in list of sensitive terms, such as `auth`, `token`, or `password`, with `[Filtered]`.
 
 ## HTTP Headers
@@ -36,7 +38,7 @@ Any [sensitive cookies](https://github.com/getsentry/relay/blob/249971e1702991c6
 
 `UserInfo` controls the user information that integrations set automatically. It defaults to `true`. Without `ConfigureDataCollection`, integrations set it only when `SendDefaultPii` is `true`.
 
-Which information you get depends on the integrations you use. ASP.NET Core and ASP.NET read the signed-in user from the request, such as their ID and username. Other apps send the operating system user name, unless you set `IsEnvironmentUser` to `false`.
+Which information you get depends on the integrations you use. ASP.NET Core and ASP.NET read the signed-in user from the request, such as their ID and username. Other apps send the operating system user name, unless `IsEnvironmentUser` is `false`, which is the default for MAUI apps.
 
 A user you set yourself, for example with `SentrySdk.ConfigureScope`, is always sent.
 
@@ -50,7 +52,7 @@ You can [prevent Sentry from storing IP Addresses](/platforms/native/enriching-e
 
 The URL of incoming and outgoing HTTP requests, without its query string, is **always sent to Sentry**. This includes the scheme, host, port, and path. Depending on your application, this could contain PII data.
 
-The SDK never sends credentials embedded in a URL, such as `https://user:password@example.com`.
+The spans, breadcrumbs, and failed-request events the SDK creates for an outgoing HTTP request never contain credentials embedded in its URL, such as `https://user:password@example.com`. In other breadcrumbs, such as log messages, and in span descriptions, the SDK replaces them with `[Filtered]` only while `SendDefaultPii` is `false`. It doesn't filter them in event or exception messages, logs, tags, or span data. `ConfigureDataCollection` doesn't change this.
 
 The fragment of a failed outgoing HTTP request follows `UrlQueryParams`. Without `ConfigureDataCollection`, the SDK sends it only when `SendDefaultPii` is `true`.
 
@@ -58,7 +60,7 @@ The fragment of a failed outgoing HTTP request follows `UrlQueryParams`. Without
 
 `UrlQueryParams` controls the query string of incoming requests and of failed outgoing HTTP requests. It defaults to a deny list, so the SDK sends the query string with sensitive values filtered. Without `ConfigureDataCollection`, the SDK also sends it, with sensitive values filtered.
 
-The spans and breadcrumbs of outgoing HTTP requests always filter the query string with the built-in deny list. `ConfigureDataCollection` doesn't change them.
+The spans of outgoing HTTP requests leave out the query string and fragment. Their breadcrumbs filter the query string with the built-in deny list and keep the fragment. `ConfigureDataCollection` doesn't change them.
 
 ## Request and Response Bodies
 
@@ -84,9 +86,11 @@ Without `ConfigureDataCollection`, the SDK always records them, unless you turn 
 
 ## SQL Queries
 
-The SDK sends the SQL statements of SqlClient, Entity Framework Core, and Entity Framework 6 on spans and breadcrumbs. It never sends the values of query parameters, so a parameterized query is sent as written (`SELECT * FROM users WHERE email = @email`).
+The SDK sends the SQL statements of SqlClient and Entity Framework Core on spans, and of Entity Framework 6 on spans and breadcrumbs. It never sends the values of query parameters, so a parameterized query is sent as written (`SELECT * FROM users WHERE email = @email`).
 
-When you call `ConfigureDataCollection`, the SDK also replaces literal values in statements with `?`, so `SELECT * FROM users WHERE email = 'joe@shmoe.com'` is sent as `SELECT * FROM users WHERE email = ?`. Without it, statements are sent as your database client issued them, including any literal values.
+When you call `ConfigureDataCollection`, the SDK also replaces literal values in those statements with `?`, so `SELECT * FROM users WHERE email = 'joe@shmoe.com'` is sent as `SELECT * FROM users WHERE email = ?`. Without it, statements are sent as your database client issued them, including any literal values.
+
+Entity Framework Core also logs each command it runs, and the logging integration sends those messages with the statement as written, whether or not you call `ConfigureDataCollection`: as breadcrumbs, as an error event when a command fails, and as logs when `EnableLogs` is on.
 
 ## Machine Name
 
