@@ -51,7 +51,7 @@ server.registerTool("search_orders", { ... }, handler);
 addFeedbackTool(server, { serverName: "Orders" });
 ```
 
-This registers a `submit_feedback` tool. Its description tells agents to call it at most once per task, and only when one of your tools was missing, failed, or got in the way. It isn't registered when Sentry has no DSN.
+This registers a `submit_feedback` tool. Its description tells agents to call it at most once per task, and only when one of your tools was missing, failed, or got in the way. You can add it before `Sentry.init()` runs, or outside a request on Cloudflare: until Sentry has a client with a DSN, the tool returns an error and other tools' errors get no hint.
 
 Agents describe each report with:
 
@@ -112,29 +112,23 @@ import {
   feedbackHint,
   feedbackInputSchema,
   getFeedbackToolDescription,
-  isFeedbackAvailable,
 } from "@sentry/mcp";
 
-if (isFeedbackAvailable()) {
-  server.registerTool(
-    "submit_feedback",
-    {
-      description: getFeedbackToolDescription({ serverName: "Orders" }),
-      inputSchema: feedbackInputSchema,
-    },
-    (input) => {
-      const result = captureAgentFeedback(input, { clientName: "cursor" });
-      if (!result.ok) {
-        return {
-          isError: true,
-          content: [{ type: "text", text: result.error }],
-        };
-      }
-
-      return { content: [{ type: "text", text: "Feedback sent." }] };
+server.registerTool(
+  "submit_feedback",
+  {
+    description: getFeedbackToolDescription({ serverName: "Orders" }),
+    inputSchema: feedbackInputSchema,
+  },
+  (input) => {
+    const result = captureAgentFeedback(input, { clientName: "cursor" });
+    if (!result.ok) {
+      return { isError: true, content: [{ type: "text", text: result.error }] };
     }
-  );
-}
+
+    return { content: [{ type: "text", text: "Feedback sent." }] };
+  }
+);
 
 // In your own error handling
 throw new Error(`Upstream returned ${status}. ${feedbackHint()}`);
