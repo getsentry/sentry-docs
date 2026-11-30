@@ -27,7 +27,7 @@ Start with these five queries and you'll catch most performance issues before us
 
 - **What to look for:** Routes with p90 over 3 seconds. Explore sample traces to see the breakdown. Usually it's slow API calls, heavy JavaScript, or large images.
 
-- **Alert idea:** `p75(transaction.duration) > 3s` for pageload transactions.
+- **Alert idea:** `p75(span.duration) > 3s` for pageload transactions.
 
 ### 2. Slow API Calls: Fetch/XHR requests are often the bottleneck in modern web apps
 
@@ -39,7 +39,7 @@ Start with these five queries and you'll catch most performance issues before us
 
 ### 3. JavaScript Blocking the UI: Long animation frames mean JavaScript execution is freezing the interface
 
-**Query in [Explore > Traces](https://sentry.io/orgredirect/organizations/:orgslug/explore/traces/):** `span.op:ui.long-animation-frame` & **Visualize:** Sort by `span.duration` to find the worst offenders.
+**Query in [Explore > Traces](https://sentry.io/orgredirect/organizations/:orgslug/explore/traces/):** `span.op:ui.long_animation_frame` (`ui.long-animation-frame` in JavaScript SDK 10 and earlier) & **Visualize:** Sort by `span.duration` to find the worst offenders.
 
 - **What to look for:** Frames over 200ms. This is what causes jank and unresponsiveness. Look at the stack trace in sample traces to find the expensive operation.
 
@@ -65,11 +65,11 @@ Start with these five queries and you'll catch most performance issues before us
 
 1. Go to **Explore > Traces**
 2. Build your query (e.g., `span.op:http.client`)
-3. Click **Save As** - **Alert**
+3. Click **Save as** > **Monitor for** and pick the aggregate to monitor
 4. Choose a threshold type:
-   - **Static:** Alert when a value exceeds a threshold
-   - **Percent Change:** Alert when a value changes relative to a previous period
-   - **Anomaly:** Let Sentry detect unusual patterns
+   - **Threshold:** Alert when a value exceeds a threshold
+   - **Change:** Alert when a value changes relative to a previous period
+   - **Dynamic:** Let Sentry detect unusual patterns
 5. Configure notification channels and save
 
 **Tip:** Averages can hide outliers, use p75/p90/p95 instead.
@@ -84,7 +84,7 @@ To see an example of querying traces, check out how to query your slowest endpoi
 | ------------------- | --------------------------------- | ----------------------------------- |
 | Slow page loads     | `span.op:pageload`                | `p90(span.duration)` by transaction |
 | Slow fetch requests | `span.op:http.client`             | `avg(span.duration)` by URL         |
-| JS blocking UI      | `span.op:ui.long-animation-frame` | `max(span.duration)`                |
+| JS blocking UI      | `span.op:ui.long_animation_frame` | `max(span.duration)`                |
 | Slow SPA navigation | `span.op:navigation`              | `p90(span.duration)` by transaction |
 | Heavy resources     | `span.op:resource.*`              | `avg(span.duration)` by description |
 
