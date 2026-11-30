@@ -3,7 +3,7 @@ title: WebView
 description: "Learn how to connect a WebView page load to a Flutter trace."
 ---
 
-The Flutter SDK monitors your app, and the JavaScript SDK monitors the page inside the WebView. You can connect the two to see which Flutter operation triggered a page load.
+The Flutter SDK monitors your app, and the JavaScript SDK monitors the page inside the WebView. Connect their traces to see the WebView page load alongside activity in your app.
 
 ## Application Monitoring
 
@@ -11,15 +11,17 @@ Set up the [Flutter SDK](/platforms/dart/guides/flutter/) in your app and <Platf
 
 ## WebView Monitoring
 
-Set up the JavaScript SDK in the web app that your WebView loads. Follow the guide for [React](/platforms/javascript/guides/react/), [Angular](/platforms/javascript/guides/angular/), or [your JavaScript framework](/platforms/javascript/). Enable [browser tracing](/platforms/javascript/tracing/) with `Sentry.browserTracingIntegration()` to capture the `pageload` span.
+Set up the JavaScript SDK in the web app that your WebView loads. Follow the guide for [React](/platforms/javascript/guides/react/), [Angular](/platforms/javascript/guides/angular/), or [your JavaScript framework](/platforms/javascript/). To record the `pageload` span, set up [browser tracing](/platforms/javascript/tracing/) for your framework and configure either `tracesSampleRate` or `tracesSampler` in the web app.
 
 If your site also runs as a standalone web app, we recommend separate Sentry projects for the site and the Flutter app in the same organization.
 
 ## Connect Traces
 
-Before the WebView loads a page, install a script that adds the current Flutter trace to the page's `sentry-trace` and `baggage` meta tags. The Browser SDK reads these tags when it initializes. If the server supplies a `sentry-trace` tag before initialization, the Browser SDK continues the server trace.
+Before loading the page, capture the current Flutter trace and install it as a document-start script. When the document loads, the script creates a `sentry-trace` meta tag and, when available, a `baggage` meta tag. The Browser SDK reads these tags during initialization.
 
-When the page continues the Flutter trace, its `pageload` span becomes a child of the active Flutter span. If there is no active span, the page continues the trace from the Flutter scope.
+The script runs inside the page. The initial HTTP request to the server doesn't receive trace headers from this integration. If the HTML supplies its own `sentry-trace` tag before the Browser SDK initializes, the server trace takes precedence.
+
+To make the browser's `pageload` span a child of a particular Flutter span, capture the trace while that Flutter span is active. If no span is active, the script uses the trace from the Flutter scope.
 
 Choose the setup for the WebView package your app already uses.
 
@@ -31,7 +33,7 @@ Add `sentry_webview_flutter` to your app.
 flutter pub add sentry_webview_flutter
 ```
 
-After you configure JavaScript channels and zoom, call `addTracePropagation` with the hosts you trust. Await the result before calling `loadRequest`.
+If you use JavaScript channels or change zoom settings, configure them first. Then call `addTracePropagation` with the hosts you trust. Await the result before calling `loadRequest`.
 
 ```dart
 import 'package:sentry_webview_flutter/sentry_webview_flutter.dart';
@@ -98,7 +100,7 @@ Only include hosts whose JavaScript you trust. Any script on a matching page can
 
 ### Reuse a WebView
 
-Links and redirects to matching hosts reuse the trace from the last script you installed. To connect the next page load to a different Flutter span, update the script while that span is active and before navigating.
+Each new document on a matching host reuses the trace from the last script you installed, including after a link or redirect. Client-side route changes keep the same document and don't rerun the script. To connect the next page load to a different Flutter span, update the script while that span is active and before navigating.
 
 - With `webview_flutter`, call `addTracePropagation` again on the same controller. To clear propagation, pass an empty `allowedHosts` list.
 - With `flutter_inappwebview`, remove the `sentry` user-script group, then build and install a new script.
@@ -111,7 +113,7 @@ To override the default, provide a custom `tracesSampler` in the Browser SDK.
 
 ## Verify
 
-Open a WebView page from a sampled Flutter span, then open the trace in Sentry. Look for the browser's `pageload` span under the Flutter span that opened the page.
+While a sampled Flutter span is active, install the script and load an allowed HTTPS page that uses browser tracing and has no server-provided trace. Open the Flutter trace in Sentry and look for the browser's `pageload` span under that Flutter span.
 
 ## Limitations
 
