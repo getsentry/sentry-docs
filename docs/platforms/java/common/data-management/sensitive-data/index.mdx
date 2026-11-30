@@ -33,9 +33,9 @@ Ensure that your team is aware of your company's policy around what can and cann
 
 Use [`dataCollection`](../../configuration/options/#dataCollection) to control user information, cookies, HTTP headers and bodies, URL query parameters, and GraphQL content added automatically by integrations. Its built-in filters replace sensitive key-value data with `"[Filtered]"` before the event leaves your application.
 
-Data Collection doesn't remove information you add explicitly. Use the hooks below for application-specific scrubbing, and review [Data Collected](../data-collected/) for categories that remain outside Data Collection.
+Data Collection applies its documented defaults when you don't configure a field. It doesn't remove information you add explicitly.
 
-The legacy [`sendDefaultPii`](../../configuration/options/#sendDefaultPii) option remains supported. If no Data Collection field is configured, the SDK preserves its existing behavior.
+Use the hooks below for application-specific scrubbing, and review [Data Collected](../data-collected/) for categories that remain outside Data Collection.
 
 ## Scrubbing Data
 
@@ -48,11 +48,11 @@ The SDK provides a <PlatformIdentifier name="before-send" /> hook, which is invo
 Sensitive data may appear in the following areas:
 
 - Stack-locals → Some SDKs (Python, PHP and Node) will pick up variable values within the stack trace. These can be scrubbed, or this behavior can be disabled altogether if necessary.
-- Breadcrumbs → Java logging integrations can capture previous log statements. **Do not log PII** when including logs as breadcrumbs. Data Collection filters query parameters on supported HTTP breadcrumbs, but application-defined breadcrumb data may still need custom scrubbing.
+- Breadcrumbs → Java logging integrations can capture previous log statements. **Do not log PII** when including logs as breadcrumbs. Data Collection filters query and fragment parameters on supported HTTP breadcrumbs, but application-defined breadcrumb data may still need custom scrubbing.
 - User context → Automatic enrichment is controlled by [`dataCollection.userInfo`](../../configuration/options/#dataCollection). Explicitly set user data isn't removed.
-- HTTP context → Use Data Collection to control supported cookies, headers, query parameters, and bodies. URL fragments aren't controlled by Data Collection.
+- HTTP context → Use Data Collection to control supported cookies, headers, query strings, URL fragments, and bodies.
 - Transaction Names → In certain situations, transaction names might contain sensitive data. For example, a browser's pageload transaction might have a raw URL like `/users/1234/details` as its name (where `1234` is a user id, which may be considered PII). In most cases, our SDKs can parameterize URLs and routes successfully, that is, turn `/users/1234/details` into `/users/:userid/details`. However, depending on the framework, your routing configuration, race conditions, and a few other factors, the SDKs might not be able to completely parameterize all of your URLs.
-- HTTP spans → Data Collection filters query parameters added by supported integrations. Review URL fragments and span data you add yourself.
+- HTTP spans → Data Collection filters query and fragment parameters added by supported integrations. Review span data you add yourself.
 
 For more details and data filtering instructions, see <PlatformLink to="/configuration/filtering/">Filtering Events</PlatformLink>.
 
