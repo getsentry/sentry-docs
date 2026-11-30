@@ -1,24 +1,95 @@
 ---
 title: WebView
-description: "Learn how to set up the Sentry Flutter and Browser SDKs with WebView."
+description: "Monitor a page inside a Flutter WebView and connect its pageload to the Flutter trace that opened it."
 ---
 
-To monitor errors and performance in web views of Flutter applications, you need to set up Sentry SDKs in both the mobile application and the web projects running in the web views.
+When a Flutter app opens a checkout page in a WebView, the Flutter SDK monitors the app and the JavaScript SDK monitors the page. Connect their traces to see the checkout pageload under the Flutter span that opened it.
 
 ## Application Monitoring
 
-The Sentry Flutter SDK doesn't interact with the mobile application's web views. To monitor errors and performance in the Flutter part of the application follow the [Sentry Flutter SDK setup instructions](/platforms/dart/guides/flutter/).
+Set up the [Sentry Flutter SDK](/platforms/dart/guides/flutter/) in your app and <PlatformLink to="/tracing/">enable tracing</PlatformLink>.
 
 ## WebView Monitoring
 
-To monitor errors and performance in web views choose the appropriate Sentry JavaScript SDK depending on the framework used in the web project.
+Initialize the Sentry JavaScript SDK in each page you want to monitor. Follow the setup guide for [React](/platforms/javascript/guides/react/), [Angular](/platforms/javascript/guides/angular/), or [your web framework](/platforms/javascript/). Enable [browser tracing](/platforms/javascript/tracing/) with `browserTracingIntegration()` so the SDK creates a pageload span. If people also use the site outside the app, use separate Sentry projects in the same organization for the site and the app.
 
-- [Sentry React SDK](/platforms/javascript/guides/react/) (if the web project uses React)
-- [Sentry Angular SDK](/platforms/javascript/guides/angular/) (if the web project uses Angular)
-- [Other Sentry JavaScript SDKs](/platforms/javascript/)
+## Connect Traces
 
-## Notes
+Capture the current Flutter trace before you navigate. Install it as a document-start script. The script adds `sentry-trace` and `baggage` meta tags that the JavaScript SDK reads when it initializes. If a Flutter span is active, it becomes the parent of the browser pageload. Otherwise, the page continues the trace on the current Flutter scope.
 
-- The JavaScript SDK should be initialized when the web view is created and will be closed when the web view is closed. To monitor all web views in the application, initialize the JavaScript SDK every time a web view is created.
+Choose the narrowest host you trust. For example, `checkout.example.com` includes that host and all its subdomains on HTTPS port 443. Specify a port to match a different port. Page scripts can read the trace data, so only include hosts where you trust all the JavaScript. Avoid shared domains where other people can publish sites.
 
-- If the web project is accessed remotely and not unique to the mobile application (for example the project also works as a standalone web application), we recommend using separate Sentry projects for the mobile application and the web project.
+### Using `webview_flutter`
+
+Add the Sentry integration to your Flutter app. It supports Android, iOS, and macOS and requires Flutter 3.44 or later. On iOS and macOS, use Swift Package Manager.
+
+```bash
+flutter pub add webview_flutter sentry_webview_flutter
+```
+
+Configure JavaScript channels and zoom first, then await `addTracePropagation` before calling `loadRequest`.
+
+```dart
+import 'package:sentry_webview_flutter/sentry_webview_flutter.dart';
+import 'package:webview_flutter/webview_flutter.dart';
+
+Future<WebViewController> openCheckout() async {
+  final controller = WebViewController();
+  await controller.setJavaScriptMode(JavaScriptMode.unrestricted);
+  await SentryWebViewTracing.addTracePropagation(
+    controller,
+    allowedHosts: ['checkout.example.com'],
+  );
+  await controller.loadRequest(Uri.https('checkout.example.com', '/'));
+  return controller;
+}
+```
+
+`addTracePropagation` returns `false` if it can't install the script, including on Android System WebViews without document-start support. The example still opens checkout. On iOS and macOS, removing a JavaScript channel or enabling zoom can clear installed scripts. If you change these settings later, reinstall propagation before the next load.
+
+### Using Another WebView Package
+
+Use `SentryWebViewScript.build` from `sentry_flutter` with a WebView that lets you install scripts at document start. Register the returned `source` for the main frame and pass `allowedOriginRules` where the WebView supports Android-style origin rules. If Sentry is disabled or the host list has no valid entries, the method returns `null`.
+
+For example, with [`flutter_inappwebview`](https://inappwebview.dev/docs/webview/javascript/user-scripts/), pass the script when creating the WebView. On Android, set the origin rules explicitly because the plugin defaults to `*`.
+
+```dart
+import 'dart:collection';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
+import 'package:sentry_flutter/sentry_flutter.dart';
+
+InAppWebView openCheckout() {
+  final script = SentryWebViewScript.build(
+    allowedHosts: ['checkout.example.com'],
+  );
+  return InAppWebView(
+    initialUserScripts: UnmodifiableListView<UserScript>([
+      if (script != null)
+        UserScript(
+          groupName: 'sentry',
+          source: script.source,
+          injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+          forMainFrameOnly: true,
+          allowedOriginRules: defaultTargetPlatform == TargetPlatform.android
+              ? script.allowedOriginRules
+              : null,
+        ),
+    ]),
+    initialUrlRequest: URLRequest(url: WebUri('https://checkout.example.com/')),
+  );
+}
+```
+
+On Android WebViews without document-start support, `flutter_inappwebview` falls back to evaluating JavaScript in `onPageStarted`. The browser SDK may already have initialized by then.
+
+## Navigation and Sampling
+
+- **Reusing a WebView.** Links and redirects to matching hosts reuse the trace captured by the last call. To start checkout under a new Flutter span on the same controller, call `addTracePropagation` again while that span is active and before navigating. Pass an empty host list to clear propagation. With `flutter_inappwebview`, remove the `sentry` user-script group and install a freshly built script before loading the next page.
+- **Sampling.** By default, the browser inherits Flutter's sampling decision, including a decision to drop the trace. If Flutter hasn't made a decision, the browser uses its own sampling configuration. A custom browser `tracesSampler` can override inheritance.
+- **Server-rendered pages.** If the page already contains a server-rendered `sentry-trace` meta tag when the browser SDK initializes, the browser continues the server trace.
+
+Propagation works on top-level HTTPS pages in embedded WebViews. Flutter web, local assets (`loadFlutterAsset` or `file://`), plain HTTP pages, and system browser tabs are unsupported. System browser tabs include `flutter_custom_tabs`, the in-app browser mode of `url_launcher`, `SFSafariViewController`, and `ASWebAuthenticationSession`.
+
+To verify the connection, open checkout from a sampled Flutter span. Open that trace in Sentry and look for the browser's `pageload` span under the Flutter span.
