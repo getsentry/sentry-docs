@@ -16,19 +16,15 @@ The incubator avoids both problems:
 
 ## How Budgets Work
 
-Rules under rollout are registered in the exported `incubator` config in `oxlint.config.ts`. Because Oxlint's editor language server does not read bulk suppression files yet, editors show incubator findings as warnings to avoid noisy red squiggles on pre-existing debt, while `pnpm run lint:js`, `prek`, and CI enforce them as errors.
+Register rules under rollout in the exported `incubator` config in the root `oxlint.config.ts`. The root config sets those rules to `warn` in editors because Oxlint's language server does not read bulk suppression files. Standalone workspaces such as Scraps, Icons, and Search Syntax use `createPackageConfig` and inherit the severity from `oxlint.base.ts`, so rules set to `error` there also report errors in editors.
 
 Each `pnpm` workspace stores its own `oxlint-suppressions.json` file (for example, `static/app/oxlint-suppressions.json` and `static/gsApp/oxlint-suppressions.json`) using workspace-relative file paths:
 
 ```json
 {
   "components/acl/featureDisabled.tsx": {
-    "@sentry/scraps/no-dom-coupling": {
-      "count": 2
-    },
-    "@sentry/scraps/prefer-primitives": {
-      "count": 1
-    }
+    "@sentry/scraps/no-dom-coupling": { "count": 2 },
+    "@sentry/scraps/prefer-primitives": { "count": 2 }
   }
 }
 ```
@@ -41,8 +37,10 @@ Most day-to-day work uses ordinary `pnpm run lint:js` and `pnpm run fix:oxlint` 
 
 ### Resolving Ratchet Failures
 
-- **`New incubator violations`**: Your change added a violation in a clean file or pushed a file above its `master` budget. Because budgets track counts per file rather than line numbers, the error output lists every current violation of that rule in the file. Fix one or more of them to bring the count back within budget. Do not manually raise `count` in `oxlint-suppressions.json`; CI compares against `master` and rejects budget increases. If a specific line genuinely requires an exception, add an inline disable comment (`// oxlint-disable-next-line <rule>`) explaining why, then prune if the file also had a recorded budget.
-- **`Suppression budgets are stale`**: Your changes lowered the violation count in one or more files (either directly, or indirectly by updating a shared TypeScript type), leaving the committed budget higher than live debt. `pnpm run fix:oxlint` lowers budgets automatically when autofixing root files; otherwise run `pnpm run lint:suppressions --prune` and commit the updated `oxlint-suppressions.json` files.
+`pnpm run lint:js` and `prek` report violations as Oxlint diagnostics. The following messages come from `pnpm run lint:suppressions`.
+
+- **`New incubator violations`** can appear with `--ci`, `--check`, `--enroll`, or `--prune` when live violations exceed a file's budget. The output lists every current violation of that rule in the file because budgets track counts per file. Fix enough violations to bring the count back within budget. CI compares against `master` and rejects manual increases to `count` in `oxlint-suppressions.json`. If a line needs an exception, add an inline disable comment (`// oxlint-disable-next-line <rule>`) explaining why. Prune the budget if the file has one.
+- **`Suppression budgets are stale`** comes from `--ci` when a committed budget exceeds the live violation count. `pnpm run fix:oxlint` lowers budgets automatically when it fixes root-linted files. For other changes, run `pnpm run lint:suppressions --prune` and commit the updated `oxlint-suppressions.json` files.
 - **Renaming or splitting files**: Edits within the same file pass as long as the file's count for that rule does not grow. Unmodified `100%` Git renames transfer their budget to the new path when you run `pnpm run lint:suppressions --enroll --base origin/master`. Edited renames, copies, and split files start with a budget of `0`, so either fix the violations in the new file or land a pure rename first, and run `pnpm run lint:suppressions --prune` to clean up the old path's budget.
 
 ### Enrolling, Updating, and Graduating Rules
@@ -55,6 +53,7 @@ Most day-to-day work uses ordinary `pnpm run lint:js` and `pnpm run fix:oxlint` 
   ```
 
   Commit `oxlint.config.ts` together with the generated `oxlint-suppressions.json` files. Avoid introducing new violations of the rule in unrelated source files in the same pull request, as `--enroll` checks that counts do not exceed the base revision.
+
 - **Inspect the backlog**: Because `oxlint-suppressions.json` hides budgeted findings during normal lint runs, use `--backlog` to list remaining violations:
 
   ```bash
@@ -70,7 +69,7 @@ Most day-to-day work uses ordinary `pnpm run lint:js` and `pnpm run fix:oxlint` 
 
 Three GitHub Actions workflows enforce the ratchet and keep `oxlint-suppressions.json` files up to date:
 
-- **Ratchet verification (`frontend.yml`)**: Checks that no `(file, rule)` count exceeds `master` and that committed `oxlint-suppressions.json` budgets match live violations. If concurrent merges on `master` leave behind stale budgets that your pull request did not touch or cause, CI logs a warning instead of failing your pull request.
+- **Ratchet verification (`frontend.yml`)** runs `pnpm run lint:suppressions --ci --base HEAD^1` on pull requests. It checks for budget increases against the base and compares committed budgets with live violation counts. CI warns about stale budgets from concurrent merges on `master` when your pull request leaves those budgets untouched and did not cause them to become stale.
 - **Pull request auto-pruning (`pre-commit.yml`)**: Runs `pnpm run lint:suppressions --prune` after `prek` and automatically commits reduced budgets on non-draft pull requests from `getsentry/sentry` branches. On draft or fork pull requests, run `--prune` locally and commit the changes yourself.
 - **Automated `master` cleanup (`prune-oxlint-suppressions.yml`)**: When `master` accumulates stale budgets from non-linear merges, CI runs `--prune`, verifies that budgets only decreased, and opens or updates a cleanup pull request (`chore(lint): prune oxlint suppressions`) so `master` stays aligned with live debt.
 
@@ -85,4 +84,5 @@ Pass maintenance flags to `pnpm run lint:suppressions` as the first argument.
 | `pnpm run lint:suppressions --prune` | Lower or delete stale `oxlint-suppressions.json` entries across all workspaces to match live counts. |
 | `pnpm run lint:suppressions --enroll --base REF` | Scan `REF` with the current lint policy, verify live counts do not exceed `REF`, and write updated `oxlint-suppressions.json` files. |
 | `pnpm run lint:suppressions --check [--base REF]` | Compare live incubator violations against `REF` (defaults to the merge base of `HEAD` and `origin/master`). |
+| `pnpm run lint:suppressions --ci [--base REF]` | Compare committed budgets with live violation counts. With `--base REF`, also check for increases against `REF`. |
 | `pnpm run lint:suppressions --backlog [--rule RULE] [--file PATH] [--json]` | List current incubator findings ignoring suppression budgets, with optional rule, file, and JSON filters. |

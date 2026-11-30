@@ -20,7 +20,7 @@ Context files such as `AGENTS.md` help set direction, but prompt instructions ar
 
 When adding or updating a lint rule, optimize for fast comprehension and low false positives:
 
-- **Enforce as errors, never permanent warnings**: Warnings get ignored by both humans and agents. Every active rule fails the build. When pre-existing violations prevent turning a rule on all at once, enroll it in the [Lint Incubator](/frontend/linting/lint-incubator/) instead of leaving it at `warn`.
+- **Set new rules to `error`.** Errors fail lint checks, which gives contributors and agents immediate feedback. When existing violations prevent you from enabling a rule across the codebase, enroll it in the [Lint Incubator](/frontend/linting/lint-incubator/).
 - **Write actionable error messages**: Say what is wrong and name the preferred replacement directly in the diagnostic message (for example, pointing to `resolveHostname()`, a `@sentry/scraps` primitive, or the allowed import path). Good error messages let contributors and agents fix violations without hunting through docs.
 - **Autofix only when unambiguous**: Implement `--fix` when there is a single safe, behavior-preserving rewrite, such as rewriting an import path. Leave fixes manual when picking the right semantic token, component prop, or HTML behavior requires judgment.
 - **Keep checks fast and uniform**: Local CLI runs, `prek` git hooks, and CI run the same checks so contributors get identical results inside their local inner loop.
@@ -33,7 +33,7 @@ Frontend checks in `getsentry/sentry` split responsibility across five tools:
 - **Oxfmt (`pnpm run lint:format`)**: Formats code consistently across the repository so layout and whitespace are never debated in review.
 - **Stylelint (`pnpm run lint:css`)**: Checks Emotion CSS-in-JS styles.
 - **Knip (`pnpm run knip`, `pnpm run knip:prod`, `pnpm run knip:cycles`)**: Detects unused files, unused exports, unlisted or unused dependencies, production dead code (exports only referenced by tests or stories), and circular module imports. This is especially useful after refactors, where orphaned helpers and dead exports are otherwise easy to leave behind.
-- **Dependency linting (`pnpm run lint:deps`)**: Verifies dependency consistency across `pnpm` workspace packages.
+- **Sherif (`pnpm run lint:deps`)** checks dependency consistency across `pnpm` workspace packages.
 
 Use these commands during local development:
 
