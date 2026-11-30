@@ -21,11 +21,13 @@ The `mistralAIIntegration` adds instrumentation for the [`@mistralai/mistralai`]
 ```javascript
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
-  // Tracing must be enabled for agent tracing to work
+  // Tracing must be enabled for agent tracing to work.
+  // `mistralAIIntegration` is then on by default; add it to `integrations` only to change its options.
   tracesSampleRate: 1.0,
-  integrations: [Sentry.mistralAIIntegration()],
 });
 ```
+
+To group multi-turn chats in [Conversations](/product/agents/conversations/) and show who started them, set a conversation ID and user in every request that makes AI calls. See <PlatformLink to="/agent-tracing/#tracking-conversations">Tracking Conversations</PlatformLink>.
 
 <PlatformSection supported={["javascript.deno"]}>
 
@@ -100,7 +102,9 @@ Streaming and non-streaming requests are automatically detected and handled appr
 
 ## Supported Versions
 
-- `@mistralai/mistralai`: `>=2.0.0 <3`
+- `@mistralai/mistralai`: `>=2.0.0 <4`
+
+Version 3.x requires Sentry SDK `11.11.0` or higher.
 
 ## Options
 
@@ -141,19 +145,9 @@ _Import name: `Sentry.instrumentMistralAiClient`_
 
 If your application does not use automatic instrumentation, wrap your Mistral client after setting up Sentry. Use the returned client for all Mistral calls.
 
-<PlatformSection supported={["javascript.hono"]}>
-
-Import Sentry from the entry point for your runtime: `@sentry/hono/node`, `@sentry/hono/bun`, or `@sentry/hono/cloudflare`.
-
-</PlatformSection>
-
-<PlatformSection notSupported={["javascript.hono"]}>
-
 ```javascript
 import * as Sentry from "___SDK_PACKAGE___";
 ```
-
-</PlatformSection>
 
 ```javascript
 import { Mistral } from "@mistralai/mistralai";
