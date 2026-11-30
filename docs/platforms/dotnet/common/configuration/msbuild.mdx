@@ -269,21 +269,24 @@ If you'd rather upload debug files in a separate pipeline step (for example, a r
 
 You don't need to filter files by extension. Sentry CLI reads each file's contents to find debug information, skips everything else, and looks inside `.zip` archives. You can upload a whole folder or a zipped artifact as-is.
 
+Without a filter, Sentry CLI uploads every debug file it finds, including those of third-party native libraries. To upload only what the MSBuild integration would, pass the `-t` flags listed for your platform below.
+
 ### Which Files to Collect
 
-**Android** (`net*-android`)
+**Android** (`net*-android`, `-t pdb -t portablepdb -t elf`)
 - `bin/<Configuration>/<TargetFramework>/`: `.pdb`, plus `.dll` (may contain an embedded portable PDB)
 - `obj/<Configuration>/<TargetFramework>/`, recursively: `.so` and `.dbg.so` native libraries. Skip files ending in `.dll.so`.
-- If trimming is enabled: `obj/<Configuration>/<TargetFramework>/linked/*.pdb` or `postprocessed-assemblies/*.pdb`
+- Trimmed PDBs: `obj/<Configuration>/<TargetFramework>/postprocessed-assemblies/*.pdb` if that folder exists, otherwise `obj/<Configuration>/<TargetFramework>/linked/*.pdb`
 
-**iOS and Mac Catalyst** (`net*-ios`, `net*-maccatalyst`)
+**iOS and Mac Catalyst** (`net*-ios`, `net*-maccatalyst`, `-t pdb -t portablepdb -t dsym`)
 - `bin/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/`: the whole `.dSYM` bundle. The debug file inside has no extension, so copy the bundle folder rather than filtering by extension.
-- Trimmed PDBs: `obj/.../linked/*.pdb` or `obj/.../postprocessed-assemblies/*.pdb`
+- Trimmed PDBs: `obj/.../postprocessed-assemblies/*.pdb` if that folder exists, otherwise `obj/.../linked/*.pdb`
+- If neither folder exists (the app isn't trimmed): `.pdb` and `.dll` from `bin/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/`
 
-**Windows, macOS, Linux (managed builds)**
+**Windows, macOS, Linux (managed builds)** (`-t pdb -t portablepdb`)
 - Output folder: `.pdb` and `.dll`
 
-**Native AOT** (`PublishAot=true`)
+**Native AOT** (`PublishAot=true`, `-t pdb -t dsym -t elf`)
 - Publish folder: `.pdb` (Windows), `.dbg` (Linux), `.dSYM` (macOS)
 
 ### Source Context
