@@ -17,7 +17,7 @@ Sentry.logger.<level>(message, { attributes });
 ```
 
 ```python {tabTitle: Python}
-sentry_sdk.logger.<level>(message, attribute=value)
+sentry_sdk.logger.<level>(message, attributes={...})
 ```
 
 ```php {tabTitle: PHP}
@@ -62,12 +62,12 @@ Sentry.logger.info("Order completed", {
 ```
 
 ```python {tabTitle: Python}
-sentry_sdk.logger.info("Order completed",
-    order_id="order_123",
-    user_id=user.id,
-    amount=149.99,
-    payment_method="stripe"
-)
+sentry_sdk.logger.info("Order completed", attributes={
+    "order_id": "order_123",
+    "user_id": user.id,
+    "amount": 149.99,
+    "payment_method": "stripe"
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -157,18 +157,18 @@ Sentry.logger.warn("Login failed", {
 import sentry_sdk
 
 # After successful authentication
-sentry_sdk.logger.info("User logged in",
-    user_id=user.id,
-    auth_method="oauth",
-    provider="google"
-)
+sentry_sdk.logger.info("User logged in", attributes={
+    "user_id": user.id,
+    "auth_method": "oauth",
+    "provider": "google"
+})
 
 # After authentication fails
-sentry_sdk.logger.warning("Login failed",
-    email=masked_email,
-    reason="invalid_password",
-    attempt_count=3
-)
+sentry_sdk.logger.warning("Login failed", attributes={
+    "email": masked_email,
+    "reason": "invalid_password",
+    "attempt_count": 3
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -290,13 +290,13 @@ import sentry_sdk
 sentry_sdk.init(...)
 
 # After payment gateway returns an error
-sentry_sdk.logger.error("Payment failed",
-    order_id="order_123",
-    amount=99.99,
-    gateway="stripe",
-    error_code="card_declined",
-    cart_items=3
-)
+sentry_sdk.logger.error("Payment failed", attributes={
+    "order_id": "order_123",
+    "amount": 99.99,
+    "gateway": "stripe",
+    "error_code": "card_declined",
+    "cart_items": 3
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -403,19 +403,19 @@ sentry_sdk.init(...)
 start = time.time()
 response = shipping_api.get_rates(items)
 
-sentry_sdk.logger.info("Shipping rates fetched",
-    service="shipping-provider",
-    endpoint="/rates",
-    duration_ms=int((time.time() - start) * 1000),
-    rate_count=len(response.rates)
-)
+sentry_sdk.logger.info("Shipping rates fetched", attributes={
+    "service": "shipping-provider",
+    "endpoint": "/rates",
+    "duration_ms": int((time.time() - start) * 1000),
+    "rate_count": len(response.rates)
+})
 
 # Webhook received
-sentry_sdk.logger.info("Webhook received",
-    source="stripe",
-    event_type="payment_intent.succeeded",
-    payment_id=event["data"]["object"]["id"]
-)
+sentry_sdk.logger.info("Webhook received", attributes={
+    "source": "stripe",
+    "event_type": "payment_intent.succeeded",
+    "payment_id": event["data"]["object"]["id"]
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -567,18 +567,18 @@ import sentry_sdk
 sentry_sdk.init(...)
 
 # Inside background job handler
-sentry_sdk.logger.info("Job started",
-    job_type="email-digest",
-    job_id="job_456",
-    queue="notifications"
-)
+sentry_sdk.logger.info("Job started", attributes={
+    "job_type": "email-digest",
+    "job_id": "job_456",
+    "queue": "notifications"
+})
 
-sentry_sdk.logger.error("Job failed",
-    job_type="email-digest",
-    job_id="job_456",
-    retry_count=3,
-    last_error="SMTP timeout"
-)
+sentry_sdk.logger.error("Job failed", attributes={
+    "job_type": "email-digest",
+    "job_id": "job_456",
+    "retry_count": 3,
+    "last_error": "SMTP timeout"
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -704,16 +704,16 @@ import sentry_sdk
 sentry_sdk.init(...)
 
 # When feature flag is checked or config changes
-sentry_sdk.logger.info("Feature flag evaluated",
-    flag="new-checkout-flow",
-    enabled=True,
-    user_id=user.id
-)
+sentry_sdk.logger.info("Feature flag evaluated", attributes={
+    "flag": "new-checkout-flow",
+    "enabled": True,
+    "user_id": user.id
+})
 
-sentry_sdk.logger.warning("Config reloaded",
-    reason="env-change",
-    changed_keys=["API_TIMEOUT", "MAX_CONNECTIONS"]
-)
+sentry_sdk.logger.warning("Config reloaded", attributes={
+    "reason": "env-change",
+    "changed_keys": ["API_TIMEOUT", "MAX_CONNECTIONS"]
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -844,7 +844,6 @@ sentry_sdk.init(
     dsn="...",
     environment="development",
     traces_sample_rate=1.0,  # 100% of traces
-    enable_logs=True,
 )
 ```
 
@@ -925,9 +924,9 @@ Sentry.logger.error("Payment failed", { reason: "Insufficient Funds" });
 ```
 
 ```python {tabTitle: Python}
-sentry_sdk.logger.info("Checkout started", user_id="882")
-sentry_sdk.logger.info("Discount applied", code="WINTER20")
-sentry_sdk.logger.error("Payment failed", reason="Insufficient Funds")
+sentry_sdk.logger.info("Checkout started", attributes={"user_id": "882"})
+sentry_sdk.logger.info("Discount applied", attributes={"code": "WINTER20"})
+sentry_sdk.logger.error("Payment failed", attributes={"reason": "Insufficient Funds"})
 ```
 
 ```php {tabTitle: PHP}
@@ -983,15 +982,15 @@ Sentry.logger.error("Checkout failed", {
 ```
 
 ```python {tabTitle: Python}
-sentry_sdk.logger.error("Checkout failed",
-    user_id="882",
-    order_id="order_pc_991",
-    cart_total=142.50,
-    discount_code="WINTER20",
-    payment_method="stripe",
-    error_reason="Insufficient Funds",
-    item_count=4
-)
+sentry_sdk.logger.error("Checkout failed", attributes={
+    "user_id": "882",
+    "order_id": "order_pc_991",
+    "cart_total": 142.50,
+    "discount_code": "WINTER20",
+    "payment_method": "stripe",
+    "error_reason": "Insufficient Funds",
+    "item_count": 4
+})
 ```
 
 ```php {tabTitle: PHP}
