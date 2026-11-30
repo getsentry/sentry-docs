@@ -47,11 +47,13 @@ If your project targets several platforms, as a .NET MAUI app does, reference `S
 </ItemGroup>
 ```
 
-Then skip `AddProfilingIntegration()` on Android, where it isn't available without the package. On iOS and Mac Catalyst, it comes from the `Sentry` package.
+Add this reference to the app project itself. If a shared library that your Android, iOS, or Mac Catalyst build uses references `Sentry.Profiling`, move the reference from the library to the app project.
+
+Then skip the profiling setup on Android. `AddProfilingIntegration()` isn't available there without the package, and setting `ProfilesSampleRate` only makes the SDK log a warning at startup. On iOS and Mac Catalyst, `AddProfilingIntegration()` comes from the `Sentry` package.
 
 ```csharp
-options.ProfilesSampleRate = 1.0;
 #if !ANDROID
+options.ProfilesSampleRate = 1.0;
 options.AddProfilingIntegration();
 #endif
 ```
