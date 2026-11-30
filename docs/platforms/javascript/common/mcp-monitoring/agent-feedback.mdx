@@ -75,7 +75,7 @@ Upstream returned 500
 If this keeps failing after you adjust your request, report it to the Orders maintainers with `submit_feedback`.
 ```
 
-The hint is only added for the agent. The error Sentry records keeps its original message.
+The hint is only added for the agent. The error Sentry records keeps its original message. Error results get the hint as an extra text block, so `structuredContent` is never touched. Successful results are never modified, and errors that already mention the feedback tool don't get a second hint.
 
 By default, the hint skips failures that aren't your server's to fix: upstream HTTP 4xx errors, such as bad input, auth errors, or rate limits, and JSON-RPC client errors, such as invalid params. Use the `errorHints` option to skip more, or turn the hints off:
 
@@ -89,6 +89,28 @@ addFeedbackTool(server, {
 
 addFeedbackTool(server, { errorHints: false });
 ```
+
+## Add the Hint to Other Results
+
+Some results aren't errors but still suggest a problem, like a search that comes back empty. Add the hint to those yourself with the `withHint` or `hint` that `addFeedbackTool` returns. Both use the tool's name and `serverName`, and leave the result unchanged until Sentry has a client:
+
+```javascript
+const { withHint } = addFeedbackTool(server, { serverName: "Orders" });
+
+server.registerTool("search_orders", { ... }, async ({ query }) => {
+  const orders = await searchOrders(query);
+  const result = {
+    content: [{ type: "text", text: JSON.stringify(orders) }],
+    structuredContent: { orders },
+  };
+
+  return orders.length
+    ? result
+    : withHint(result, "If this stays empty after you broaden the query");
+});
+```
+
+`withHint` adds the hint as its own text block and leaves `structuredContent` and the existing content alone. `hint` returns just the sentence, for your own messages.
 
 ## Options
 
