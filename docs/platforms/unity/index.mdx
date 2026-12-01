@@ -1,6 +1,6 @@
 ---
 title: Unity
-description: "Learn how to set up Sentry's Unity SDK for error monitoring and performance tracking."
+description: "Learn how to set up Sentry in your Unity project and capture your first events."
 caseStyle: PascalCase
 supportLevel: production
 sdk: sentry.dotnet.unity
@@ -16,7 +16,7 @@ og_image: /og-images/platforms-unity.png
 
 Our Unity SDK builds on top of the [.NET SDK](/platforms/dotnet/) and extends it with Unity-specific features. It gives you helpful hints for where and why an error or performance issue might have occurred.
 
-**Features:**
+<Expandable title="SDK Features">
 
 - [Automatically captures C# errors](/platforms/unity/usage/automatic-error-capture/) on multiple platforms, including: Android, iOS, macOS, Linux, Windows, and WebGL
 - Line numbers for C# [exceptions in IL2CPP builds](/platforms/unity/configuration/il2cpp/)
@@ -37,9 +37,15 @@ Our Unity SDK builds on top of the [.NET SDK](/platforms/dotnet/) and extends it
   - Scene load, unload, active change
 - [Event debouncing](/platforms/unity/configuration/event-debouncing/) to handle high amounts of log output i.e. during `Update`
 
-On this page, we get you up and running with Sentry's SDK.
+</Expandable>
 
-Don't already have an account and Sentry project established? Head over to [sentry.io](https://sentry.io/signup/), then return to this page.
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+
+<StepConnector selector="h2" showNumbers={true}>
 
 ## Install
 
@@ -49,24 +55,28 @@ Install the package via the [Unity Package Manager using a Git URL](https://docs
 https://github.com/getsentry/unity.git
 ```
 
-To use a specific version of the SDK, append `#{{@inject packages.version('sentry.dotnet.unity', '0.0.5') }}` to the URL.
+<Alert level="success">
+To use a specific version of the SDK, append it to the URL (for example, `#{{@inject packages.version('sentry.dotnet.unity', '0.0.5') }}`).
+</Alert>
 
 ## Configure
 
-**Error Monitoring**, including native crashes on supported platforms, starts working as soon as the SDK has your DSN. The SDK initializes itself when your game starts, so you don't need to call an init method. **Logs** are supported in Unity SDK 4.0.0 and later and need the `EnableLogs` option. **Application Metrics** are supported in Unity SDK 4.2.0 and later and enabled by default. You'll learn how to send both in [Send Logs](#send-logs) and [Send Application Metrics](#send-application-metrics-).
-This guide also enables **Tracing** and **User Feedback**.
+**Error Monitoring**, including native crashes on supported platforms, starts working as soon as the SDK has your DSN. **Application Metrics** are enabled by default and you'll learn how to send them in [Send Application Metrics](#send-application-metrics-).
+This guide also enables **Tracing**, **Logs**, and **User Feedback**.
 
 ### Add Your DSN
 
-Installing the SDK adds an entry to Unity's top menu: **Tools > Sentry**. When you first open the menu, a wizard guides you through associating your game with a Sentry project and sets up the initial configuration for you. The minimum configuration required is the [DSN](/concepts/key-terms/dsn-explainer/) to your project.
+Installing the SDK adds an entry to Unity's top menu: **Tools > Sentry**. When you first open the menu, a wizard guides you through associating your game with a Sentry project and sets up the initial configuration for you.
+
+![Sentry window](./img/unity-sentry-window.png)
+
+The minimum configuration required is the [DSN](/concepts/key-terms/dsn-explainer/) to your project.
 
 ```json {tabTitle: Public DSN}
 {
   "public-dsn": "___PUBLIC_DSN___"
 }
 ```
-
-![Sentry window](./img/unity-sentry-window.png)
 
 Sentry saves your configuration to `Assets/Resources/Sentry/SentryOptions.asset` and reads from there both at build time and runtime.
 
@@ -162,7 +172,9 @@ SentrySdk.Metrics.EmitDistribution("scene_load", 15.0, MeasurementUnit.Duration.
 
 ## Verify Your Setup
 
-Add this script to a GameObject in your scene and enter Play mode. The script throws an unhandled `NullReferenceException`, which Sentry captures as an error.
+Let's test your setup and confirm that Sentry is working correctly and sending data to your Sentry project.
+
+Add this script to a GameObject in your scene and enter Play mode. The script throws an unhandled `NullReferenceException`, which Sentry captures as an error:
 
 ```csharp {filename:TestMonoBehaviour.cs}
 using UnityEngine;
@@ -179,15 +191,27 @@ public class TestMonoBehaviour : MonoBehaviour
 }
 ```
 
+You can also import the "Unity of Bugs" sample from the Package Manager to trigger common bugs, including native errors, without writing them yourself.
+
+![Import Samples](./img/unity-package-samples.png)
+
 ### View Captured Data in Sentry
 
-To view and resolve the recorded error, log into [sentry.io](https://sentry.io) and select your project. Select **Issues** in the sidebar to find the new issue. Errors captured in the Unity Editor use the `editor` environment.
+Now, head over to your project on [Sentry.io](https://sentry.io) to view the collected data (it takes a couple of moments for the data to appear).
+Select **Issues** in the sidebar to find the new issue. Errors captured in the Unity Editor use the `editor` environment.
 
 ## Next Steps
 
 At this point, you should have integrated Sentry into your Unity game. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- Import the **Unity of Bugs** sample from the Package Manager to trigger common bugs, including native errors, without writing them yourself
-- Learn how to [manually capture errors and messages](/platforms/unity/usage/)
 - Instrument more operations with [custom instrumentation](/platforms/unity/tracing/instrumentation/custom-instrumentation/)
+
+</StepConnector>
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK or integration?">
+
+- Find various topics in <PlatformLink to="/troubleshooting/">Troubleshooting</PlatformLink>
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
