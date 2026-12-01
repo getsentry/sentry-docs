@@ -3,30 +3,40 @@ title: gRPC
 description: "Learn how to add Sentry to a Go gRPC server or client using interceptors."
 ---
 
+<Alert title="Resources">
 For a quick reference, there is a [complete example](https://github.com/getsentry/sentry-go/tree/master/_examples/grpc) at the Go SDK source code repository.
-
 [Go Dev-style API documentation](https://pkg.go.dev/github.com/getsentry/sentry-go/grpc) is also available.
+</Alert>
+
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
 
 <StepConnector selector="h2" showNumbers={true}>
 
 ## Install
+
+Install our Go SDK using `go get`:
 
 ```bash
 go get github.com/getsentry/sentry-go
 go get github.com/getsentry/sentry-go/grpc
 ```
 
-<Break />
-
 ## Configure
 
-### Initialize the Sentry SDK
+**Error Monitoring** starts working as soon as initialize the SDK. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#4](#send-logs) and [#5](#send-application-metrics-).
+This guide also enables **Tracing**.
 
-<PlatformContent includePath="getting-started-config-quickstart" />
+<PlatformContent includePath="getting-started-config" />
 
-### Server Options
+### Configure the Server Interceptors
 
 `sentrygrpc` accepts a struct of `ServerOptions` that allows you to configure how the server interceptors behave.
+
+Available options:
 
 ```go
 // Whether Sentry should repanic after recovery. In most cases it should be set to true,
@@ -39,7 +49,7 @@ WaitForDelivery bool
 Timeout time.Duration
 ```
 
-### Server-Side Usage
+### Configure Server-Side Usage
 
 Attach the unary and stream interceptors when creating your gRPC server:
 
@@ -91,7 +101,7 @@ The server interceptors automatically:
 - Continue distributed traces from upstream clients via `sentry-trace` and `baggage` metadata.
 - Attach an isolated `*sentry.Hub` to the handler's context.
 
-### Client-Side Usage
+### Configure Client-Side Usage
 
 Attach the unary and stream interceptors when creating your gRPC client:
 
@@ -136,9 +146,9 @@ The client interceptors automatically:
 - Inject `sentry-trace` and `baggage` headers into gRPC metadata for distributed tracing.
 - Set the span status based on the returned gRPC status code.
 
-### Use Sentry in Your Application
+## Use Sentry in Your Application
 
-Both interceptors make a `*sentry.Hub` available on the request context, which you can retrieve using `sentry.GetHubFromContext()` in your handlers. Use this hub-bound API instead of the global `sentry.CaptureMessage` or `sentry.CaptureException` calls to keep data separated between concurrent requests.
+Both interceptors make a [`*sentry.Hub`](https://pkg.go.dev/github.com/getsentry/sentry-go#Hub) available on the request context, which you can retrieve using `sentry.GetHubFromContext()` in your handlers. Use this hub-bound API instead of the global `sentry.CaptureMessage` or `sentry.CaptureException` calls to keep data separated between concurrent requests.
 
 ```go
 func (s *server) YourMethod(ctx context.Context, req *pb.YourRequest) (*pb.YourResponse, error) {
@@ -152,17 +162,30 @@ func (s *server) YourMethod(ctx context.Context, req *pb.YourRequest) (*pb.YourR
 }
 ```
 
-<PlatformContent includePath="getting-started-send-logs" />
+## Send Logs
 
-<PlatformContent includePath="getting-started-send-metrics" />
+<PlatformContent includePath="getting-started-logs" />
 
-<PlatformContent includePath="getting-started-verify-quickstart" />
+## Send Application Metrics <FeatureBadge type="new" />
+
+<PlatformContent includePath="getting-started-metrics" />
+
+## Verify Your Setup
+
+<PlatformContent includePath="getting-started-verify" />
 
 ## Next Steps
 
 At this point, you've integrated Sentry into your Go application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- Set up [Source Context](/platforms/go/source-context/) for readable stack traces
+- Set up <PlatformLink to="/source-context/">Source Context</PlatformLink> for readable stack traces
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK?">
+
+- Find various topics in <PlatformLink to="/troubleshooting/">Troubleshooting</PlatformLink>
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
 
 </StepConnector>
