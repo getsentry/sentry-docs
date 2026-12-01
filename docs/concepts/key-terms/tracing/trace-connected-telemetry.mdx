@@ -8,20 +8,20 @@ description: >-
 
 ## Overview
 
-- Distributed tracing captures the timing and flow of requests and operations as they happen in an application, across the frontend, backend, or agents (Using Sentry’s dedicated agent tracing capabilities). Data types that Sentry collects are connected via a common TraceID, and can be used together for debugging issues. For example, when an error happens, spans, logs, replays, and even profiling data can be used in combination to provide highly useful context for an agent or human to investigate that error.
-- Data types that Sentry collects are connected via a common `trace_id`. Errors store it as `contexts.trace.trace_id`; spans, logs, and metrics store it as `trace_id`.
-- Find a specific trace with `trace:<trace_id>` in Explore (errors, spans, logs, metrics), issue search, and replay search.
-- Always pass a timestamp (`timestamp`, or `statsPeriod` / `start` and `end`) with trace lookups. A statsPeriod or start/end range that doesn't include the time the trace happened returns nothing, even when you also pass timestamp.
-- The trace sample rate only determines whether spans are sent. Errors and replays have their own sample rates, and logs, metrics, and feedback have none. All still record the trace_id, so starting from an error, a `trace:<trace_id>` search still finds its logs, metrics, replay, and related errors when the trace has no spans. Profiles in the `trace` lifecycle only run while a sampled span is active, so those traces have no profile when unsampled. The `manual` lifecycle, the default in every SDK that documents `profileLifecycle` / `profile_lifecycle`, doesn't depend on trace sampling.
-- A trace with errors but no spans is the normal result of how Sentry samples, not data loss. Spans are sampled to control volume, but errors ignore trace sampling: they're sent according to their own `sampleRate`, which sends every error by default. In most SDKs, they also carry the trace_id even when tracing isn't set up. Errors are kept longer than spans, too. So with a 10% sample rate, about nine in ten errors belong to traces with no spans, and older errors can outlive their spans.
-- Not every SDK supports every data type. Logs and metrics are widely supported; Session Replay exists only in browser JavaScript and the mobile SDKs; Crons helpers exist only in some backend SDKs. Each Setup link in the [Linkage Matrix](#linkage-matrix) lists the SDKs that have that feature.
-- A trace splits in two when the sentry-trace and baggage headers don't reach the next service. Without them, that service starts a new trace with its own trace_id, so its errors, spans, and logs can't be joined to the caller's.
+Distributed tracing captures the timing and flow of requests and operations as they happen in an application, across the frontend, backend, or agents (using Sentry’s dedicated agent tracing capabilities). Data types that Sentry collects are connected via a common `trace_id`, and can be used together for debugging issues. For example, when an error happens, spans, logs, replays, and even profiling data can be used in combination to provide highly useful context for an agent or human to investigate that error.
 
-## Mental Model
+- **Where the ID lives:** Errors store it as `contexts.trace.trace_id`; spans, logs, and metrics store it as `trace_id`.
+- **Finding a trace:** Search for `trace:<trace_id>` in Explore (errors, spans, logs, metrics), issue search, and replay search. Always pass a timestamp (`timestamp`, or `statsPeriod` / `start` and `end`) whose range includes when the trace happened, or the lookup returns nothing.
+- **Sampling only drops spans:** The trace sample rate only determines whether spans are sent. Errors, logs, metrics, replays, and feedback still record the `trace_id`, so a `trace:<trace_id>` search still finds them when the trace has no spans. Whether profiles survive depends on the profiling mode; see [Sampling and Other Considerations](#sampling-and-other-considerations).
+- **Errors without spans are normal:** Errors ignore trace sampling and are kept longer than spans. So with a 10% sample rate, about nine in ten errors belong to traces with no spans, and older errors can outlive their spans.
+- **SDK support varies:** Logs and metrics are widely supported; Session Replay exists only in browser JavaScript and the mobile SDKs; Crons helpers exist only in some backend SDKs. Each setup link in [How Each Data Type Connects](#how-each-data-type-connects) lists the SDKs that have that feature.
+- **Traces break at missing headers:** A trace splits in two when the `sentry-trace` and `baggage` headers don't reach the next service. That service starts a new trace with its own `trace_id`, so its errors, spans, and logs can't be joined to the caller's.
+
+## Mental Model of Trace-Connectedness
 
 A trace is one end-to-end operation, such as a page load, an API request, or a background job, identified by a `trace_id` (32 hex characters). Spans are each timed unit of work in that operation, identified by a `span_id` (16 hex characters). A span's parent_span_id points to its parent span, the one that started it, which is how Sentry nests spans into the waterfall. A trace begins when the first span starts, such as a page load or an incoming request. Its trace_id is then passed along to any downstream work (other services, queued jobs), so everything it triggers joins the same trace. Every piece of telemetry that carries the same `trace_id` belongs to the same operation: that's what "connected" means. Errors, logs, and metrics record the `trace_id` (and usually the active `span_id`) at the moment they're captured, so you can go from any one of them to everything else that happened in the same operation.
 
-## Linkage Matrix
+## How Each Data Type Connects
 
 | Telemetry            | Links By                          | Exact Field(s)                                                                                    | Automatic?                                                | Setup and SDK Versions                                                                                                                                                                               |
 | -------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,13 +37,13 @@ A trace is one end-to-end operation, such as a page load, an API request, or a b
 
 Minimum SDK versions and defaults (such as whether logs are on by default) differ per SDK and change between releases, so they aren't repeated here. Each setup page above lists them for your SDK.
 
-Notes:
+**Notes**
 
 - In most SDKs, every error records the `trace_id` and active `span_id` in `contexts.trace`, even when tracing isn't configured. That's what lets you find an error with a `trace:<trace_id>` search when the trace has no spans. Exception: the Elixir SDK adds `contexts.trace` only when an OpenTelemetry span is active. `contexts.trace.span_id` is the span that was active when the error happened; in an unsampled trace, that span was never sent. The JavaScript browser SDK also sets the tag `replayId`. {/* TODO(reviewer): checked in the Python, JavaScript, Go, Ruby, PHP, Rust, .NET, Java/Android, Native, Cocoa, and Elixir SDKs. Not checked: Dart/Flutter, React Native, Unity, Unreal, Godot, which mostly wrap the Native, Cocoa, or Java SDKs. */}
 - Spans are only sent once you turn on tracing by setting a traces sample rate (`tracesSampleRate` / `traces_sample_rate`) or a sampling function (`tracesSampler` / `traces_sampler`). See your SDK's [Configure Sampling](/platform-redirect/?next=/tracing/configure-sampling/) page. Transaction events store their IDs in `contexts.trace.*`. Spans also carry the attributes `sentry.replay_id`, `sentry.profiler_id`, and `thread.id` when a replay or profiler is running.
 - Logs store `trace_id` and `span_id` as top-level fields. Older SDKs sent the span as the attribute `sentry.trace.parent_span_id` instead. See [Searchable Properties for Logs](/concepts/search/searchable-properties/logs/) for the fields you can query.
 - Metrics always carry `trace_id`. You emit the metrics yourself, for example with `Sentry.metrics.count()` in JavaScript; only the trace link is automatic.
-- Profiles link through spans, not directly through `trace_id`. Continuous and UI profiling use `profiler_id` plus `thread.id` and the span's time range; transaction-based profiling puts `profile_id` on the transaction. Which mode is available depends on the SDK: the Python, JavaScript, PHP, Java, and Android SDKs document `profileLifecycle` / `profile_lifecycle`, while some SDKs (such as Ruby and .NET) document only transaction-based profiling. Check your SDK's profiling page. See [Sampling and What Survives](#sampling-and-what-survives) for when profiles exist at all.
+- Profiles link through spans, not directly through `trace_id`. Continuous and UI profiling use `profiler_id` plus `thread.id` and the span's time range; transaction-based profiling puts `profile_id` on the transaction. Which mode is available depends on the SDK: the Python, JavaScript, PHP, Java, and Android SDKs document `profileLifecycle` / `profile_lifecycle`, while some SDKs (such as Ruby and .NET) document only transaction-based profiling. Check your SDK's profiling page. See [Sampling and Other Considerations](#sampling-and-other-considerations) for when profiles exist at all.
 - Session replays list the traces they saw in `trace_ids`. Session Replay exists in browser JavaScript and the mobile SDKs (Android, iOS, React Native, Flutter, Kotlin Multiplatform). Those SDKs add `sentry-replay_id` to `baggage`, and Sentry copies it into `contexts.replay.replay_id` on backend events in the same trace, so backend events link to the replay only if `baggage` reaches the backend. Unreal Engine's experimental Session Replay records gameplay video and isn't covered here. {/* TODO(reviewer): confirm whether Unreal replays link to traces. */}
 - Cron check-ins sent through the SDK carry the current `trace_id`, whether you use a monitor helper or capture the check-in yourself, in the Python, JavaScript (server runtimes), Ruby, PHP, Java, and .NET SDKs. Exceptions: the Go SDK doesn't send trace context on check-ins, and the Elixir SDK sends it only if you pass it in `contexts`. Check-ins sent with plain HTTP or `sentry-cli` carry no `trace_id`.
 - User feedback links to the trace automatically, and to the replay in SDKs with Session Replay. `associated_event_id` is set by crash-report flows, or by you when you call the feedback API. The Go and Rust SDKs have no user feedback API.
@@ -57,22 +57,22 @@ Trace context moves between services in two HTTP headers, `sentry-trace` and `ba
 - Async boundaries: For anything other than an instrumented HTTP call, such as a queue message, a background job, or a custom RPC, an integration has to pass the trace context, or your code does. That requires attaching the sentry-trace and baggage values when you send, and continuing the trace from them when you receive. Which queues and job frameworks have an integration differs per SDK; see your SDK's integrations page. For custom propagation, see your SDK's custom instrumentation page under trace propagation (for example, [Custom Trace Propagation](/platforms/python/tracing/distributed-tracing/custom-trace-propagation/) for Python) and the [queues module](/platform-redirect/?next=/tracing/instrumentation/queues-module/), which exists for JavaScript server runtimes and PHP.
 - OpenTelemetry: Sentry SDKs don't send W3C `traceparent` by default. In SDKs that support it, turn on `propagateTraceparent` (named per SDK, for example `PropagateTraceparent` in .NET) to send `traceparent` alongside `sentry-trace` and `baggage`, so services instrumented only with OpenTelemetry can continue the trace. SDKs that document it: JavaScript, Java, Android, Apple, Dart/Flutter, React Native, .NET, Go, Native, Unity, Godot, and Kotlin Multiplatform. The Python, Ruby, PHP, Rust, and Elixir SDKs don't have it. In PHP and Elixir, use the OpenTelemetry propagator instead. See [Using Sentry with OpenTelemetry](/concepts/otlp/sentry-with-otel/).
 
-## Sampling and What Survives
+## Sampling and Other Considerations
 
 Sentry uses head-based sampling. The first SDK in a trace (the head) decides whether to keep the trace, and every downstream SDK inherits that decision. Downstream services don't re-roll, meaning a trace's spans are kept or dropped together. See [Sample Rates](/concepts/key-terms/sample-rates/), [Dynamic Sampling](/organization/dynamic-sampling/), and your SDK's [Configure Sampling](/platform-redirect/?next=/tracing/configure-sampling/) page, which covers how `tracesSampler` inherits the parent's decision.
 
 Trace sampling only applies to spans and the data that depends on them. Everything else carries the `trace_id` regardless:
 
-| Telemetry            | Dropped When the Trace Isn't Sampled? | Notes                                                                                    |
-| -------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Spans / transactions | Yes                                   |                                                                                          |
-| Profiles             | Depends on the profiling mode         | See the note below.                                                                      |
-| Errors               | No                                    | Controlled by `sampleRate` / `sample_rate`.                                              |
-| Logs                 | No                                    | Sent independently of trace sampling.                                                    |
-| Metrics              | No                                    | Sent independently of trace sampling.                                                    |
-| Session replays      | No                                    | Controlled by the replay sample rates. Browser JavaScript and mobile SDKs only.          |
-| Cron check-ins       | No                                    | Not linked to the trace in the Go SDK (see the [Linkage Matrix](#linkage-matrix) notes). |
-| User feedback        | No                                    |                                                                                          |
+| Telemetry            | Dropped When the Trace Isn't Sampled? | Notes                                                                                                              |
+| -------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Spans / transactions | Yes                                   |                                                                                                                    |
+| Profiles             | Depends on the profiling mode         | See the note below.                                                                                                |
+| Errors               | No                                    | Controlled by `sampleRate` / `sample_rate`.                                                                        |
+| Logs                 | No                                    | Sent independently of trace sampling.                                                                              |
+| Metrics              | No                                    | Sent independently of trace sampling.                                                                              |
+| Session replays      | No                                    | Controlled by the replay sample rates. Browser JavaScript and mobile SDKs only.                                    |
+| Cron check-ins       | No                                    | Not linked to the trace in the Go SDK (see the [How Each Data Type Connects](#how-each-data-type-connects) notes). |
+| User feedback        | No                                    |                                                                                                                    |
 
 Profiles are a simplification in this table. In continuous profiling's `trace` lifecycle, the profiler only runs while a sampled root span is active, so an unsampled trace has no profile. Transaction-based profiling also needs a sampled transaction. In the `manual` lifecycle (the default in every SDK that documents `profileLifecycle` / `profile_lifecycle`), the profiler runs whenever you start it, and only the profile session sample rate applies. A manual-mode profile can exist for an unsampled trace, but without spans there's nothing to join it to that trace through. {/* TODO(reviewer): confirm the manual-lifecycle behavior and how such profiles relate to unsampled traces with the profiling team. */}
 
@@ -80,18 +80,97 @@ Profiles are a simplification in this table. In continuous profiling's `trace` l
 
 A "broken trace" is an operation that shows up as several traces, or a trace with gaps in its waterfall.
 
-| Symptom                                                                                              | Likely Causes                                                                                                                                                                                                                                                                                                                                | How to Confirm                                                                                                              | Fix                                                                                                                                                                                                           |
-| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Orphan spans: a span's `parent_span_id` isn't in the trace (dashed line in the trace view)           | Parent service was rate-limited or over quota; parent transaction exceeded the span limit; ad blocker dropped the browser's events; parent is a placeholder span from a service without tracing; parent hasn't arrived yet                                                                                                                   | Check the parent project's [Stats](/product/stats/) for dropped events; check whether the parent service sets a sample rate | Fix quotas and rate limits; enable tracing in the parent service; for ad blockers in the browser, use the JavaScript SDK's [`tunnel` option](/platforms/javascript/troubleshooting/#dealing-with-ad-blockers) |
-| Proxy strips headers: browser request spans have no backend children; backend starts its own traces  | Proxy, gateway, CDN, or service mesh drops `sentry-trace` or `baggage`, or rejects large headers                                                                                                                                                                                                                                             | Log incoming request headers on the backend and compare with what the client sent                                           | Allowlist both headers (and `traceparent`) on every hop                                                                                                                                                       |
-| CORS blocks headers: cross-origin requests fail or arrive without trace headers                      | Backend's `Access-Control-Allow-Headers` doesn't list the headers                                                                                                                                                                                                                                                                            | Browser console shows a CORS preflight error                                                                                | Add the headers to the CORS allowlist                                                                                                                                                                         |
-| Frontend not linked to backend                                                                       | Backend origin isn't in `tracePropagationTargets`                                                                                                                                                                                                                                                                                            | Inspect the outgoing request in browser dev tools: no `sentry-trace` header                                                 | Add the origin to `tracePropagationTargets`                                                                                                                                                                   |
-| Missing instrumentation on one service: trace stops at a service, then a new trace starts downstream | A service in the middle has no Sentry SDK (or OpenTelemetry) and doesn't forward the headers                                                                                                                                                                                                                                                 | Trace stops at an `http.client` span calling that service                                                                   | Install an SDK in that service, or forward `sentry-trace` and `baggage` unchanged                                                                                                                             |
-| Async work starts a new trace                                                                        | Queue, job, or WebSocket boundary without propagation                                                                                                                                                                                                                                                                                        | Consumer spans have no `parent_span_id` and a different `trace_id` from the producer                                        | Propagate through message metadata (see [How Context Propagates](#how-context-propagates))                                                                                                                    |
-| Cross-project gaps: some services missing for one user, visible to another                           | Projects in the same organization share traces, but you only see projects you have access to                                                                                                                                                                                                                                                 | Compare with an organization owner, or check the token's project access                                                     | Grant project access, or use a token with organization-wide read scopes                                                                                                                                       |
-| Cross-organization gaps                                                                              | Traces never join across organizations. Current versions of the Sentry SDKs refuse to continue a trace whose `sentry-org_id` differs from their own; older versions don't check. `strictTraceContinuation` (named per SDK, for example `strict_trace_continuation` in Python) also rejects traces where only one side has an organization ID | Compare `sentry-org_id` in incoming `baggage` with your organization                                                        | Expected behavior. Put the services in one organization if they need one trace.                                                                                                                               |
-| Clock skew: child spans start before their parent, or durations look negative                        | Host clocks disagree (browsers and mobile devices especially)                                                                                                                                                                                                                                                                                | Compare span timestamps across services in the trace view                                                                   | Sync servers with NTP; treat client-side timestamps as approximate                                                                                                                                            |
-| Multiple roots in one trace                                                                          | Custom instrumentation reusing a `trace_id`, or a long-lived browser trace collecting unrelated work after page load                                                                                                                                                                                                                         | More than one span with no parent                                                                                           | Start new traces explicitly for independent work (for example `Sentry.startNewTrace()` in JavaScript; the API differs per SDK)                                                                                |
+<Expandable permalink title="Orphan spans">
+
+A span's `parent_span_id` isn't in the trace (dashed line in the trace view).
+
+- **Likely causes:** Parent service was rate-limited or over quota; parent transaction exceeded the span limit; ad blocker dropped the browser's events; parent is a placeholder span from a service without tracing; parent hasn't arrived yet
+- **How to confirm:** Check the parent project's [Stats](/product/stats/) for dropped events; check whether the parent service sets a sample rate
+- **Fix:** Fix quotas and rate limits; enable tracing in the parent service; for ad blockers in the browser, use the JavaScript SDK's [`tunnel` option](/platforms/javascript/troubleshooting/#dealing-with-ad-blockers)
+
+</Expandable>
+
+<Expandable permalink title="Proxy strips headers">
+
+Browser request spans have no backend children; backend starts its own traces.
+
+- **Likely causes:** Proxy, gateway, CDN, or service mesh drops `sentry-trace` or `baggage`, or rejects large headers
+- **How to confirm:** Log incoming request headers on the backend and compare with what the client sent
+- **Fix:** Allowlist both headers (and `traceparent`) on every hop
+
+</Expandable>
+
+<Expandable permalink title="CORS blocks headers">
+
+Cross-origin requests fail or arrive without trace headers.
+
+- **Likely causes:** Backend's `Access-Control-Allow-Headers` doesn't list the headers
+- **How to confirm:** Browser console shows a CORS preflight error
+- **Fix:** Add the headers to the CORS allowlist
+
+</Expandable>
+
+<Expandable permalink title="Frontend not linked to backend">
+
+- **Likely causes:** Backend origin isn't in `tracePropagationTargets`
+- **How to confirm:** Inspect the outgoing request in browser dev tools: no `sentry-trace` header
+- **Fix:** Add the origin to `tracePropagationTargets`
+
+</Expandable>
+
+<Expandable permalink title="Missing instrumentation on one service">
+
+Trace stops at a service, then a new trace starts downstream.
+
+- **Likely causes:** A service in the middle has no Sentry SDK (or OpenTelemetry) and doesn't forward the headers
+- **How to confirm:** Trace stops at an `http.client` span calling that service
+- **Fix:** Install an SDK in that service, or forward `sentry-trace` and `baggage` unchanged
+
+</Expandable>
+
+<Expandable permalink title="Async work starts a new trace">
+
+- **Likely causes:** Queue, job, or WebSocket boundary without propagation
+- **How to confirm:** Consumer spans have no `parent_span_id` and a different `trace_id` from the producer
+- **Fix:** Propagate through message metadata (see [How Context Propagates](#how-context-propagates))
+
+</Expandable>
+
+<Expandable permalink title="Cross-project gaps">
+
+Some services missing for one user, visible to another.
+
+- **Likely causes:** Projects in the same organization share traces, but you only see projects you have access to
+- **How to confirm:** Compare with an organization owner, or check the token's project access
+- **Fix:** Grant project access, or use a token with organization-wide read scopes
+
+</Expandable>
+
+<Expandable permalink title="Cross-organization gaps">
+
+- **Likely causes:** Traces never join across organizations. Current versions of the Sentry SDKs refuse to continue a trace whose `sentry-org_id` differs from their own; older versions don't check. `strictTraceContinuation` (named per SDK, for example `strict_trace_continuation` in Python) also rejects traces where only one side has an organization ID
+- **How to confirm:** Compare `sentry-org_id` in incoming `baggage` with your organization
+- **Fix:** Expected behavior. Put the services in one organization if they need one trace.
+
+</Expandable>
+
+<Expandable permalink title="Clock skew">
+
+Child spans start before their parent, or durations look negative.
+
+- **Likely causes:** Host clocks disagree (browsers and mobile devices especially)
+- **How to confirm:** Compare span timestamps across services in the trace view
+- **Fix:** Sync servers with NTP; treat client-side timestamps as approximate
+
+</Expandable>
+
+<Expandable permalink title="Multiple roots in one trace">
+
+- **Likely causes:** Custom instrumentation reusing a `trace_id`, or a long-lived browser trace collecting unrelated work after page load
+- **How to confirm:** More than one span with no parent
+- **Fix:** Start new traces explicitly for independent work (for example `Sentry.startNewTrace()` in JavaScript; the API differs per SDK)
+
+</Expandable>
 
 See [Trace View troubleshooting](/concepts/key-terms/tracing/trace-view/#troubleshooting) for how these cases render in the UI.
 
@@ -123,7 +202,7 @@ What this means in practice:
 
 - Across organizations. Trace data is scoped to one organization.
 - Across projects you can't see. Results only include projects your user or token can access.
-- Profiles by `trace_id`. Join through spans or transactions (see the Profiles note under [Linkage Matrix](#linkage-matrix)).
+- Profiles by `trace_id`. Join through spans or transactions (see the Profiles note under [How Each Data Type Connects](#how-each-data-type-connects)).
 - Check-ins in Explore. Use the monitor check-ins API with `expand=groups`.
 - Backend data to a replay when `baggage` doesn't reach the backend: the backend's events won't carry `sentry-replay_id`.
 - Feedback to an error in another project. `associated_event_id` must point to an error in the same project.
