@@ -5,10 +5,15 @@ on:
     types: [opened]
     paths: ['develop-docs/sdk/**']
 
+permissions: {}
+
 jobs:
   label:
     runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
     steps:
-      - uses: actions-ecosystem/action-add-labels@18f1af5e3544586314bbe15c0273249c770b2daf # v1
-        with:
-          labels: sdk-develop-docs
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr edit "$PR_URL" --add-label sdk-develop-docs
