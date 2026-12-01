@@ -1,6 +1,6 @@
 ---
 title: Elixir
-description: "Learn how to set up Sentry's Elixir SDK for error monitoring, logs, metrics, tracing, and crons."
+description: "Learn how to set up Sentry in your Elixir application and capture your first events."
 sdk: sentry.elixir
 caseStyle: snake_case
 supportLevel: production
@@ -11,13 +11,14 @@ categories:
 
 <AgentSetupCallout skill="sentry-elixir-sdk" platformName="Elixir" />
 
-On this page, we get you up and running with Sentry's Elixir SDK.
+## Prerequisites
 
-<Alert>
+You need:
 
-If you don't already have an account and Sentry project established, head over to [sentry.io](https://sentry.io/signup/), then return to this page.
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+- Your application up and running
 
-</Alert>
+<StepConnector selector="h2" showNumbers={true}>
 
 ## Install
 
@@ -38,24 +39,24 @@ defp deps do
     {:opentelemetry_api, "~> 1.5"},
     {:opentelemetry_exporter, "~> 1.10"},
     {:opentelemetry_semantic_conventions, "~> 1.27"}
+
   ]
 end
 ```
 
-Then run `mix deps.get` to fetch the new dependencies.
-
 ## Configure
 
-**Error Monitoring** starts working as soon as the `:sentry` application starts with a DSN. **Logs** are turned on by the `:logs` option in the snippet below, and **Application Metrics** are always on. You'll learn how to send them in [Send Logs](#send-logs) and [Send Application Metrics](#send-application-metrics-).
-This guide also enables **Tracing** (Beta). You can monitor scheduled jobs with **Crons** after you finish this guide.
+**Error Monitoring** starts working as soon as the `:sentry` application starts with a DSN. **Application Metrics** need no extra configuration, and you'll learn how to send them in step [#4](#send-application-metrics-). This guide also configures **Tracing** (Beta) and **Logs**.
+
+<Include name="quick-start-features-expandable" />
 
 Add your Sentry configuration to `config/config.exs`. Configuration should happen as early as possible in your application's lifecycle.
 
 The snippet also turns on:
 
-- Tracing (Beta): via <PlatformLink to="/configuration/options/#traces_sample_rate">`traces_sample_rate`</PlatformLink>, plus the OpenTelemetry span processor and sampler that send spans to Sentry. Tracing requires SDK version 11.0.0 or later.
-- Logs: via the <PlatformLink to="/logs/#logs-configuration">`:logs`</PlatformLink> option. Setting `:level` sends `Logger` messages at or above that level to Sentry as logs. This configuration requires SDK version 14.0.0 or later.
-- Source code context: via `enable_source_code_context` and `root_source_code_paths`, which add the surrounding source code to stack traces.
+- Tracing (Beta): via <PlatformLink to="/configuration/options/#traces_sample_rate">`traces_sample_rate`</PlatformLink>, plus the OpenTelemetry span processor and sampler that send spans to Sentry.
+- Logs: via the <PlatformLink to="/logs/#logs-configuration">`:logs`</PlatformLink> option. Setting `:level` sends `Logger` messages at or above that level to Sentry as logs.
+- Source code context: via <PlatformLink to="/data-management/data-collected/#source-context">`enable_source_code_context` and `root_source_code_paths`</PlatformLink>, which add the surrounding source code to stack traces.
 
 Don't need a feature? Remove its options from the snippet.
 
@@ -63,6 +64,7 @@ Don't need a feature? Remove its options from the snippet.
 config :sentry,
   dsn: "___PUBLIC_DSN___",
   environment_name: config_env(),
+  # Enables source context.
   enable_source_code_context: true,
   root_source_code_paths: [File.cwd!()],
   # Enables Tracing.
@@ -82,7 +84,7 @@ config :opentelemetry, sampler: {Sentry.OpenTelemetry.Sampler, []}
 
 The snippet above sends OpenTelemetry spans to Sentry. To create spans for your web requests and database queries, add OpenTelemetry instrumentation libraries such as `opentelemetry_phoenix`, `opentelemetry_bandit`, and `opentelemetry_ecto`, then set them up in your application's `start/2` callback.
 
-See <PlatformLink to="/tracing/">Set Up Tracing</PlatformLink> for the full Phoenix, LiveView, and Ecto setup and for distributed tracing.
+See <PlatformLink to="/tracing/">Set Up Tracing</PlatformLink> for the full Phoenix, LiveView, Bandit, and Ecto setup and for distributed tracing.
 
 ### Add Integrations
 
@@ -131,7 +133,10 @@ Sentry.Metrics.distribution(
 
 ## Verify Your Setup
 
-This snippet includes an intentional error, so you can test that everything is working as soon as you set it up:
+Let's test your setup and confirm that Sentry is working correctly and sending data to your Sentry project.
+
+Add this intentional error to your application:
+
 
 ```elixir
 try do
@@ -144,7 +149,9 @@ end
 
 ### View Captured Data in Sentry
 
-To view and resolve the recorded error, log into [sentry.io](https://sentry.io) and select your project. Select **Issues** in the sidebar to find the new issue. Clicking on the error's title will open a page where you can see detailed information and mark it as resolved.
+Now, head over to your project on [Sentry.io](https://sentry.io) to view the collected data (it takes a couple of moments for the data to appear).
+
+<Include name="quick-start-locate-data-expandable" />
 
 ## Next Steps
 
@@ -154,3 +161,11 @@ At this point, you should have integrated Sentry into your Elixir application. H
 - Learn how to [manually capture errors and messages](/platforms/elixir/usage/).
 - [Set up Crons](/platforms/elixir/crons/) to monitor your scheduled jobs.
 - [Collect user feedback](/platforms/elixir/user-feedback/) when an error occurs.
+
+</StepConnector>
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK or integration?">
+
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
