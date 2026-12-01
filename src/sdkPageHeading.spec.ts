@@ -83,21 +83,21 @@ function makeTree() {
   add('platforms/javascript/guides/nextjs/tracing', 'Set Up Tracing');
   add('platforms/javascript/guides/effect/session-replay', 'Set Up Session Replay');
   add('platforms/javascript/guides/effect/session-replay/configuration', 'Configuration');
-  add('platforms/javascript/guides/effect/user-feedback', 'Set Up User Feedback');
-  add('platforms/javascript/guides/effect/user-feedback/configuration', 'Configuration');
+  add('platforms/javascript/guides/effect/feedback', 'Set Up Feedback');
+  add('platforms/javascript/guides/effect/feedback/configuration', 'Configuration');
   add('platforms/javascript/guides/react/session-replay', 'Set Up Session Replay');
   add('platforms/javascript/guides/react/session-replay/configuration', 'Configuration');
-  add('platforms/javascript/guides/react/user-feedback', 'Set Up User Feedback');
-  add('platforms/javascript/guides/react/user-feedback/configuration', 'Configuration');
+  add('platforms/javascript/guides/react/feedback', 'Set Up Feedback');
+  add('platforms/javascript/guides/react/feedback/configuration', 'Configuration');
   add(
-    'platforms/javascript/guides/react/user-feedback/configuration__v7.x',
+    'platforms/javascript/guides/react/feedback/configuration__v7.x',
     'Old Configuration'
   );
   add(
-    'platforms/javascript/guides/react/user-feedback/configuration__v8.x',
+    'platforms/javascript/guides/react/feedback/configuration__v8.x',
     'Old Configuration',
     {
-      h1_title: 'Legacy User Feedback Configuration for React',
+      h1_title: 'Legacy Feedback Configuration for React',
     }
   );
   add('platforms/javascript/guides/react/configuration', 'Extended Configuration', {
@@ -139,8 +139,8 @@ describe('getSdkPageHeading', () => {
       heading('platforms/javascript/guides/effect/session-replay/configuration')
     ).toBe('Session Replay Configuration for Effect');
     expect(
-      heading('platforms/javascript/guides/effect/user-feedback/configuration')
-    ).toBe('User Feedback Configuration for Effect');
+      heading('platforms/javascript/guides/effect/feedback/configuration')
+    ).toBe('Feedback Configuration for Effect');
   });
 
   test('does not repeat context already present as a complete framework name', () => {
@@ -174,8 +174,8 @@ describe('getSdkPageHeading', () => {
   test('uses the current page heading on versioned pages and labels the SDK version', () => {
     expect(heading('platforms/php__v7.x')).toBe('Sentry for PHP (SDK v7.x)');
     expect(
-      heading('platforms/javascript/guides/react/user-feedback/configuration__v7.x')
-    ).toBe('User Feedback Configuration for React (SDK v7.x)');
+      heading('platforms/javascript/guides/react/feedback/configuration__v7.x')
+    ).toBe('Feedback Configuration for React (SDK v7.x)');
     expect(heading('platforms/javascript/guides/cloudflare/frameworks/nuxt__v7.x')).toBe(
       'Nuxt on Cloudflare (SDK v7.x)'
     );
@@ -183,8 +183,8 @@ describe('getSdkPageHeading', () => {
 
   test('prefers a version-specific H1 override while retaining the base override as a fallback', () => {
     expect(
-      heading('platforms/javascript/guides/react/user-feedback/configuration__v8.x')
-    ).toBe('Legacy User Feedback Configuration for React (SDK v8.x)');
+      heading('platforms/javascript/guides/react/feedback/configuration__v8.x')
+    ).toBe('Legacy Feedback Configuration for React (SDK v8.x)');
     expect(heading('platforms/javascript/guides/react/configuration__v7.x')).toBe(
       'Legacy React Configuration (SDK v7.x)'
     );
@@ -208,7 +208,7 @@ describe('getSdkPageHeading', () => {
   test('does not change headings when other pages or guides are removed', () => {
     const {root: reducedRoot, nodes: reducedNodes} = makeTree();
     const feedback = reducedNodes.get(
-      'platforms/javascript/guides/react/user-feedback/configuration'
+      'platforms/javascript/guides/react/feedback/configuration'
     )!;
     feedback.parent!.children = feedback.parent!.children.filter(
       child => child !== feedback
