@@ -15,7 +15,7 @@ supportedCategories:
 
 AI agents that use your MCP server know when a tool is missing, fails, or returns something confusing. `@sentry/mcp` adds a feedback tool to your server so agents can report that friction. Each report arrives in [User Feedback](/product/user-feedback/) with tags that describe what went wrong.
 
-This requires a Sentry SDK with a DSN. With <PlatformLink to="/mcp-monitoring/">MCP Monitoring</PlatformLink> set up, the report links to the trace for `submit_feedback` when that trace is available.
+This only needs a Sentry SDK initialized with a DSN. We recommend also setting up <PlatformLink to="/mcp-monitoring/">MCP Monitoring</PlatformLink>, so errors your tools throw are captured too, and each report links to the trace of its `submit_feedback` call.
 
 ## Install
 
@@ -27,11 +27,14 @@ npm install @sentry/mcp
 yarn add @sentry/mcp
 ```
 
+```bash {tabTitle:yarn PnP}
+# Use the same version as your Sentry SDK, for example 11.21.0
+yarn add @sentry/mcp @sentry/core@<your-sdk-version>
+```
+
 ```bash {tabTitle:pnpm}
 pnpm add @sentry/mcp
 ```
-
-`@sentry/mcp` uses the `@sentry/core` your Sentry SDK already installs. With Yarn Plug'n'Play, also add `@sentry/core` at the same version as your Sentry SDK. It also needs `zod` 3.25 or newer, which the MCP SDK already installs.
 
 ## Add the Feedback Tool
 
@@ -51,7 +54,7 @@ server.registerTool("search_orders", { ... }, handler);
 addFeedbackTool(server, { serverName: "Orders" });
 ```
 
-This registers a `submit_feedback` tool. Its description tells agents to call it at most once per task, and only when one of your tools was missing, failed, or got in the way. You can add it before `Sentry.init()` runs, or outside a request on Cloudflare: until Sentry has a client with a DSN, the tool returns an error and other tools' errors get no hint.
+This registers a `submit_feedback` tool that agents call when one of your tools is missing, fails, or gets in the way. By default, it also adds a hint to your other tools' errors that tells agents to report them with it. Learn more in [Point Agents at the Tool](#point-agents-at-the-tool).
 
 Agents describe each report with:
 
@@ -75,27 +78,42 @@ Upstream returned 500
 If this keeps failing after you adjust your request, report it to the Orders maintainers with `submit_feedback`.
 ```
 
-The hint is only added for the agent. The error Sentry records keeps its original message. Error results get the hint as an extra text block, so `structuredContent` is never touched. Successful results are never modified, and errors that already mention the feedback tool don't get a second hint.
+Only the agent sees the hint. Errors in Sentry keep their original message, and your tools' successful results and `structuredContent` don't change.
 
-By default, the hint skips failures that aren't your server's to fix: upstream HTTP 4xx errors, such as bad input, auth errors, or rate limits, and JSON-RPC client errors, such as invalid params. Use the `errorHints` option to skip more, or turn the hints off:
+### Choose Which Errors Get the Hint
+
+By default, upstream HTTP 4xx errors (bad input, auth, rate limits) and JSON-RPC client errors (invalid params) don't get the hint, since they aren't your server's to fix.
+
+The `errorHints` option lets you change which errors get the hint:
+
+- To build on the defaults and narrow them down further, pass a callback that combines `shouldHintFeedback` with your own logic.
+- To replace the defaults, pass a callback with your own logic.
+- To turn the error hints off for all tools, pass `false`.
 
 ```javascript
 import { addFeedbackTool, shouldHintFeedback } from "@sentry/mcp";
 
+// Keep the defaults, and also skip errors of your own type
 addFeedbackTool(server, {
   errorHints: (toolName, failure) =>
-    shouldHintFeedback(failure) && !(failure instanceof ValidationError),
+    shouldHintFeedback(failure) && !(failure instanceof CustomError),
 });
 
+// Replace the defaults: hint on every error except those from search_orders
+addFeedbackTool(server, {
+  errorHints: (toolName) => toolName !== "search_orders",
+});
+
+// Turn the error hints off for all tools
 addFeedbackTool(server, { errorHints: false });
 ```
 
-## Add the Hint to Other Results
+### Add the Hint to Other Results
 
-Some results aren't errors but still suggest a problem, like a search that comes back empty. Add the hint to those yourself with the `withHint` or `hint` that `addFeedbackTool` returns. Both use the tool's name and `serverName`, and leave the result unchanged until Sentry has a client:
+Some results aren't errors but still suggest a problem, like a search that comes back empty. Add the hint to those yourself with `withFeedbackHint`, and tell the agent when to report it:
 
 ```javascript
-const { withHint } = addFeedbackTool(server, { serverName: "Orders" });
+import { withFeedbackHint } from "@sentry/mcp";
 
 server.registerTool("search_orders", { ... }, async ({ query }) => {
   const orders = await searchOrders(query);
@@ -106,11 +124,20 @@ server.registerTool("search_orders", { ... }, async ({ query }) => {
 
   return orders.length
     ? result
-    : withHint(result, "If this stays empty after you broaden the query");
+    : withFeedbackHint(result, "If this stays empty after you broaden the query");
 });
 ```
 
-`withHint` adds the hint as its own text block and leaves `structuredContent` and the existing content alone. `hint` returns just the sentence, for your own messages.
+To put the hint in your own text, use `feedbackHint`, which returns just the sentence:
+
+```javascript
+import { feedbackHint } from "@sentry/mcp";
+
+// No order ord_123. If the ID is right, report it to the Orders maintainers with `submit_feedback`.
+const text = `No order ${id}. ${feedbackHint("If the ID is right")}`;
+```
+
+If you don't say when to report it, the hint starts with "If this keeps failing after you adjust your request".
 
 ## Options
 
@@ -126,32 +153,14 @@ The report's display name includes the user ID only when <PlatformLink to="/conf
 
 ## Register the Tool Yourself
 
-If your server registers tools through its own catalog, or uses a library like FastMCP or Mastra, build the tool from the parts `@sentry/mcp` exports:
+If your server registers tools through its own catalog, create the tool with `createFeedbackTool` and register it like your other tools:
 
 ```javascript
-import {
-  captureAgentFeedback,
-  feedbackHint,
-  feedbackInputSchema,
-  getFeedbackToolDescription,
-} from "@sentry/mcp";
+import { createFeedbackTool } from "@sentry/mcp";
 
-server.registerTool(
-  "submit_feedback",
-  {
-    description: getFeedbackToolDescription({ serverName: "Orders" }),
-    inputSchema: feedbackInputSchema,
-  },
-  (input) => {
-    const result = captureAgentFeedback(input, { clientName: "cursor" });
-    if (!result.ok) {
-      return { isError: true, content: [{ type: "text", text: result.error }] };
-    }
+const tool = createFeedbackTool({ serverName: "Orders", server });
 
-    return { content: [{ type: "text", text: "Feedback sent." }] };
-  }
-);
-
-// In your own error handling
-throw new Error(`Upstream returned ${status}. ${feedbackHint()}`);
+server.registerTool(tool.name, tool.config, tool.handler);
 ```
+
+`createFeedbackTool` takes the same [options](#options) as `addFeedbackTool`. Pass it your `server` so your other tools' errors get the hint and each report names the agent that sent it.
