@@ -138,9 +138,9 @@ describe('getSdkPageHeading', () => {
     expect(
       heading('platforms/javascript/guides/effect/session-replay/configuration')
     ).toBe('Session Replay Configuration for Effect');
-    expect(
-      heading('platforms/javascript/guides/effect/feedback/configuration')
-    ).toBe('Feedback Configuration for Effect');
+    expect(heading('platforms/javascript/guides/effect/feedback/configuration')).toBe(
+      'Feedback Configuration for Effect'
+    );
   });
 
   test('does not repeat context already present as a complete framework name', () => {
