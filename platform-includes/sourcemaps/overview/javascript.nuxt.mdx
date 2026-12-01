@@ -35,49 +35,30 @@ export default defineNuxtConfig({
 });
 ```
 
-#### 2. Enable Client-side Source Map Generation
+#### 2. Leave Client-Side Source Maps to the Module
 
-To enable client-side source maps, you need to do so explicitly. Nuxt applies default [source map settings](https://nuxt.com/docs/api/nuxt-config#sourcemap), and the Sentry Nuxt Module respects these when they are defined.
+You don't need to enable client-side source maps yourself. When `sourcemap.client` isn't set in your Nuxt configuration, the Sentry Nuxt Module turns on `hidden` source maps for the build, uploads them, and deletes the `.map` files afterwards, so your source code isn't served to the public. The `hidden` setting also leaves out the source map reference comments at the end of each generated file, so browsers don't request the deleted files.
 
-To enable client-side source map generation, add the following to your Nuxt configuration:
+If you set `sourcemap.client` yourself, for example to `"hidden"` or `true`, the module keeps your setting and doesn't delete the source maps after the upload. To have them deleted anyway, set `sourcemaps.delete` to `true`:
 
-```javascript {filename:nuxt.config.ts}
+```javascript {filename:nuxt.config.ts} {2,9-11}
 export default defineNuxtConfig({
   sourcemap: { client: "hidden" },
-});
-```
-
-The `hidden` option functions the same as `true`, by enabling source map generation. However, it also suppresses the source map reference comments that normally appear at the end of each generated file in the build output. This option keeps the source maps available without exposing their references in the files.
-
-When you open your browser's developer tools, the browser tries to fetch source maps using the reference comments found in bundled files. If the source maps are uploaded to Sentry and removed from the client side, these references cause 404 errors in the developer tools. The `hidden` option stops these comments from being generated, preventing browsers from trying to fetch missing files and avoiding unnecessary errors.
-
-#### 3. Source Map Options
-
-Configure source map behavior in your Nuxt config:
-
-```javascript {filename:nuxt.config.ts}
-export default defineNuxtConfig({
   modules: ["@sentry/nuxt/module"],
   sentry: {
-      org: "___ORG_SLUG___",
-      project: "___PROJECT_SLUG___",
-      authToken: process.env.SENTRY_AUTH_TOKEN,
+    org: "___ORG_SLUG___",
+    project: "___PROJECT_SLUG___",
+    authToken: process.env.SENTRY_AUTH_TOKEN,
 
-      sourcemaps: {
-        // As you're enabling client source maps, you probably want to delete them after they're uploaded to Sentry.
-        // Set the appropriate glob pattern for your output folder - some glob examples below:
-        filesToDeleteAfterUpload: [".*/**/public/**/*.map", ".output/**/public/**/*.map"]
-      }
+    sourcemaps: {
+      delete: true,
+    },
   },
 });
 ```
 
 <Alert level="warning">
-  Generating source maps **may expose them to the public**, potentially causing your
-  source code to be leaked. You can prevent this by configuring your server to deny access to `.js.map` files, or by
-  using [Sentry Vite Plugin's
-  `sourcemaps.filesToDeleteAfterUpload`](/platforms/javascript/sourcemaps/uploading/bundler-plugin-options/#sourcemaps.filesToDeleteAfterUpload)
-  option to delete source maps after they've been uploaded to Sentry.
+  Source maps left in the build output **may expose them to the public**, potentially causing your source code to be leaked. Leave `sourcemap.client` unset, set `sourcemaps.delete: true`, or configure your server to deny access to `.js.map` files.
 </Alert>
 
 ### Troubleshooting
