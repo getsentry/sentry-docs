@@ -747,6 +747,8 @@ async function createWork() {
           title: fm.title || '',
           description: fm.description || '',
           url: `${DOCS_ORIGIN}/${urlPath}${urlPath ? '/' : ''}`,
+          // The override replaces the page's rendering, not its source file.
+          lastUpdated: frontmatterMap.get(relativePath)?.lastUpdated,
         };
       } else {
         taskFrontmatter = frontmatterMap.get(relativePath) || null;
