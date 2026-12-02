@@ -62,6 +62,22 @@ function git(root: string, args: string[]): string {
   }).trim();
 }
 
+/**
+ * Vercel's build checkout has no `origin` remote, so add one for the GitHub
+ * repo that Vercel names in its system environment variables. The repo is
+ * public, so fetching needs no credentials.
+ */
+function ensureOrigin(root: string): void {
+  if (git(root, ['remote']).split('\n').includes('origin')) {
+    return;
+  }
+  const {VERCEL_GIT_REPO_OWNER: owner, VERCEL_GIT_REPO_SLUG: slug} = process.env;
+  if (!owner || !slug) {
+    throw new Error('No origin remote and no Vercel repo to fetch history from');
+  }
+  git(root, ['remote', 'add', 'origin', `https://github.com/${owner}/${slug}.git`]);
+}
+
 function isShallow(root: string): boolean {
   return git(root, ['rev-parse', '--is-shallow-repository']) === 'true';
 }
@@ -78,6 +94,7 @@ function isShallow(root: string): boolean {
 export function getLastModifiedDates(root: string, dirs: string[]): Map<string, string> {
   try {
     if (isShallow(root)) {
+      ensureOrigin(root);
       // Fetch by commit, since the checked-out branch may not exist on origin.
       const head = git(root, ['rev-parse', 'HEAD']);
       git(root, [
