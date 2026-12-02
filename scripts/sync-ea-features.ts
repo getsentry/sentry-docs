@@ -3,7 +3,7 @@
  *
  * This script:
  * 1. Clones/fetches sentry-options-automator repo
- * 2. Parses flagpole.yaml to extract EA features
+ * 2. Parses the Flagpole feature flags file to extract EA features
  * 3. Compares against our mapping file (src/data/ea-features.json)
  * 4. Optionally updates the mapping file with new features
  * 5. Optionally regenerates the MDX documentation page
@@ -22,7 +22,7 @@ import yaml from 'js-yaml';
 import path from 'path';
 
 const REPO_URL = 'https://github.com/getsentry/sentry-options-automator.git';
-const FLAGPOLE_PATH = 'options/default/flagpole.yaml';
+const FLAGPOLE_PATH = 'option-values/getsentry-features/default/values.yaml';
 const EA_FEATURES_PATH = 'src/data/ea-features.json';
 const EA_DOCS_PATH = 'docs/organization/early-adopter-features/index.mdx';
 const TEMP_DIR = '/tmp/sentry-options-automator-sync';
@@ -403,13 +403,13 @@ function main(): void {
     // Step 1: Clone/fetch repo
     cloneOrFetchRepo();
 
-    // Step 2: Parse flagpole.yaml
-    console.log('Parsing flagpole.yaml...');
+    // Step 2: Parse the Flagpole feature flags file
+    console.log(`Parsing ${FLAGPOLE_PATH}...`);
     const flagpoleData = parseFlagpoleYaml();
 
     // Step 3: Extract EA features
     const allEAFeatures = extractEAFeatures(flagpoleData);
-    console.log(`Found ${allEAFeatures.length} total EA features in flagpole.yaml`);
+    console.log(`Found ${allEAFeatures.length} total EA features in ${FLAGPOLE_PATH}`);
 
     // Step 4: Load mapping file
     const mapping = loadMappingFile();
