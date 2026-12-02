@@ -269,7 +269,7 @@ If you'd rather upload debug files in a separate pipeline step (for example, a r
 
 You don't need to filter files by extension. Sentry CLI reads each file's contents to find debug information, skips everything else, and looks inside `.zip` archives. You can upload a whole folder or a zipped artifact as-is.
 
-Without a filter, Sentry CLI uploads every debug file it finds. To upload the same file types as the MSBuild integration, pass the `-t` flags listed for your platform below. On Windows, macOS, and Linux, this leaves out the native libraries that come with the .NET runtime and other packages. On Android, iOS, and Mac Catalyst, those libraries have the same file type as your app's native code, so they're still uploaded. If your artifact includes [source bundles](#source-context), add `-t sourcebundle` too, or the filter leaves them out.
+Without a filter, Sentry CLI uploads every debug file it finds. To upload the same file types as the MSBuild integration, pass the `-t` flags listed for your platform below. On Windows, macOS, and Linux without Native AOT, this leaves out the native libraries that come with the .NET runtime and other packages. With Native AOT, and on Android, iOS, and Mac Catalyst, those libraries have the same file type as your app's native code, so they're still uploaded. If your artifact includes [source bundles](#source-context), add `-t sourcebundle` too, or the filter leaves them out.
 
 ### Which Files to Collect
 
@@ -284,20 +284,22 @@ Collect the debug files that match the binaries you ship. Trimming can rewrite a
 - `obj/<Configuration>/<TargetFramework>/`, including subfolders: the `.so` native libraries, which include the `.dbg.so` debug files. Skip files ending in `.dll.so`.
 
 **iOS and Mac Catalyst** (`net*-ios`, `net*-maccatalyst`, `-t pdb -t portablepdb -t dsym`)
-- `bin/<Configuration>/<TargetFramework>/`, including subfolders: the `.pdb` and `.dll` files, and every `.dSYM` bundle the build produced. Mac Catalyst builds produce them only when archiving or with Native AOT. The debug file inside a `.dSYM` bundle has no extension, so copy the bundles as folders.
-- `obj/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/postprocessed-assemblies/`: the `.pdb` files. If that folder doesn't exist, use `linked/` in the same place. These PDBs match the assemblies in the app. If neither folder exists, the PDBs in `bin/` match instead. Mac Catalyst Release builds target two runtime identifiers by default, so collect the folder for each.
+- `bin/<Configuration>/<TargetFramework>/`, including subfolders: the `.dll` files and every `.dSYM` bundle the build produced. Mac Catalyst builds produce them only when archiving or with Native AOT. The debug file inside a `.dSYM` bundle has no extension, so copy the bundles as folders.
+- `obj/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/postprocessed-assemblies/`: the `.pdb` files. If that folder doesn't exist, use `linked/` in the same place. These PDBs match the assemblies in the app. If neither folder exists, collect the `.pdb` files in `bin/` instead. Mac Catalyst Release builds target two runtime identifiers by default, so collect the folder for each.
 
 ### Source Context
 
-Sentry CLI reads source files from the paths recorded in your PDBs, so you must bundle sources on the machine that built the app. Run this as part of the build for each PDB you collect, and include the resulting `.src.zip` files in your artifact. Sentry CLI writes each one next to its PDB.
+Sentry CLI reads source files from the paths recorded in your PDBs, so you must bundle sources on the machine that built the app. Run this as part of the build for each PDB you collect, and include the resulting `.src.zip` files in your artifact:
 
 ```shell
-sentry-cli debug-files bundle-sources path/to/YourApp.pdb
+sentry-cli debug-files bundle-sources -o path/to/symbols path/to/YourApp.pdb
 ```
+
+Without `-o`, Sentry CLI writes each bundle next to its PDB. On desktop, that's the folder you deploy, so your source code would ship with your app.
 
 Pass each PDB by its path. On Windows, cmd and PowerShell pass a wildcard such as `*.pdb` through unexpanded, and Sentry CLI doesn't expand it either, so the command fails.
 
-If you build with `EmbedAllSources`, the sources are already inside the PDBs and you can skip this step. Use `EmbedAllSources` as well if your build maps source paths, for example with `ContinuousIntegrationBuild=true`. The PDBs then don't record where the files are, so Sentry CLI finds none and writes no bundle, without reporting an error.
+If you build with `EmbedAllSources`, the sources are already inside the PDBs and you can skip this step. Use `EmbedAllSources` as well if your build maps source paths, for example with `ContinuousIntegrationBuild=true`. The PDBs then don't record where the files are, so Sentry CLI finds none and writes no bundle, without reporting an error. If you deploy PDBs with your app, the embedded sources ship with it too.
 
 ### Uploading
 
