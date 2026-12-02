@@ -19,11 +19,13 @@ Sentry support for Laravel for Rust is in progress. Follow it in [getsentry/sent
 ## Prerequisites
 
 - A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
-- An application built with `laravel-rust` version `0.1.4`
+- An application built with `laravel-rust`
 
 ## Install
 
-Add the `sentry` crate, and enable the `opentelemetry` feature of `laravel-rust` in your `Cargo.toml`. Keep the other `laravel-rust` features your app already uses:
+Add the `sentry` crate, and enable the `opentelemetry` feature of `laravel-rust` in your `Cargo.toml`. Keep the other `laravel-rust` features your app already uses.
+
+This setup was tested with the versions below. It relies on the order in which Laravel for Rust installs its panic hook, which can change in other versions:
 
 ```toml {filename:Cargo.toml}
 [dependencies]
@@ -33,11 +35,11 @@ sentry = "0.49.6"
 
 ## Configure
 
-Start the Sentry SDK in `src/app.rs`, then add your Sentry DSN and the trace export settings to `.env`.
+The two parts work independently: the Sentry SDK doesn't send traces, and the OpenTelemetry export doesn't report panics.
 
 ### Report Panics
 
-Start the Sentry SDK in a boot hook in `src/app.rs`. Register the client as a singleton, so the container keeps its guard until your application shuts down and Sentry can send pending events before the process exits:
+Start the Sentry SDK in a `booted` callback in `src/app.rs`. Register the client as a singleton, so the container keeps its guard until your application shuts down and Sentry can send pending events before the process exits:
 
 ```rust {filename:src/app.rs}
 use laravel::Application;
@@ -48,13 +50,16 @@ pub fn configure() -> ApplicationBuilder {
     Application::configure()
         // ...your existing configuration
         .with_services(|app| {
-            app.singleton(|_| async { Ok(sentry::init(ClientOptions::new())) });
+            app.singleton(|_| async {
+                let options = ClientOptions::new().maybe_release(sentry::release_name!());
+                Ok(sentry::init(options))
+            });
         })
         .booted(|app| async move { app.resolve::<ClientInitGuard>().await.map(drop) })
 }
 ```
 
-Don't move `sentry::init` to `main`. Laravel for Rust installs its own panic hook when it builds the application, and for panics it catches, such as panics in request handlers, it doesn't call the hook that was installed before it. Started in a boot hook, Sentry installs its panic hook after Laravel for Rust's, so Sentry sees those panics and reports them with a stack trace.
+Don't move `sentry::init` to `main`. Laravel for Rust installs its own panic hook when it builds the application, and for panics it catches, such as panics in request handlers, it doesn't call the hook that was installed before it. Started in a `booted` callback, Sentry installs its panic hook after Laravel for Rust's, so Sentry sees those panics and reports them with a stack trace.
 
 Don't add the Sentry SDK's `tracing` layers. This setup sends traces through OpenTelemetry, as the next step shows.
 
@@ -68,11 +73,11 @@ OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=___OTLP_TRACES_URL___
 OTEL_EXPORTER_OTLP_TRACES_HEADERS="x-sentry-auth=sentry sentry_key=___PUBLIC_KEY___"
 ```
 
-Laravel for Rust loads `.env` before the boot hook runs, so `sentry::init` reads `SENTRY_DSN` from it. You can find the endpoint and key in [Project Settings > Client Keys (DSN)](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/keys/). Learn more in [Direct OTLP Traces](/concepts/otlp/direct/traces/).
+When `main` calls `.run()`, Laravel for Rust loads `.env` before the `booted` callback runs, so `sentry::init` reads `SENTRY_DSN` from it. You can find the endpoint and key in [Project Settings > Client Keys (DSN)](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/keys/). Learn more in [Direct OTLP Traces](/concepts/otlp/direct/traces/).
 
 Every request becomes a transaction named after its method and route, such as `GET /users/{id}`, with the operation `http.server`. Requests your app makes with Laravel for Rust's HTTP client are part of the same trace.
 
-Laravel for Rust exports every trace by default. To export fewer, set the standard OpenTelemetry sampler variables, such as `OTEL_TRACES_SAMPLER`, as described in [Laravel for Rust's sampling docs](https://laravel.com/rust/docs/tracing#sampling).
+By default, Laravel for Rust exports every trace that starts in your app. To export fewer, set the standard OpenTelemetry sampler variables, such as `OTEL_TRACES_SAMPLER`, as described in [Laravel for Rust's sampling docs](https://laravel.com/rust/docs/tracing#sampling).
 
 ## Verify
 
@@ -104,7 +109,11 @@ This setup doesn't support the following yet:
 - Spans don't have a release.
 - Panics that happen before the application boots aren't captured.
 
-## Supported Versions
+## Next Steps
 
-- `laravel-rust`: `0.1.4`
-- `sentry`: `0.49.6`
+These Rust SDK pages also apply to the panic setup on this page:
+
+- [Options](/platforms/rust/configuration/options/)
+- [Filtering](/platforms/rust/configuration/filtering/)
+- [Releases](/platforms/rust/configuration/releases/)
+- [Data Management](/platforms/rust/data-management/)
