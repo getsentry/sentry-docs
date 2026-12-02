@@ -263,46 +263,54 @@ A more secure approach is to set authentication via environment variable or `~/.
 
 </Alert>
 
-## Uploading Debug Files Separately From the Build
+## Uploading Debug Files Separately from the Build
 
-If you'd rather upload debug files in a separate pipeline step (for example, a release stage that runs after the build), turn off the MSBuild upload and collect the files yourself. Then run `sentry-cli debug-files upload` on them later.
+If you'd rather upload debug files in a separate pipeline step (for example, a release stage that runs after the build), leave `SentryUploadSymbols` and `SentryUploadSources` off and collect the files yourself. Then run `sentry-cli debug-files upload` on them later.
 
 You don't need to filter files by extension. Sentry CLI reads each file's contents to find debug information, skips everything else, and looks inside `.zip` archives. You can upload a whole folder or a zipped artifact as-is.
 
-Without a filter, Sentry CLI uploads every debug file it finds, including those of third-party native libraries. To upload only what the MSBuild integration would, pass the `-t` flags listed for your platform below.
+Without a filter, Sentry CLI uploads every debug file it finds, including those of third-party native libraries. To upload only what the MSBuild integration would, pass the `-t` flags listed for your platform below. If your artifact includes [source bundles](#source-context), add `-t sourcebundle` too, or the filter leaves them out.
 
 ### Which Files to Collect
 
+Collect the debug files that match the binaries you ship. Trimming can rewrite assemblies and give them new debug IDs, so for a trimmed app, the PDBs in `bin/` may not match.
+
+**Windows, macOS, Linux** (`-t pdb -t portablepdb`, or with Native AOT, `-t pdb -t dsym -t elf`)
+- The folder you deploy: your publish folder if you run `dotnet publish`, otherwise your build output folder. It holds the `.pdb` files, plus `.dll` and `.exe` files that may contain an embedded portable PDB.
+- With Native AOT (`PublishAot=true`), the publish folder holds the native debug file instead: `.pdb` (Windows), `.dbg` (Linux), or `.dSYM` (macOS).
+
 **Android** (`net*-android`, `-t pdb -t portablepdb -t elf`)
-- `bin/<Configuration>/<TargetFramework>/`: `.pdb`, plus `.dll` (may contain an embedded portable PDB)
-- `obj/<Configuration>/<TargetFramework>/`, recursively: `.so` and `.dbg.so` native libraries. Skip files ending in `.dll.so`.
-- Trimmed PDBs: `obj/<Configuration>/<TargetFramework>/postprocessed-assemblies/*.pdb` if that folder exists, otherwise `obj/<Configuration>/<TargetFramework>/linked/*.pdb`
+- `bin/<Configuration>/<TargetFramework>/`, including subfolders: the `.pdb` and `.dll` files. With Native AOT, this also holds the native debug file in each `<RuntimeIdentifier>/native/` folder.
+- `obj/<Configuration>/<TargetFramework>/`, including subfolders: the `.so` native libraries, which include the `.dbg.so` debug files. Skip files ending in `.dll.so`.
 
 **iOS and Mac Catalyst** (`net*-ios`, `net*-maccatalyst`, `-t pdb -t portablepdb -t dsym`)
-- `bin/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/`: the whole `.dSYM` bundle. The debug file inside has no extension, so copy the bundle folder rather than filtering by extension.
-- Trimmed PDBs: `obj/.../postprocessed-assemblies/*.pdb` if that folder exists, otherwise `obj/.../linked/*.pdb`
-- If neither folder exists (the app isn't trimmed): `.pdb` and `.dll` from `bin/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/`
-
-**Windows, macOS, Linux (managed builds)** (`-t pdb -t portablepdb`)
-- Output folder: `.pdb` and `.dll`
-
-**Native AOT** (`PublishAot=true`, `-t pdb -t dsym -t elf`)
-- Publish folder: `.pdb` (Windows), `.dbg` (Linux), `.dSYM` (macOS)
+- `bin/<Configuration>/<TargetFramework>/`, including subfolders: the `.pdb` and `.dll` files, and every `.dSYM` bundle the build produced. The debug file inside a `.dSYM` bundle has no extension, so copy the bundles as folders.
+- `obj/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/postprocessed-assemblies/`: the `.pdb` files. If that folder doesn't exist, use `linked/` in the same place. These PDBs match the assemblies in the app. If neither folder exists, the PDBs in `bin/` match instead. Mac Catalyst Release builds target two runtime identifiers by default, so collect the folder for each.
 
 ### Source Context
 
-Sentry CLI reads source files from the paths recorded in your PDBs, so you must bundle sources on the machine that built the app. Run this as part of the build and include the resulting `.src.zip` files in your artifact:
+Sentry CLI reads source files from the paths recorded in your PDBs, so you must bundle sources on the machine that built the app. Run this as part of the build for each PDB you collect, and include the resulting `.src.zip` files in your artifact. Sentry CLI writes each one next to its PDB.
 
-    sentry-cli debug-files bundle-sources path/to/*.pdb
+```shell
+sentry-cli debug-files bundle-sources path/to/YourApp.pdb
+```
+
+Pass each PDB by its path. On Windows, cmd and PowerShell pass a wildcard such as `*.pdb` through unexpanded, and Sentry CLI doesn't expand it either, so the command fails.
 
 If you build with `EmbedAllSources`, the sources are already inside the PDBs and you can skip this step.
 
 ### Uploading
 
-    sentry-cli debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ symbols.zip
+Run the upload with your auth token set, as described in [Authentication](#authentication):
+
+```shell
+sentry-cli debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ symbols.zip
+```
 
 <Alert>
+
 Sentry CLI retries some server errors, but not timeouts or dropped connections, so add a retry around this step in your CI system (for example, `retryCountOnTaskFailure` in Azure Pipelines).
+
 </Alert>
 
 ## Building with Docker
