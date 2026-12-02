@@ -3619,20 +3619,24 @@ const userDocsRedirects = [
     destination: '/product/ai-in-sentry/seer/autofix/:path*',
   },
   {
+    source: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
+  },
+  {
     source: '/product/ai-in-sentry/ai-code-review/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/sentry-prevent-ai/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/sentry-prevent-ai',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/seer/ai-code-review/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   // .NET profiling guide redirects - consolidate to main profiling page
   {
