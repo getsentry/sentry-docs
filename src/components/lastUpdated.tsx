@@ -1,3 +1,5 @@
+import {JsonLd} from './jsonLd';
+
 type Props = {
   /** ISO date of the page's last content change. */
   date: string;
@@ -29,13 +31,7 @@ export function LastUpdated({date, title, description}: Props) {
   return (
     <p className="mt-0 text-sm text-[var(--gray-11)]">
       Last updated: <time dateTime={date}>{formattedDate}</time>
-      <script
-        type="application/ld+json"
-        // Escape `<` so page text can't close the script tag.
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(structuredData).replace(/</g, '\\u003c'),
-        }}
-      />
+      <JsonLd data={structuredData} />
     </p>
   );
 }

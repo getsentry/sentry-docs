@@ -1,7 +1,7 @@
 import './type.scss';
 
 import {ReactNode} from 'react';
-import {isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
+import {DOCS_ORIGIN, isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
 import {
   getCurrentGuide,
   getCurrentPlatform,
@@ -17,7 +17,7 @@ import {getUnversionedPath, isVersioned} from 'sentry-docs/versioning';
 
 import {Banner} from '../banner';
 import {Breadcrumbs} from '../breadcrumbs';
-import {buildBreadcrumbs} from '../breadcrumbs/utils';
+import {breadcrumbListSchema, buildBreadcrumbs} from '../breadcrumbs/utils';
 import {CodeContextProvider} from '../codeContext';
 import {CopyMarkdownButton} from '../copyMarkdownButton';
 import {DevelopDocsHeader} from '../developDocsHeader';
@@ -25,6 +25,7 @@ import {DocFeedback} from '../docFeedback';
 import {FeatureBadge} from '../featureBadge';
 import {GitHubCTA} from '../githubCTA';
 import {Header} from '../header';
+import {JsonLd} from '../jsonLd';
 import {LastUpdated} from '../lastUpdated';
 import Mermaid from '../mermaid';
 import {PaginationNav} from '../paginationNav';
@@ -73,6 +74,7 @@ export async function DocPage({
 
   const leafNode = nodeForPath(rootNode, unversionedPath);
   const heading = getSdkPageHeading(rootNode, path, frontMatter);
+  const breadcrumbs = buildBreadcrumbs(leafNode);
   // A versioned page has its own source file, but `leafNode` is the current version's.
   const lastModified = isVersioned(pathname) ? undefined : leafNode?.lastModified;
 
@@ -106,7 +108,10 @@ export async function DocPage({
               <Banner />
             </div>
             <div className="flex items-center">
-              <Breadcrumbs items={buildBreadcrumbs(leafNode)} />{' '}
+              <Breadcrumbs items={breadcrumbs} />{' '}
+              {breadcrumbs.length > 0 && (
+                <JsonLd data={breadcrumbListSchema(breadcrumbs, DOCS_ORIGIN)} />
+              )}
               <div className="ml-auto hidden sm:block">
                 <CopyMarkdownButton pathname={pathname} />
               </div>

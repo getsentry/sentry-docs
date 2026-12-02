@@ -2,6 +2,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import {Fragment, type ReactNode} from 'react';
 import {Banner} from 'sentry-docs/components/banner';
+import {DOCS_ORIGIN} from 'sentry-docs/docsSite.mjs';
 import Cursor from 'sentry-docs/icons/cursor';
 import GitHub from 'sentry-docs/icons/github';
 import Jira from 'sentry-docs/icons/jira';
@@ -13,14 +14,48 @@ import AskAiSearchParams from './askAiSearchParams';
 import {Header} from './header';
 import styles from './home.module.scss';
 import {HomeAiSetupCard} from './homeAiSetupCard';
+import {JsonLd} from './jsonLd';
 import {PlatformFilter} from './platformFilter';
 import {PlatformIcon} from './platformIcon';
 import {PreferredPlatformLink} from './preferredPlatformLink';
 import {SentryWordmarkLogo} from './wordmarkLogo';
 
+// The same `@id` as the Organization on sentry.io, so search engines treat
+// both as one entity.
+const SENTRY_ORGANIZATION_ID = 'https://sentry.io/#organization';
+
+const homeStructuredData = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': `${DOCS_ORIGIN}/#website`,
+      name: 'Sentry Docs',
+      url: `${DOCS_ORIGIN}/`,
+      publisher: {'@id': SENTRY_ORGANIZATION_ID},
+    },
+    {
+      '@type': 'Organization',
+      '@id': SENTRY_ORGANIZATION_ID,
+      name: 'Sentry',
+      url: 'https://sentry.io/',
+      logo: `${DOCS_ORIGIN}/sentry-logo.png`,
+      sameAs: [
+        'https://github.com/getsentry/',
+        'https://x.com/sentry/',
+        'https://www.linkedin.com/company/getsentry/',
+        'https://www.youtube.com/@Sentry-monitoring',
+        'https://discord.gg/sentry',
+        'https://blog.sentry.io/',
+      ],
+    },
+  ],
+};
+
 export function Home() {
   return (
     <div className="tw-app">
+      <JsonLd data={homeStructuredData} />
       <Header pathname="/" searchPlatforms={[]} useStoredSearchPlatforms={false} />
       <main id="main">
         <div className="mt-[var(--header-height)]">
