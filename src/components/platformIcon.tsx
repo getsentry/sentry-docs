@@ -1209,6 +1209,7 @@ export const PLATFORM_TO_ICON = {
   'rust-actix-web': 'actix',
   'rust-tracing': 'tracing',
   'rust-axum': 'axum',
+  'rust-laravel-rust': 'laravel',
   scala: 'scala',
   sentry: 'sentry',
   stride3d: 'stride3d',
