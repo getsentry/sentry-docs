@@ -13,7 +13,7 @@ import {serverContext} from 'sentry-docs/serverContext';
 import {FrontMatter} from 'sentry-docs/types';
 import {PaginationNavNode} from 'sentry-docs/types/paginationNavNode';
 import {isNew, isNotNil} from 'sentry-docs/utils';
-import {getUnversionedPath} from 'sentry-docs/versioning';
+import {getUnversionedPath, isVersioned} from 'sentry-docs/versioning';
 
 import {Banner} from '../banner';
 import {Breadcrumbs} from '../breadcrumbs';
@@ -25,6 +25,7 @@ import {DocFeedback} from '../docFeedback';
 import {FeatureBadge} from '../featureBadge';
 import {GitHubCTA} from '../githubCTA';
 import {Header} from '../header';
+import {LastUpdated} from '../lastUpdated';
 import Mermaid from '../mermaid';
 import {PaginationNav} from '../paginationNav';
 import {PlatformSdkDetail} from '../platformSdkDetail';
@@ -72,6 +73,8 @@ export async function DocPage({
 
   const leafNode = nodeForPath(rootNode, unversionedPath);
   const heading = getSdkPageHeading(rootNode, path, frontMatter);
+  // A versioned page has its own source file, but `leafNode` is the current version's.
+  const lastModified = isVersioned(pathname) ? undefined : leafNode?.lastModified;
 
   return (
     <div className={`tw-app${hasToc ? ' has-toc' : ''}`}>
@@ -122,6 +125,13 @@ export async function DocPage({
                 </h1>
                 <h2>{frontMatter.description}</h2>
               </hgroup>
+              {lastModified && (
+                <LastUpdated
+                  date={lastModified}
+                  title={frontMatter.title}
+                  description={frontMatter.description}
+                />
+              )}
               {/* This exact id is important for Algolia indexing */}
               <div id="main">
                 {frontMatter.runtime && <RuntimeSelector />}

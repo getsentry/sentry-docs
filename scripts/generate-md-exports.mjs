@@ -378,7 +378,7 @@ function canonicalPageUrl(nodePath, customCanonicalTag) {
 }
 
 /**
- * Walks the doctree to build a map of relativePath → {title, description, url}
+ * Walks the doctree to build a map of relativePath → {title, description, url, lastUpdated}
  * for YAML frontmatter generation.
  */
 function buildFrontmatterMap(docTree) {
@@ -394,6 +394,7 @@ function buildFrontmatterMap(docTree) {
         title: getTitle(node),
         description: node.frontmatter?.description || '',
         url: canonicalPageUrl(node.path, node.frontmatter?.customCanonicalTag),
+        lastUpdated: node.lastModified,
       });
     }
     if (node.children) {
@@ -420,7 +421,7 @@ const DISCOVERY_FOOTER = `\n\n---\n\nFind other pages: [Sitemap](${DOCS_ORIGIN}/
  * Formats a YAML frontmatter block for a markdown file.
  * Only includes fields that have non-empty values.
  */
-function formatYamlFrontmatter({title, description, url}) {
+function formatYamlFrontmatter({title, description, url, lastUpdated}) {
   let yaml = '---\n';
   if (title) {
     yaml += `title: ${JSON.stringify(title.replace(/\r?\n/g, ' '))}\n`;
@@ -430,6 +431,9 @@ function formatYamlFrontmatter({title, description, url}) {
   }
   if (url) {
     yaml += `url: ${url}\n`;
+  }
+  if (lastUpdated) {
+    yaml += `last_updated: ${lastUpdated}\n`;
   }
   yaml += '---\n\n';
   return yaml;

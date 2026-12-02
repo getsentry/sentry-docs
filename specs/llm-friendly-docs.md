@@ -39,7 +39,7 @@ Markdown exports are not just raw dumps of HTML content. They are adapted for LL
 | **Links**                | Relative HTML paths                    | Absolute `.md` URLs (e.g., `https://docs.sentry.io/platforms/javascript.md`) |
 | **Images**               | Relative paths                         | Absolute URLs                                                                |
 | **Page structure**       | Header, sidebar, main content, footer  | Title + main content + navigation sections                                   |
-| **Description**          | HTML meta tag only                     | YAML frontmatter block with title, description, and canonical URL            |
+| **Description**          | HTML meta tag only                     | YAML frontmatter block with title, description, canonical URL, last updated  |
 
 ## Page Customization Architecture
 
@@ -161,7 +161,7 @@ The YAML `title` keeps the short doctree title. For SDK/platform pages, the Mark
 
 **How it works:**
 
-1. Before workers start, `buildFrontmatterMap(docTree)` walks the doctree and creates a map of `relativePath → {title, description, url}`
+1. Before workers start, `buildFrontmatterMap(docTree)` walks the doctree and creates a map of `relativePath → {title, description, url, lastUpdated}`. `lastUpdated` is the doctree's `lastModified`: the date of the last commit that changed the page's source file (see `scripts/last-modified.ts`), written as `last_updated`
 2. Each task carries its frontmatter metadata (from the map, or from MDX override frontmatter)
 3. After `genMDFromHTML` returns cached/converted markdown, `processTaskList` prepends the YAML frontmatter
 4. The combined output (frontmatter + markdown) is written to the target file and used for R2 hash comparison
@@ -173,6 +173,7 @@ The YAML `title` keeps the short doctree title. For SDK/platform pages, the Mark
 title: "Sentry for Python"
 description: "Sentry's Python SDK enables automatic reporting of errors and performance data."
 url: https://docs.sentry.io/platforms/python/
+last_updated: 2026-11-20T18:09:29.000Z
 ---
 
 # Python | Sentry for Python
