@@ -2244,36 +2244,15 @@ const userDocsRedirects = [
   },
   {
     source: '/platforms/:platform/guides/:guide/enriching-events/user-feedback/',
-    destination: '/platforms/:platform/guides/:guide/feedback/',
+    destination: '/platforms/:platform/guides/:guide/user-feedback/',
   },
   {
     source: '/platforms/javascript/guides/:guide/user-feedback/v7/',
-    destination: '/platforms/javascript/guides/:guide/feedback/configuration__v7.x',
+    destination: '/platforms/javascript/guides/:guide/user-feedback/configuration__v7.x',
   },
   {
     source: '/platforms/:platform/enriching-events/user-feedback/',
-    destination: '/platforms/:platform/feedback/',
-  },
-  // User Feedback was renamed to Feedback
-  {
-    source: '/product/user-feedback/:path*',
-    destination: '/product/feedback/:path*',
-  },
-  {
-    source: '/product/sentry-basics/user-feedback-basics/',
-    destination: '/product/sentry-basics/feedback-basics/',
-  },
-  {
-    source: '/concepts/search/searchable-properties/user-feedback/',
-    destination: '/concepts/search/searchable-properties/feedback/',
-  },
-  {
-    source: '/platforms/:platform/guides/:guide/user-feedback/:path*',
-    destination: '/platforms/:platform/guides/:guide/feedback/:path*',
-  },
-  {
-    source: '/platforms/:platform/user-feedback/:path*',
-    destination: '/platforms/:platform/feedback/:path*',
+    destination: '/platforms/:platform/user-feedback/',
   },
   {
     source: '/platforms/javascript/guides/remix/frameworks/hydrogen/',

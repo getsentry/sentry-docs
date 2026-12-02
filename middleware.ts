@@ -1029,15 +1029,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
     to: '/platforms/rust/',
   },
   {
-    from: '/platforms/rust/feedback/',
-    to: '/platforms/rust/',
-  },
-  {
     from: '/platforms/rust/user-feedback/configuration/',
-    to: '/platforms/rust/',
-  },
-  {
-    from: '/platforms/rust/feedback/configuration/',
     to: '/platforms/rust/',
   },
   {
@@ -1045,15 +1037,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
     to: '/platforms/rust/guides/actix-web/',
   },
   {
-    from: '/platforms/rust/guides/actix-web/feedback/',
-    to: '/platforms/rust/guides/actix-web/',
-  },
-  {
     from: '/platforms/rust/guides/actix-web/user-feedback/configuration/',
-    to: '/platforms/rust/guides/actix-web/',
-  },
-  {
-    from: '/platforms/rust/guides/actix-web/feedback/configuration/',
     to: '/platforms/rust/guides/actix-web/',
   },
   {
@@ -1061,15 +1045,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
     to: '/platforms/rust/guides/axum/',
   },
   {
-    from: '/platforms/rust/guides/axum/feedback/',
-    to: '/platforms/rust/guides/axum/',
-  },
-  {
     from: '/platforms/rust/guides/axum/user-feedback/configuration/',
-    to: '/platforms/rust/guides/axum/',
-  },
-  {
-    from: '/platforms/rust/guides/axum/feedback/configuration/',
     to: '/platforms/rust/guides/axum/',
   },
   {
@@ -1077,15 +1053,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
     to: '/platforms/rust/guides/tracing/',
   },
   {
-    from: '/platforms/rust/guides/tracing/feedback/',
-    to: '/platforms/rust/guides/tracing/',
-  },
-  {
     from: '/platforms/rust/guides/tracing/user-feedback/configuration/',
-    to: '/platforms/rust/guides/tracing/',
-  },
-  {
-    from: '/platforms/rust/guides/tracing/feedback/configuration/',
     to: '/platforms/rust/guides/tracing/',
   },
   {
@@ -1941,15 +1909,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
     to: '/platforms/javascript/guides/cordova/',
   },
   {
-    from: '/platforms/javascript/guides/cordova/feedback/',
-    to: '/platforms/javascript/guides/cordova/',
-  },
-  {
     from: '/platforms/javascript/guides/cordova/user-feedback/configuration/',
-    to: '/platforms/javascript/guides/cordova/',
-  },
-  {
-    from: '/platforms/javascript/guides/cordova/feedback/configuration/',
     to: '/platforms/javascript/guides/cordova/',
   },
   {
@@ -3348,7 +3308,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/user-feedback/',
-    to: '/concepts/search/searchable-properties/feedback/',
+    to: '/concepts/search/searchable-properties/user-feedback/',
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/events/',
