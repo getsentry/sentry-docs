@@ -437,6 +437,10 @@ describe('content negotiation on page URLs', () => {
     'MistralAI-User/1.0 (+https://docs.mistral.ai/robots)',
     'Mozilla/5.0 (compatible; Google-NotebookLM)',
     'opencode/1.0.0',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+    'Claude-User (claude-code/2.0.0; +https://support.anthropic.com/)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
   ])('serves Markdown to an agent in MARKDOWN_AGENTS: %s', async userAgent => {
     const {middleware} = await importMiddleware({});
     const res = middleware(pageRequest({'User-Agent': userAgent, Accept: 'text/html'}));
@@ -444,14 +448,17 @@ describe('content negotiation on page URLs', () => {
   });
 
   it.each([
-    // Training crawler and search indexers from the ai-robots-txt list
+    // Crawlers from the ai-robots-txt list that aren't opted in
     'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1)',
     'Mozilla/5.0 (Linux; Android 7.0;) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)',
+    // Traditional search and link-preview bots
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15 (Applebot/0.1)',
-    // A browser-driving agent needs the HTML page to navigate
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 NovaAct',
     'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
     'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+    // Browser-driving agents need the HTML page to navigate
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ChatGPT Agent',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 NovaAct',
+    // VS Code, which upstream lists as `Code`
     'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.95.0 Chrome/128.0 Electron/32.2.1 Safari/537.36',
     // Token matching: a name inside a longer word doesn't count
     'Mozilla/5.0 (compatible; Devinci/2.0)',
@@ -462,7 +469,7 @@ describe('content negotiation on page URLs', () => {
   });
 
   it.each([
-    [{'User-Agent': 'Claude-User/1.0', Accept: '*/*'}, 'user_agent', 'claude'],
+    [{'User-Agent': 'Claude-User/1.0', Accept: '*/*'}, 'user_agent', 'claude-user'],
     [{'User-Agent': 'Devin/1.0', Accept: '*/*'}, 'user_agent', 'devin'],
     [{'User-Agent': 'curl/8.7.1', Accept: 'text/markdown'}, 'accept_header', undefined],
   ])('counts a Markdown response: %o', async (headers, detectionMethod, agent) => {

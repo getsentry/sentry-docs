@@ -326,7 +326,8 @@ const IN_APP_BROWSER_PATTERN = /\b(?:Claude|Cursor)\/[\d.]+ Chrome\/|\bGeminiiOS
 
 /**
  * In-app browsers name the app in their user agent (Claude, Cursor, Gemini), so
- * they match AI_AGENT_PATTERN but are people reading the normal page. Any browser
+ * they match AI_AGENT_PATTERN (and Cursor matches MARKDOWN_AGENTS) but are people
+ * reading the normal page. Any browser
  * also marks the router's background fetch for the next page `Sec-Fetch-Dest: empty`
  * (Next.js strips the `RSC` header before middleware runs). `document` isn't enough:
  * some crawlers, such as PerplexityBot, send it on every request.
