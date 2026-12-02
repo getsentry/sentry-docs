@@ -1,37 +1,97 @@
+<PlatformSection notSupported={["native.qt"]}>
+
 <PlatformContent includePath="getting-started-primer" />
 
-On this page, we get you up and running with Sentry's SDK.
+On this page, we get you up and running with Sentry's Native SDK.
 
 <PlatformContent includePath="alert-using-a-framework" noGuides />
 
-Don't already have an account and Sentry project established? Head over to [sentry.io](https://sentry.io/signup/), then return to this page.
+</PlatformSection>
+<PlatformContent includePath="getting-started-prerequisites" />
+
+The SDK currently supports **Windows**, **macOS**, and **Linux**.
+
+<StepConnector selector="h2" showNumbers={true}>
 
 ## Install
-
-Sentry captures data by using an SDK within your application’s runtime.
 
 <PlatformContent includePath="getting-started-install" />
 
 ## Configure
 
-Configuration should happen as early as possible in your application's lifecycle.
-
 <PlatformContent includePath="getting-started-config" />
 
-## Verify
+### Add Readable Stack Traces With Debug Information Files
 
-This snippet includes an intentional error, so you can test that everything is working as soon as you set it up.
+To see symbolicated stack traces for native crashes, upload your application's debug information files to Sentry. See <PlatformLink to="/data-management/debug-files/upload/">Uploading Debug Information Files</PlatformLink> for how to do this with `sentry-cli`.
+
+<PlatformSection notSupported={["native.qt"]}>
+
+## Send Logs
+
+Use the `sentry_log_*()` functions to send logs at different levels: `trace`, `debug`, `info`, `warn`, `error`, and `fatal`. The message is a printf-style format string.
+Logs require Native SDK 0.11.1 or later and are enabled by default since 0.13.9.
+
+See [Set Up Logs](/platforms/native/logs/) for attributes, `before_send_log`, and logging user-provided text safely.
+
+```c
+sentry_log_info("A simple log message");
+sentry_log_error("A %s log message", "formatted");
+```
+
+## Send Application Metrics <FeatureBadge type="new" />
+
+Use the `sentry_metrics_*()` functions to send counters, gauges, and distributions. You can pass attributes to search or filter by later, or `sentry_value_new_null()` when you don't need any.
+Application Metrics require Native SDK 0.12.6 or later and are enabled by default since 0.13.5.
+
+See [Set Up Metrics](/platforms/native/metrics/) for all available metric types, units, and configuration options.
+
+```c
+sentry_metrics_count("checkout.failed", 1, sentry_value_new_null());
+
+sentry_metrics_gauge("active_connections", 42, NULL, sentry_value_new_null());
+
+sentry_metrics_distribution("api_latency", 187.0, SENTRY_UNIT_MILLISECOND,
+    sentry_value_new_null());
+```
+
+</PlatformSection>
+
+## Verify Your Setup
 
 <PlatformContent includePath="getting-started-verify" />
 
-<Alert>
+### View Captured Data in Sentry
 
-Learn more about manually capturing an error or message in our <PlatformLink to="/usage/">Usage documentation</PlatformLink>.
+Now, head over to your project on [Sentry.io](https://sentry.io) to view the collected data (it takes a couple of moments for the data to appear).
 
-</Alert>
+<PlatformSection notSupported={["native.qt"]}>
 
-To view and resolve the recorded error, log into [sentry.io](https://sentry.io) and select your project. Clicking on the error's title will open a page where you can see detailed information and mark it as resolved.
+<Include name="quick-start-locate-data-expandable" />
+
+</PlatformSection>
 
 ## Next Steps
 
+At this point, you should have integrated Sentry into your application. Here's what to explore next:
+
+<PlatformSection notSupported={["native.qt"]}>
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
+- Choose a <PlatformLink to="/configuration/backends/">crash-handling backend</PlatformLink> for your target platforms
+- Detect unresponsive apps with <PlatformLink to="/app-hangs/">App Hangs</PlatformLink> (experimental)
+- Collect User Feedback via the <PlatformLink to="/user-feedback/">User Feedback API</PlatformLink>
+
+</PlatformSection>
+
+<PlatformSection supported={["native.qt"]}>
+- Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
+
+</PlatformSection>
+
+</StepConnector>
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK or integration?">
+
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
