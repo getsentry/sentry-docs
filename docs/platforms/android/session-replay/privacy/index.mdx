@@ -14,9 +14,11 @@ The masking options below only apply when using the default `PixelCopy` strategy
 
 <Include name="session-replay-mobile-masking-warning.mdx" />
 
-If your app handles sensitive data, such as identity documents or payment details, use the [Canvas screenshot strategy](/platforms/android/session-replay/#screenshot-strategy), which masks all text and images it draws. Report masking issues with supported components in [getsentry/sentry-java](https://github.com/getsentry/sentry-java/issues/new/choose).
+The SDK masks the components listed in [Supported Components](#supported-components). Report masking issues with supported components in [getsentry/sentry-java](https://github.com/getsentry/sentry-java/issues/new/choose).
 
-By default, our Session Replay SDK masks the components listed in [Supported Components](#supported-components). You can also manually choose which parts of your app's data you want to mask by using the different options listed below.
+If your app handles sensitive data, such as identity documents or payment details, use the [Canvas screenshot strategy](/platforms/android/session-replay/#screenshot-strategy), which masks all text and images it draws.
+
+You can also manually choose which parts of your app's data you want to mask by using the different options listed below.
 
 To disable the default masking behavior (not to be used on applications with sensitive data):
 
@@ -48,9 +50,9 @@ With the default `PixelCopy` strategy and default settings, the SDK masks these 
 | `WebView`, `VideoView`, CameraX `PreviewView`, Media3 `PlayerView`, ExoPlayer `PlayerView` and `StyledPlayerView` | Always, unless you unmask them |
 | Compose `Text` and `BasicText` | `maskAllText` is `true` (default) |
 | Compose text fields, such as `TextField` and `BasicTextField` | `maskAllText` is `true` (default) |
-| Compose `Image`, `Icon`, and other painter-based composables, such as Coil's `AsyncImage` | `maskAllImages` is `true` (default). Vector, color, and brush painters aren't masked. |
+| Compose `Image`, `Icon`, and other painter-based composables, such as Coil's `AsyncImage` | `maskAllImages` is `true` (default). Vector, color, and brush painters aren't masked. Most `Icon`s use a vector painter, so they aren't masked either. |
 
-These are the default masking rules. A custom view or composable can contain supported children, but do not assume the rest of it is masked. This includes content inside `AndroidView`, inside a `WebView`, and maps, charts, and custom views that draw on a `Canvas`. Mask them with [`addMaskViewClass`](#mask-by-view-class), [`sentryReplayMask()`](#mask-by-view-instance), or [`Modifier.sentryReplayMask()`](#jetpack-compose).
+These are the default masking rules. A custom view or composable can contain supported children, but don't assume the rest of it is masked. This includes content inside `AndroidView`, inside a `WebView`, and maps, charts, and custom views that draw on a `Canvas`. Mask them with [`addMaskViewClass`](#mask-by-view-class), [`sentryReplayMask()`](#mask-by-view-instance), or [`Modifier.sentryReplayMask()`](#jetpack-compose).
 
 ## Mask by View Class
 
@@ -127,7 +129,9 @@ view.sentryReplayUnmask()
 
 We only support masking specific composables in Jetpack Compose. Since composables are functions, not classes, masking by view class isn't possible.
 
-Compose masking is best effort. The SDK identifies text and images from their modifiers and semantics, and image loading libraries can change these internals between versions. If you load images with an image loading library, such as Coil or Glide, add `Modifier.sentryReplayMask()` to those image composables.
+Compose masking is best effort. The SDK identifies text and images from their modifiers and semantics. It masks painter-based images, including Coil's `AsyncImage`, but image loading libraries can change these internals between versions.
+
+To be safe, add `Modifier.sentryReplayMask()` to image composables from image loading libraries, such as Coil or Glide.
 
 In the example below, we want the "Hello" message to be captured in the replay, but not the custom composable. (By default, all text composables are masked.)
 
