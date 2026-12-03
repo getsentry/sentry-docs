@@ -18,18 +18,14 @@ keywords:
 
 ## Install
 
-Sentry captures data by using an SDK within your application's runtime.
-
 <PlatformContent includePath="getting-started-install" />
-
-If you can't (or prefer not to) use the Gradle plugin, follow the <PlatformLink to="/manual-setup/">Manual Setup</PlatformLink> guide instead.
 
 ## Configure
 
-**Error Monitoring** starts working as soon as you call `Sentry.init()`, including native crash reporting. **ANR detection** (Android), **App Hang detection** (iOS, macOS, and tvOS), and **Release Health** (Android and Apple) are on by default. **Logs** are supported in Kotlin Multiplatform SDK `0.24.0` and later, and you'll learn how to send them in step [#3](#send-logs).
+**Error Monitoring** starts working as soon as you call `Sentry.init()`, including native crash reporting and automatic breadcrumbs for app lifecycle and UI events. **ANR detection** (Android), **App Hang detection** (iOS, macOS, and tvOS), and **Release Health** (Android and Apple) are on by default. **Logs** are supported in Kotlin Multiplatform SDK `0.24.0` and later, and you'll learn how to send them in step [#3](#send-logs).
 This guide also enables **Session Replay**, which is available on Android and iOS only.
 
-You can also collect **User Feedback** from your own UI with the `Sentry.captureUserFeedback()` API. Learn more in <PlatformLink to="/user-feedback/">Set Up User Feedback</PlatformLink>.
+<Include name="quick-start-features-expandable" />
 
 ### Initialize the SDK
 
@@ -39,46 +35,15 @@ The snippet also turns on:
 
 - User IP and HTTP header collection: via <PlatformLink to="/configuration/options/#sendDefaultPii">`sendDefaultPii`</PlatformLink>. Review the data your app sends before enabling this in production.
 - Logs: via <PlatformLink to="/logs/">`logs.enabled`</PlatformLink>
-- Session Replay: via <PlatformLink to="/session-replay/#sampling">`sessionReplay.sessionSampleRate` and `sessionReplay.onErrorSampleRate`</PlatformLink>. Session Replay requires Kotlin Multiplatform SDK `0.12.0` or later and Android 8 (API level 26) or newer, and isn't supported for Compose Multiplatform UI.
+- Session Replay: via <PlatformLink to="/session-replay/#sampling">`sessionReplay.sessionSampleRate` and `sessionReplay.onErrorSampleRate`</PlatformLink>. Session Replay requires Kotlin Multiplatform SDK `0.12.0` or later and isn't supported for Compose Multiplatform UI.
 
 Don't need a feature? Remove its options from the snippet.
 
-```kotlin {filename:commonMain/SentrySetup.kt}
-import io.sentry.kotlin.multiplatform.Sentry
-
-fun initializeSentry() {
-  Sentry.init { options ->
-    options.dsn = "___PUBLIC_DSN___"
-    // Adds request headers and IP for users, for more info visit:
-    // https://docs.sentry.io/platforms/kotlin/guides/kotlin-multiplatform/data-management/data-collected/
-    options.sendDefaultPii = true
-
-    // Enables Logs
-    options.logs.enabled = true
-
-    // Enables Session Replay on Android and iOS.
-    // Capture replays for 10% of all sessions,
-    // plus for 100% of sessions with an error.
-    options.sessionReplay.sessionSampleRate = 0.1
-    options.sessionReplay.onErrorSampleRate = 1.0
-  }
-}
-```
+<PlatformContent includePath="getting-started-config" />
 
 ### Call the Initializer on Each Platform
 
 Call `initializeSentry()` at an early lifecycle stage of each app, so the SDK is set up before your code uses it. To initialize with native SDK options instead, see <PlatformLink to="/initialization-strategies/">Initialization Options</PlatformLink>.
-
-```kotlin {filename:MainActivity.kt}{tabTitle: androidApp} {mdExpandTabs}
-import your.kmp.app.initializeSentry
-
-class YourApplication : Application() {
-  override fun onCreate() {
-    super.onCreate()
-      initializeSentry()
-   }
-}
-```
 
 ```swift {tabTitle: iosApp}
 import shared
@@ -98,6 +63,16 @@ struct SwiftUIApp: App {
     init() {
         SentrySetupKt.initializeSentry()
     }
+}
+```
+```kotlin {filename:MainActivity.kt}{tabTitle: androidApp}
+import your.kmp.app.initializeSentry
+
+class YourApplication : Application() {
+  override fun onCreate() {
+    super.onCreate()
+      initializeSentry()
+   }
 }
 ```
 
@@ -137,28 +112,18 @@ fun captureError() {
 
 ### View Captured Data in Sentry
 
-To view and resolve the recorded error, log into [sentry.io](https://sentry.io) and select your project. Clicking on the error's title will open a page where you can see detailed information and mark it as resolved.
+Now, head over to your project on [Sentry.io](https://sentry.io) to view the collected data (it takes a couple of moments for the data to appear).
+
+<Include name="quick-start-locate-data-expandable" />
 
 ## Next Steps
 
 At this point, you should have integrated Sentry into your Kotlin Multiplatform application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- <PlatformLink to="/usage/">
-    Learn how to manually capture errors and messages
-  </PlatformLink>
-- <PlatformLink to="/features/">
-    Learn more about Sentry's Kotlin Multiplatform SDK features
-  </PlatformLink>
-- <PlatformLink to="/initialization-strategies/">
-    Learn about different ways to initialize the SDK
-  </PlatformLink>
-- <PlatformLink to="/configuration/gradle/">
-    See configuration options for the Kotlin Multiplatform Gradle Plugin
-  </PlatformLink>
-- <PlatformLink to="/debug-symbols/">
-    Add readable stack traces to your errors
-  </PlatformLink>
+- Learn more about <PlatformLink to="/features/">Sentry's Kotlin Multiplatform SDK features</PlatformLink>
+- Learn how to <PlatformLink to="/debug-symbols/">add readable stack traces to your errors</PlatformLink>
+- Collect <PlatformLink to="/user-feedback/">User Feedback</PlatformLink> from your own UI
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">
 
