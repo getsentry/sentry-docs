@@ -7,22 +7,20 @@ on:
   # Allow manual trigger
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   sync-ai-agents:
     runs-on: ubuntu-latest
     name: 'Sync AI agent user agents from ai-robots-txt'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Get auth token
-        id: token
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
         with:
-          app-id: ${{ vars.SENTRY_INTERNAL_APP_ID }}
-          private-key: ${{ secrets.SENTRY_INTERNAL_APP_PRIVATE_KEY }}
+          persist-credentials: false
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: '22'
 
@@ -38,6 +36,26 @@ jobs:
             echo "has_changes=true" >> $GITHUB_OUTPUT
             git diff -U0 src/data/ai-robots-txt.json | grep -E '^[+-]    "' > agent-changes.txt || true
           fi
+
+      # Created after the sync script runs, so it never sees a write token.
+      - name: Get sentry-docs write token
+        if: steps.sync.outputs.has_changes == 'true'
+        id: token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          client-id: ${{ vars.SENTRY_INTERNAL_APP_ID }}
+          private-key: ${{ secrets.SENTRY_INTERNAL_APP_PRIVATE_KEY }}
+          owner: getsentry
+          repositories: sentry-docs
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Push the sync branch as the app so the PR triggers CI.
+      - name: Configure git credentials
+        if: steps.sync.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: gh auth setup-git
 
       - name: Create Pull Request
         if: steps.sync.outputs.has_changes == 'true'
