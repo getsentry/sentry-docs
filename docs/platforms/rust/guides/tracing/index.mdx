@@ -36,10 +36,11 @@ Macros like `#[tokio::main]` and `#[actix_web::main]` are not supported. The Sen
 
 ```rust
 use sentry::integrations::tracing::{LogLayer, SpanLayer};
+use sentry::SentryFutureExt;
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::prelude::*;
 
-fn main() {
+fn main() -> std::io::Result<()> {
     // Initialize Sentry
     let _guard = sentry::init(
         sentry::ClientOptions::new()
@@ -62,16 +63,18 @@ fn main() {
         .enable_all()
         .build()?
         .block_on(async {
-            // Futures should to be bound to a Hub
+            // Futures should be bound to a Hub
             // Learn more at https://docs.rs/sentry-core/latest/sentry_core/#parallelism-concurrency-and-async
             fail().bind_hub(sentry::Hub::current()).await;
         });
+
+    Ok(())
 }
 
 #[tracing::instrument] // Captures a root span (transaction) around this function execution
 async fn fail() {
     tracing::info!("Doing work"); // Captured as a log
-    let _span = tracing::info_span("Child span").entered(); // Captures a child span
+    let _span = tracing::info_span!("Child span").entered(); // Captures a child span
     tracing::error!("Everything is on fire!"); // Captured as a log, linked to the child span
 }
 ```
