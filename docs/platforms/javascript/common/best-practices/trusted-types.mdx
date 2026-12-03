@@ -25,10 +25,10 @@ The Sentry SDK loads some scripts and workers itself, so it creates its own poli
 
 ## Policies Created by Sentry
 
-| Policy          | Created by                                                           | Used for                                                                                                                                                                                                                                                    |
-| --------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sentry-sdk`    | The Browser SDK (npm packages and CDN bundles)                       | The Session Replay compression worker, integrations loaded with `lazyLoadIntegration` (for example, <PlatformLink to="/user-feedback/configuration/#feedbackasyncintegration">`feedbackAsyncIntegration`</PlatformLink>), and the `showReportDialog` script |
-| `sentry-loader` | The <PlatformLink to="/install/loader/">Loader Script</PlatformLink> | Loading the SDK bundle from the CDN                                                                                                                                                                                                                         |
+| Policy          | Created by                                                           | Used for                                                                                                                                                                                                                                                                                                                                                     |
+| --------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `sentry-sdk`    | The Browser SDK (npm packages and CDN bundles)                       | The Session Replay compression worker, the <PlatformLink to="/session-replay/#canvas-recording">canvas recording</PlatformLink> worker, integrations loaded with `lazyLoadIntegration` (for example, <PlatformLink to="/user-feedback/configuration/#feedbackasyncintegration">`feedbackAsyncIntegration`</PlatformLink>), and the `showReportDialog` script |
+| `sentry-loader` | The <PlatformLink to="/install/loader/">Loader Script</PlatformLink> | Loading the SDK bundle from the CDN                                                                                                                                                                                                                                                                                                                          |
 
 Both policies only create script URLs, and only for the URLs Sentry expects to load:
 
@@ -36,6 +36,8 @@ Both policies only create script URLs, and only for the URLs Sentry expects to l
 - `sentry-loader` only returns the SDK bundle URL that Sentry rendered into your Loader Script.
 
 The SDK creates `sentry-sdk` the first time it needs it, not on `Sentry.init()`.
+
+The <PlatformLink to="/user-feedback/">User Feedback</PlatformLink> widget and the crash report dialog build their markup with DOM APIs instead of `innerHTML`, so they don't need a policy of their own.
 
 ## Configure Your Content Security Policy
 
@@ -75,13 +77,13 @@ What happens next depends on `require-trusted-types-for 'script'`:
 - **Without** `require-trusted-types-for 'script'`, the browser accepts plain URLs and everything works as before.
 - **With** `require-trusted-types-for 'script'`, the browser blocks the plain URLs:
   - Session Replay can't start its compression worker and sends uncompressed recordings.
+  - Session Replay can't start its canvas worker, so canvas elements aren't recorded.
   - `lazyLoadIntegration` can't load the integration.
+  - `showReportDialog` can't load the dialog script.
   - The Loader Script can't load the SDK.
 
 Browsers without Trusted Types support ignore both directives, and the SDK uses plain URLs.
 
-## Limitations
+## Custom Compression Worker
 
-- **Custom compression worker:** The SDK passes a custom <PlatformLink to="/session-replay/configuration/#using-a-custom-compression-worker">`workerUrl`</PlatformLink> to the browser unchanged. On pages that enforce Trusted Types, a plain string URL is blocked and Session Replay sends uncompressed recordings.
-- **Canvas recording:** <PlatformLink to="/session-replay/#canvas-recording">Canvas recording</PlatformLink> doesn't use the `sentry-sdk` policy yet, so `require-trusted-types-for 'script'` blocks its worker.
-- **Report dialog:** `showReportDialog` loads its script through the `sentry-sdk` policy, but the dialog itself still writes HTML in a way that `require-trusted-types-for 'script'` blocks.
+The SDK passes a custom <PlatformLink to="/session-replay/configuration/#using-a-custom-compression-worker">`workerUrl`</PlatformLink> to the browser unchanged. On pages that enforce Trusted Types, a plain string URL is blocked and Session Replay sends uncompressed recordings.
