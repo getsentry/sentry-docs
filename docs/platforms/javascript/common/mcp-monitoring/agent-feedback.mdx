@@ -2,6 +2,7 @@
 title: Collect Agent Feedback
 sidebar_title: Agent Feedback
 sidebar_order: 10
+new_until: 2027-03-03
 description: "Let AI agents report problems with your MCP server's tools as Sentry Feedback."
 supportedCategories:
   - server
@@ -15,7 +16,7 @@ supportedCategories:
 
 AI agents that use your MCP server know when a tool is missing, fails, or returns something confusing. `@sentry/mcp` adds a feedback tool to your server so agents can report that friction. Each report arrives in [Feedback](/product/user-feedback/) with tags that describe what went wrong.
 
-This only needs a Sentry SDK initialized with a DSN. We recommend also setting up <PlatformLink to="/mcp-monitoring/">MCP Monitoring</PlatformLink>, so errors your tools throw are captured too, and each report links to the trace of its `submit_feedback` call.
+We recommend also setting up <PlatformLink to="/mcp-monitoring/">MCP Monitoring</PlatformLink>, so errors your tools throw are captured too, and each report links to the trace of its `submit_feedback` call.
 
 ## Install
 
@@ -38,16 +39,35 @@ pnpm add @sentry/mcp
 
 ## Add the Feedback Tool
 
-Call `addFeedbackTool` with your `McpServer` from `@modelcontextprotocol/server`, or from `@modelcontextprotocol/sdk` 1.23.0 or newer:
+The feedback tool needs Sentry initialized with a DSN. Without one, the tool tells agents that feedback isn't available, and your other tools' errors get no hint.
+
+<PlatformSection notSupported={["javascript.cloudflare"]}>
+
+If you haven't set up Sentry yet, initialize it where your <PlatformLink to="/">setup guide</PlatformLink> shows, before your server starts:
 
 ```javascript
-import * as Sentry from "@sentry/node";
+import * as Sentry from "___SDK_PACKAGE___";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+});
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.cloudflare"]}>
+
+If you haven't set up Sentry yet, wrap your Worker with `withSentry`, and the Durable Object or `McpAgent` that hosts your server, as your <PlatformLink to="/">setup guide</PlatformLink> shows.
+
+</PlatformSection>
+
+Then call `addFeedbackTool` with your `McpServer` from `@modelcontextprotocol/server`, or from `@modelcontextprotocol/sdk` 1.23.0 or newer:
+
+```javascript
 import { McpServer } from "@modelcontextprotocol/server";
 import { addFeedbackTool } from "@sentry/mcp";
 
-const server = Sentry.wrapMcpServerWithSentry(
-  new McpServer({ name: "orders", version: "1.0.0" })
-);
+const server = new McpServer({ name: "orders", version: "1.0.0" });
 
 server.registerTool("search_orders", { ... }, handler);
 
