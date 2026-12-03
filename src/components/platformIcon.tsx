@@ -1049,6 +1049,7 @@ export const PLATFORM_TO_ICON = {
   'go-gin': 'gin',
   'go-grpc': 'grpc',
   'go-iris': 'iris',
+  'go-laravel': 'laravel',
   'go-negroni': 'go',
   'go-zerolog': 'go',
   'go-slog': 'go',
