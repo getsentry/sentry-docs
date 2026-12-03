@@ -3863,6 +3863,10 @@ const userDocsRedirects = [
     source: '/product/alerts/:path*',
     destination: '/product/monitors-and-alerts/alerts/',
   },
+  {
+    source: '/platforms/kotlin/guides/kotlin-multiplatform/manual-setup/',
+    destination: '/platforms/kotlin/guides/kotlin-multiplatform/',
+  },
 ];
 
 // Matches the trailing `/` of a page URL or the `.md` of its export.
