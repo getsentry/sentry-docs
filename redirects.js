@@ -690,7 +690,11 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/vanta-eu/',
-    destination: '/integrations/compliance/vanta-eu/',
+    destination: '/integrations/compliance/vanta/',
+  },
+  {
+    source: '/organization/integrations/vanta-eu/',
+    destination: '/integrations/compliance/vanta/',
   },
   {
     source: '/integrations/amazon-sqs/',
@@ -3904,6 +3908,10 @@ const userDocsRedirects = [
   {
     source: '/product/alerts/:path*',
     destination: '/product/monitors-and-alerts/alerts/',
+  },
+  {
+    source: '/platforms/kotlin/guides/kotlin-multiplatform/manual-setup/',
+    destination: '/platforms/kotlin/guides/kotlin-multiplatform/',
   },
 ];
 
