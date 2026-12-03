@@ -2196,15 +2196,15 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/learn/cli/configuration/',
-    to: 'https://cli.sentry.dev/configuration/',
+    to: 'https://cli.sentry.dev/configuration/?from=sentry-docs',
   },
   {
     from: '/learn/cli/',
-    to: 'https://cli.sentry.dev/',
+    to: 'https://cli.sentry.dev/?from=sentry-docs',
   },
   {
     from: '/learn/cli/releases/',
-    to: 'https://cli.sentry.dev/commands/release/',
+    to: 'https://cli.sentry.dev/commands/release/?from=sentry-docs',
   },
   {
     from: '/workflow/alerts-notifications/',
