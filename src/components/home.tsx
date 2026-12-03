@@ -14,15 +14,11 @@ import AskAiSearchParams from './askAiSearchParams';
 import {Header} from './header';
 import styles from './home.module.scss';
 import {HomeAiSetupCard} from './homeAiSetupCard';
-import {JsonLd} from './jsonLd';
+import {JsonLd, SENTRY_ORGANIZATION} from './jsonLd';
 import {PlatformFilter} from './platformFilter';
 import {PlatformIcon} from './platformIcon';
 import {PreferredPlatformLink} from './preferredPlatformLink';
 import {SentryWordmarkLogo} from './wordmarkLogo';
-
-// The same `@id` as the Organization on sentry.io, so search engines treat
-// both as one entity.
-const SENTRY_ORGANIZATION_ID = 'https://sentry.io/#organization';
 
 const homeStructuredData = {
   '@context': 'https://schema.org',
@@ -32,13 +28,10 @@ const homeStructuredData = {
       '@id': `${DOCS_ORIGIN}/#website`,
       name: 'Sentry Docs',
       url: `${DOCS_ORIGIN}/`,
-      publisher: {'@id': SENTRY_ORGANIZATION_ID},
+      publisher: {'@id': SENTRY_ORGANIZATION['@id']},
     },
     {
-      '@type': 'Organization',
-      '@id': SENTRY_ORGANIZATION_ID,
-      name: 'Sentry',
-      url: 'https://sentry.io/',
+      ...SENTRY_ORGANIZATION,
       logo: `${DOCS_ORIGIN}/sentry-logo.png`,
       sameAs: [
         'https://github.com/getsentry/',

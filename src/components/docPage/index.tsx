@@ -1,6 +1,7 @@
 import './type.scss';
 
 import {ReactNode} from 'react';
+import {resolvePageCanonical} from 'sentry-docs/canonical';
 import {DOCS_ORIGIN, isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
 import {
   getCurrentGuide,
@@ -134,6 +135,10 @@ export async function DocPage({
                 <LastUpdated
                   date={lastModified}
                   title={frontMatter.title}
+                  url={resolvePageCanonical(
+                    frontMatter.customCanonicalTag || pathname,
+                    DOCS_ORIGIN
+                  )}
                   description={frontMatter.description}
                 />
               )}
