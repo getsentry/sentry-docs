@@ -61,21 +61,17 @@ If your page runs different SDK versions, for example in <PlatformLink to="/best
 Content-Security-Policy: require-trusted-types-for 'script'; trusted-types my-app-policy sentry-sdk 'allow-duplicates'
 ```
 
-## When a Sentry Policy Isn't Allowed
+## Troubleshooting
 
-If your `trusted-types` directive doesn't list a Sentry policy, the SDK can't create it and falls back to plain URLs. With `debug: true`, the SDK logs a warning that names the missing policy.
+If your page enforces Trusted Types and your `trusted-types` directive doesn't list a Sentry policy, the browser blocks what Sentry loads:
 
-What happens next depends on `require-trusted-types-for 'script'`:
+- Session Replay can't start its compression worker and sends uncompressed recordings.
+- Session Replay can't start its canvas worker, so canvas elements aren't recorded.
+- `lazyLoadIntegration` can't load the integration.
+- `showReportDialog` can't load the dialog script.
+- The Loader Script can't load the SDK.
 
-- **Without** `require-trusted-types-for 'script'`, the browser accepts plain URLs and everything works as before.
-- **With** `require-trusted-types-for 'script'`, the browser blocks the plain URLs:
-  - Session Replay can't start its compression worker and sends uncompressed recordings.
-  - Session Replay can't start its canvas worker, so canvas elements aren't recorded.
-  - `lazyLoadIntegration` can't load the integration.
-  - `showReportDialog` can't load the dialog script.
-  - The Loader Script can't load the SDK.
-
-Browsers without Trusted Types support ignore both directives, and the SDK uses plain URLs.
+Set `debug: true` to have the SDK log a warning that names the missing policy.
 
 ## Custom Compression Worker
 
