@@ -214,10 +214,12 @@ To show inline source context in Sentry, the Sentry CLI can scan debug files for
 To upload the debug information files to Sentry with sources included, run the following command:
 
 ```bash {tabTitle:Bash/PowerShell}
-sentry debug-files upload --include-sources --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ bin
+sentry debug-files upload --include-sources bin
 ```
 
 This uploads debug information files from the `bin` directory to Sentry, creating the source bundles on the fly.
+
+The Sentry CLI detects your organization and project automatically. To set them explicitly, set the `SENTRY_ORG` and `SENTRY_PROJECT` environment variables.
 
 <Alert title="Important note for iOS">
 
@@ -250,7 +252,7 @@ sentry debug-files bundle-sources bin/godot.linuxbsd.template_release.x86_64.deb
 Example output:
 
 ```PowerShell
-$ sentry debug-files upload --include-sources --org my-sentry-org --project my-game bin
+$ sentry debug-files upload --include-sources bin
 > Found 4 debug information files
   WARN    2025-05-12 12:03:13.130458600 -07:00 Source exceeded maximum item size limit (1572415). C:\Program Files (x86)\Windows Kits\10\include\10.0.22621.0\shared\winerror.h
   WARN    2025-05-12 12:03:14.535023400 -07:00 Source exceeded maximum item size limit (1572415). C:\Program Files (x86)\Windows Kits\10\include\10.0.22621.0\shared\winerror.h
@@ -281,7 +283,7 @@ For more information, refer to [Sentry CLI](https://cli.sentry.dev/getting-start
 You can also upload debug files for the Sentry SDK itself by running the following command from your project directory:
 
 ```bash {tabTitle:Bash/PowerShell}
-sentry debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ addons/sentry/
+sentry debug-files upload addons/sentry/
 ```
 
 This uploads the SDK's debug files to Sentry. You can repeat this step for any other native extension used in your Godot project.
@@ -301,13 +303,13 @@ The steps above cover native engine and GDExtension (C/C++) frames. Stack frames
   After exporting, Godot writes the assemblies and their `.pdb` companions under `.godot/mono/temp/bin/`. Point the command at that directory, and the CLI scans it recursively, picking up every architecture and export profile:
 
   ```bash {tabTitle:Bash/PowerShell}
-  sentry debug-files upload --type portablepdb --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ .godot/mono/temp/bin
+  sentry debug-files upload --type portablepdb .godot/mono/temp/bin
   ```
 
 - **iOS:** Godot compiles C# ahead of time (NativeAOT) on iOS, so managed frames are part of the native binary. Upload the dSYM debug symbols produced by the export:
 
   ```bash {tabTitle:Bash/PowerShell}
-  sentry debug-files upload --type dsym --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ <exported-directory>
+  sentry debug-files upload --type dsym <exported-directory>
   ```
 
   As with native iOS symbols, export your project to a directory first, then run the upload against that directory.
