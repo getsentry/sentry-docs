@@ -43,3 +43,23 @@ This applies to the following attributes:
 - `gen_ai.tool.call.result`
 - `gen_ai.tool.definitions`
 - `gen_ai.tool.name`
+
+### Custom Scrubbing Rules
+
+To scrub other sensitive data, such as internal customer IDs, add a rule in [Advanced Data Scrubbing](/security-legal-pii/scrubbing/advanced-datascrubbing/). Name each AI attribute in the rule's **Source**, in the form `attributes.'<attribute name>'.value`. For example:
+
+```
+[Mask] [Regex: CUST-\d+] from [attributes.'gen_ai.input.messages'.value]
+```
+
+To cover more than one attribute in a rule, combine sources with `||`:
+
+```
+[Remove] [Anything] from [attributes.'gen_ai.tool.call.arguments'.value || attributes.'gen_ai.tool.call.result'.value]
+```
+
+<Alert level="warning">
+
+Broad sources such as `**` and `$string` skip the AI attributes listed above. A rule only applies to one of them when its source names that attribute.
+
+</Alert>
