@@ -1,0 +1,81 @@
+---
+title: Astro on Bun
+sidebar_title: Bun
+sidebar_order: 2
+description: "Learn how to set up Sentry in your Astro app that runs on Bun and capture your first errors, logs, and traces."
+sdk: sentry.javascript.astro
+categories:
+  - browser
+  - server
+runtime: bun
+---
+
+This guide sets up Sentry in an Astro app that you serve with the Node adapter (`@astrojs/node`) on Bun. At the end, your app sends errors, traces, logs, and session replays to Sentry.
+
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+- An Astro app with on-demand rendering and the `@astrojs/node` adapter in standalone mode
+- [Bun](https://bun.sh/) version `1.3.14` or above
+- `@sentry/astro` version `11.18.0` or above
+
+<StepConnector selector="h2" showNumbers={true}>
+
+## Install
+
+Add the Sentry Astro SDK for your app and the Sentry Bun SDK for your server:
+
+```bash
+bunx astro add @sentry/astro
+bun add @sentry/bun
+```
+
+On Bun, the Astro SDK uses the integrations of the Sentry Bun SDK, for example to create spans for outgoing `fetch` requests and to keep the data of concurrent requests apart. Use the same version for `@sentry/bun` and `@sentry/astro`. Without `@sentry/bun`, your server can't load the Sentry SDK, and requests fail with `Cannot find package '@sentry/bun'`.
+
+## Configure
+
+**Error Monitoring** starts working as soon as you call `Sentry.init()`. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
+This guide also enables **Tracing**, **Session Replay**, and **User Feedback**.
+
+<Include name="quick-start-features-expandable-cloudflare-frameworks" />
+
+<Include name="astro/configure" />
+
+On Bun, `sentry.server.config.ts` runs in the Bun runtime, and `Sentry.init()` from `@sentry/astro` sets up Sentry for Bun. You don't need `Sentry.init()` from `@sentry/bun`.
+
+### Start Your App With Bun
+
+Build your app, and start the server entry of the Node adapter with Bun. Update the `start` script in your `package.json`:
+
+```json {filename:package.json}
+"scripts": {
+  "build": "astro build",
+  "start": "bun --bun ./dist/server/entry.mjs"
+}
+```
+
+### Control the Data You Send to Sentry
+
+<PlatformContent includePath="getting-started-data-collection" />
+
+<Include name="astro/logs-metrics-verify" />
+
+## Next Steps
+
+At this point, you should have integrated Sentry into your Astro application on Bun. Here's what to explore next:
+
+- Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
+- <PlatformLink to="/configuration/tunneling/">Set up tunneling</PlatformLink>
+  to avoid ad blockers blocking Sentry events
+- Learn more about the [Sentry Bun SDK](/platforms/javascript/guides/bun/)
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK?">
+
+- Find various topics in <PlatformLink to="/troubleshooting/">Troubleshooting</PlatformLink>
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
+
+</StepConnector>
