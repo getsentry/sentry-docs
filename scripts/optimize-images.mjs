@@ -1,11 +1,11 @@
 // Shrinks PNG and JPEG files in place.
 //
-// Screenshots straight from a browser are full-color PNGs, often 3x larger
+// Screenshots straight from a browser are full-color PNG files, often 3x larger
 // than they need to be. Large images slow page loads and grow the build
 // output, which has pushed a Vercel function past its 250MB size limit.
 //
 // Usage: node scripts/optimize-images.mjs <file>...
-// Palette PNGs are skipped, and a file is only rewritten when the result is at
+// Palette PNG files are skipped, and a file is only rewritten when the result is at
 // least MIN_SAVINGS smaller, so running it again leaves optimized images alone.
 
 import {readFile, writeFile} from 'node:fs/promises';

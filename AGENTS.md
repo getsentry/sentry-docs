@@ -72,7 +72,7 @@ To bypass the hook once without marking the file, use `SKIP=trailing-slashes git
 
 ## Images
 
-Optimize every PNG or JPEG you add or change before committing: `pnpm optimize-images <file>...`. Browser screenshots are full-color PNGs, often 3x larger than needed, and the script turns them into palette PNGs that look the same. A pre-commit hook runs it on staged images automatically, but run it yourself when the hook isn't installed.
+Optimize every PNG or JPEG you add or change before committing: `pnpm optimize-images <file>...`. Browser screenshots are full-color PNG files, often 3x larger than needed, and the script turns them into palette PNG files that look the same. A pre-commit hook runs it on staged images automatically, but run it yourself when the hook isn't installed.
 
 ## Repo UX / Generated files
 
