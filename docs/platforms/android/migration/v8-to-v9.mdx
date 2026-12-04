@@ -18,7 +18,7 @@ Version 9 disables the legacy Android profiler by default because its use of the
 - Transaction-based profiling on all Android versions.
 - App start profiling, which is only supported by the legacy profiler.
 
-UI Profiling on Android 15 and higher continues to use the ProfilingManager (Perfetto) backend. When you configure both a positive `profileSessionSampleRate` and transaction-based profiling on these devices, UI Profiling takes precedence and the SDK ignores `profilesSampleRate` and `profilesSampler`.
+UI Profiling on Android 15 and higher continues to use the ProfilingManager (Perfetto) backend. When you configure both a positive `profileSessionSampleRate` and transaction-based profiling on these devices, UI Profiling takes precedence and the SDK ignores `profilesSampleRate` and `profilesSampler`. On devices below Android 15, transaction-based profiling takes precedence when both modes are configured and legacy profiling is explicitly enabled.
 
 To continue using legacy profiling in SDK version 9, explicitly enable it:
 
@@ -35,6 +35,8 @@ options.isEnableLegacyProfiling = true
 ```java {tabTitle:Java}
 options.setEnableLegacyProfiling(true);
 ```
+
+Version 9 discards the app-start profiling configuration persisted by SDK 8.x. App-start profiling won't run on the first launch after upgrading, even if you enable legacy profiling. The SDK saves the new configuration during that launch, so app-start profiling can resume on the next launch.
 
 The `enableLegacyProfiling` option is deprecated and will be removed in version 10, together with legacy UI Profiling and transaction-based profiling. Enabling it restores the known Android Runtime crash risk. For migration guidance, see <PlatformLink to="/profiling/legacy/">Legacy Profiling</PlatformLink>.
 
