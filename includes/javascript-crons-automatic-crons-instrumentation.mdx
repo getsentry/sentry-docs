@@ -92,9 +92,52 @@ cronWithCheckIn.schedule(
 
 ### Node Schedule
 
+#### Monitor All Named Jobs
+
+Requires SDK version `11.11.0` or higher.
+
+We recommend adding `nodeScheduleIntegration`, which monitors every job that has a name, whether you create it with `scheduleJob` or `new schedule.Job()`:
+
+```JavaScript
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.nodeScheduleIntegration({
+      excludeJobs: ["cleanup-temp-files", /^debug-/], // Optional.
+    }),
+  ],
+});
+```
+
+```JavaScript
+import schedule from "node-schedule";
+
+schedule.scheduleJob(
+  "daily-report",
+  { rule: "30 9 * * 1-5", tz: "Europe/Vienna" },
+  sendReport
+);
+```
+
+The monitor slug is the job name. Jobs without a name, and jobs that run once (at a `Date`, a timestamp or a date string), aren't monitored. `excludeJobs` skips jobs whose name matches a string exactly or a regular expression.
+
+For cron strings, each check-in sends the schedule and time zone (your server's time zone if `tz` isn't set). These jobs send no check-ins, and the SDK doesn't warn you about them:
+
+- Jobs scheduled with a recurrence rule, such as a `RecurrenceRule` or `{ hour: 9, minute: 30 }`, or with a `start` or `end`.
+- Schedules that run more often than once a minute, such as every 10 seconds.
+- A `tz` that isn't an IANA name such as `America/Los_Angeles`.
+- Fields that use `?`, such as `0 9 ? * 1`.
+- Day fields that `node-schedule` and Crons read differently: a `*/n` day of month combined with a day of week, such as `0 9 */2 * 1`, a day of month with 29 or more days combined with a day of week, such as `0 9 1-31 * 1`, or `#` combined with a day of month.
+
+`job.reschedule(spec)` updates the schedule the job sends. A job stops sending check-ins if it's rescheduled to one of the specs above, or if you call `job.schedule(spec)` again while it still has runs pending, because `node-schedule` then adds the new runs to the old ones instead of replacing them.
+
+To monitor one of these jobs, create the monitor in Sentry first and use `instrumentNodeSchedule`, as described below, or wrap the job's function with [`Sentry.withMonitor`](#job-monitoring).
+
+#### Monitor Specific Jobs
+
 Requires SDK version `7.93.0` or higher.
 
-Use `Sentry.cron.instrumentNodeSchedule` to instrument the `schedule` export from the [`node-schedule`](https://www.npmjs.com/package/node-schedule) library. This returns an object with the same API as the original `schedule` export, but with the `scheduleJob` method instrumented. You can pass the name of the cron job as the first argument to the function. Currently this only supports cronstring as the second argument to `scheduleJob`.
+Use `Sentry.cron.instrumentNodeSchedule` to instrument the `schedule` export from the [`node-schedule`](https://www.npmjs.com/package/node-schedule) library. This returns an object with the same API as the original `schedule` export, but with the `scheduleJob` method instrumented. You can pass the name of the cron job as the first argument to the function. Currently this only supports cronstring as the second argument to `scheduleJob`. If Crons can't express the schedule, `instrumentNodeSchedule` still sends check-ins, without a schedule, to a monitor you create in Sentry.
 
 ```JavaScript
 import * as schedule from "node-schedule";
@@ -109,3 +152,5 @@ scheduleWithCheckIn.scheduleJob(
   }
 );
 ```
+
+`nodeScheduleIntegration` skips jobs created with `instrumentNodeSchedule`, so using both doesn't send duplicate check-ins.
