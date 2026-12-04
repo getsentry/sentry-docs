@@ -464,19 +464,21 @@ UI Profiling requires SDK versions `8.7.0` or higher. Lower versions can use the
 
 </Alert>
 
-<SdkOption name="enableLegacyProfiling" type="bool" defaultValue="true" availableSince="8.51.0">
+<SdkOption name="enableLegacyProfiling" type="bool" defaultValue="false" availableSince="8.51.0">
 
-On devices running Android 15 (API level 35) or higher, UI Profiling always uses the Android <Link to="https://developer.android.com/reference/android/os/ProfilingManager">ProfilingManager</Link> to capture <Link to="https://perfetto.dev/">Perfetto</Link> traces. On older devices, this option controls whether the SDK falls back to the <PlatformLink to="/profiling/legacy/">legacy `tracer` backend</PlatformLink>. When `true` (the default), the legacy profiler runs on devices below API level 35. Set it to `false` to disable profiling on those devices entirely.
+Set this option to `true` to continue using the <PlatformLink to="/profiling/legacy/">legacy `tracer` backend</PlatformLink> in SDK version 9. Legacy UI Profiling requires this option on devices below Android 15 (API level 35). <PlatformLink to="/configuration/options/#transaction-based-profiling-options">Transaction-based profiling</PlatformLink> (`profilesSampleRate`/`profilesSampler`) requires it on all Android versions.
 
-Setting this option to `false` also disables <PlatformLink to="/configuration/options/#transaction-based-profiling-options">transaction-based profiling</PlatformLink> (`profilesSampleRate`/`profilesSampler`) on all devices, since transaction-based profiling always relies on the legacy profiler and is not supported by the ProfilingManager (Perfetto) backend.
+The legacy profiler can cause Android Runtime crashes. This option is deprecated in SDK version 9 and will be removed in version 10, together with legacy UI Profiling and transaction-based profiling.
 
-This option will be deprecated in the next major release and will be removed in the one after next, when only the ProfilingManager (Perfetto) backend will remain.
+On Android 15 and higher, UI Profiling uses the Android <Link to="https://developer.android.com/reference/android/os/ProfilingManager">ProfilingManager</Link> to capture <Link to="https://perfetto.dev/">Perfetto</Link> traces regardless of this option.
 
 </SdkOption>
 
 <SdkOption name="profileSessionSampleRate" type="float" availableSince="8.7.0">
 
 A number between `0` and `1`, controlling the percentage chance that the session will be profiled. (`0` represents 0%, `1` represents 100%.) The default is null (disabled).
+
+On Android 15 (API level 35) and higher, a positive value takes precedence over `profilesSampleRate` and `profilesSampler`. The SDK uses UI Profiling and ignores the transaction-based profiling options.
 
 </SdkOption>
 
@@ -560,23 +562,23 @@ AndroidManifest.xml key: `io.sentry.memory-limiter.report-historical`.
 
 ## Transaction-Based Profiling Options
 
-This mode will eventually be deprecated, and it's recommended to upgrade to <PlatformLink to="/configuration/options/#ui-profiling-options">UI Profiling</PlatformLink>. The same behaviour, without the 30 seconds limitation, can be achieved with the `trace` <PlatformLink to="/configuration/options/#profile-lifecycle">profile lifecycle</PlatformLink> option. In order to upgrade to UI Profiling, you also need to remove the transaction-based options from your configuration.
+This mode is deprecated and will be removed in version 10. Upgrade to <PlatformLink to="/configuration/options/#ui-profiling-options">UI Profiling</PlatformLink>. The same behavior, without the 30-second limitation, can be achieved with the `trace` <PlatformLink to="/configuration/options/#profile-lifecycle">profile lifecycle</PlatformLink> option. To upgrade, remove the transaction-based options from your configuration.
 
 <Alert level="warning">
 
-Transaction-based profiling always uses the legacy profiler and is not supported by the ProfilingManager (Perfetto) backend. Setting <PlatformLink to="/configuration/options/#enableLegacyProfiling">`enableLegacyProfiling`</PlatformLink> to `false` therefore disables transaction-based profiling on all devices, and no profiling data will be collected. Use <PlatformLink to="/configuration/options/#profileSessionSampleRate">`profileSessionSampleRate`</PlatformLink> for UI (continuous) Profiling instead.
+Transaction-based profiling always uses the legacy profiler. Starting with SDK version 9, you must explicitly set <PlatformLink to="/configuration/options/#enableLegacyProfiling">`enableLegacyProfiling`</PlatformLink> to `true` to use it. On Android 15 (API level 35) and higher, a positive <PlatformLink to="/configuration/options/#profileSessionSampleRate">`profileSessionSampleRate`</PlatformLink> takes precedence and the SDK ignores the transaction-based profiling options.
 
 </Alert>
 
 <SdkOption name="profilesSampleRate" type="float">
 
-A number between `0` and `1`, controlling the percentage chance that a given profile will be sent to Sentry. (`0` represents 0% while `1` represents 100%.) Applies only to sampled transactions created in the app. Setting this option will enable the legacy profiler.
+A number between `0` and `1`, controlling the percentage chance that a given profile will be sent to Sentry. (`0` represents 0% while `1` represents 100%.) Applies only to sampled transactions created in the app. This option requires <PlatformLink to="/configuration/options/#enableLegacyProfiling">`enableLegacyProfiling`</PlatformLink> to be set to `true`.
 
 </SdkOption>
 
 <SdkOption name="profilesSampler" type="function">
 
-A function responsible for determining the percentage chance that a given profile will be sent to Sentry. It will automatically be passed information about the transaction and the context in which it's being created, and must return a number between `0` (0% chance of being sent) and `1` (100% chance of being sent). Can also be used for filtering profiles, by returning 0 for those that are unwanted. Either this or <PlatformIdentifier name="profilesSampleRate" /> must be defined to enable transaction profiling. Setting this option will enable the legacy profiler.
+A function responsible for determining the percentage chance that a given profile will be sent to Sentry. It will automatically be passed information about the transaction and the context in which it's being created, and must return a number between `0` (0% chance of being sent) and `1` (100% chance of being sent). Can also be used for filtering profiles, by returning 0 for those that are unwanted. Either this or <PlatformIdentifier name="profilesSampleRate" /> must be defined to enable transaction profiling. This option requires <PlatformLink to="/configuration/options/#enableLegacyProfiling">`enableLegacyProfiling`</PlatformLink> to be set to `true`.
 
 </SdkOption>
 

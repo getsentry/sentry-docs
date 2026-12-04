@@ -10,6 +10,34 @@ Version 9 removes the deprecated Hub compatibility APIs, the global Logs and Met
 
 All Sentry Android SDK modules now require Android 7.0 (API level 24) or newer. Set your app's `minSdk` to `24` or stay on Sentry Android SDK 8.x if you must support older devices.
 
+## Legacy Profiling Is Disabled by Default
+
+Version 9 disables the legacy Android profiler by default because its use of the Android runtime's `tracer` can cause crashes. This change affects:
+
+- UI Profiling on devices below Android 15 (API level 35).
+- Transaction-based profiling on all Android versions.
+- App start profiling, which is only supported by the legacy profiler.
+
+UI Profiling on Android 15 and higher continues to use the ProfilingManager (Perfetto) backend. When you configure both a positive `profileSessionSampleRate` and transaction-based profiling on these devices, UI Profiling takes precedence and the SDK ignores `profilesSampleRate` and `profilesSampler`.
+
+To continue using legacy profiling in SDK version 9, explicitly enable it:
+
+```xml {tabTitle:AndroidManifest.xml} {mdExpandTabs}
+<meta-data
+    android:name="io.sentry.profiling.enable-legacy-profiling"
+    android:value="true" />
+```
+
+```kotlin {tabTitle:Kotlin}
+options.isEnableLegacyProfiling = true
+```
+
+```java {tabTitle:Java}
+options.setEnableLegacyProfiling(true);
+```
+
+The `enableLegacyProfiling` option is deprecated and will be removed in version 10, together with legacy UI Profiling and transaction-based profiling. Enabling it restores the known Android Runtime crash risk. For migration guidance, see <PlatformLink to="/profiling/legacy/">Legacy Profiling</PlatformLink>.
+
 ## Removed Hub APIs
 
 Version 8 deprecated Hub and introduced Scopes. Version 9 removes the Hub compatibility layer:
