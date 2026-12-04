@@ -47,16 +47,23 @@ If you prefer, you can also [set up the SDK manually](/platforms/dart/guides/flu
 
 <Include name="sentry-wizard-options.mdx" />
 
-To get readable stack traces from Release builds, build with obfuscation and upload the debug symbols before you test, as the wizard's next steps show:
+Build your app for release. For example, to build an Android APK, run:
 
 ```bash
-flutter build apk --obfuscate --split-debug-info=build/debug-info --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json
+flutter build apk --release
+```
+
+Dart exception stack traces are readable by default. To reduce app size, add `--split-debug-info=build/debug-info`. If you also want to hide Dart class and function names in the compiled app, add `--obfuscate`.
+
+After any release build, upload the available debug symbols:
+
+```bash
 flutter pub run sentry_dart_plugin
 ```
 
-Errors from a Release build stay obfuscated until its symbols are uploaded. `flutter pub run` uses Flutter's own Dart SDK; `dart run sentry_dart_plugin` can fail when another Dart SDK, such as one from Homebrew, comes first on your `PATH`. In CI, set `SENTRY_AUTH_TOKEN`, since `sentry.properties` isn't committed.
+This helps Sentry resolve native crash frames. If you used `--split-debug-info`, the plugin also uploads the symbols Sentry needs to resolve Dart stack traces.
 
-The plugin names the release `<pubspec name>@<version>`, while the SDK reports `<app id>@<version>+<build>` on Android and iOS. To use the same release in both, set `release` in the `sentry:` block; see <PlatformLink to="/debug-symbols/dart-plugin/">Dart Plugin</PlatformLink>.
+In CI, expose `SENTRY_AUTH_TOKEN` to the upload step as a secret. See <PlatformLink to="/debug-symbols/dart-plugin/">Sentry Dart Plugin</PlatformLink> for configuration details, including how to make obfuscated issue titles readable and how to set a custom release name.
 
 ## Send Logs
 
