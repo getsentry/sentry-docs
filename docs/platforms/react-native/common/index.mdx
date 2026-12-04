@@ -26,27 +26,41 @@ If you don't already have an account and Sentry project, head over to [sentry.io
 
 Sentry captures data by using an SDK within your application's runtime. These platform-specific SDKs give Sentry a deeper understanding of how your application works.
 
-Run `@sentry/wizard` to install and configure the SDK:
+Use the Sentry wizard to install and configure the SDK. The wizard is part of the [Sentry CLI](https://cli.sentry.dev/). Install the CLI:
 
-```bash {tabTitle:npm}
-npx @sentry/wizard@latest -i reactNative
+<Include name="sentry-cli-install.mdx" />
+
+Then run the wizard from your project's root directory:
+
+```bash
+sentry wizard reactNative
 ```
 
-[Sentry Wizard](https://github.com/getsentry/sentry-wizard) patches your project. You only need to do this once; then add the patched files to version control. If you prefer, follow the [manual setup guide](/platforms/react-native/manual-setup/manual-setup/).
+To run it once without installing the CLI, use `npx sentry@latest wizard reactNative`.
 
-<Expandable title="The following tasks will be performed by the Sentry Wizard">
+The wizard patches your project. You only need to run it once; then commit the patched files. If you prefer, follow the [manual setup guide](/platforms/react-native/manual-setup/manual-setup/).
 
-- Install the `@sentry/react-native` package.
-- Add `@sentry/react-native/metro` to the _*metro.config.js*_ Metro configuration.
-- Add `@sentry/react-native/expo` to the _*app.json*_ Expo configuration.
-- Enable the Sentry React Native Gradle build step for Android to auto-upload generated source maps and debug symbols.
-- Wrap the _Bundle React Native code and images_ Xcode project build phase script to upload generated source maps and collect bundled node modules.
-- Add the _Upload Debug Symbols to Sentry_ Xcode project build phase.
-- Run `pod install`.
-- Store build credentials in _*ios/sentry.properties*_, _*android/sentry.properties*_, and _*.env.local*_.
-- Configure Sentry with the supplied DSN in your _*layout.tsx*_ or _*App.tsx*_ file.
+<Expandable title="What the wizard does">
+
+- Installs the `@sentry/react-native` package.
+- Asks whether to enable Tracing, Profiling, Logs, Session Replay, and the User Feedback Widget, then adds `Sentry.init` with your choices to _*App.tsx*_ and wraps your root component with `Sentry.wrap`.
+- Adds `@sentry/react-native/metro` to the _*metro.config.js*_ Metro configuration.
+- Enables the Sentry React Native Gradle build step for Android, which uploads source maps and debug symbols.
+- Wraps the _Bundle React Native code and images_ Xcode build phase to upload source maps, and adds an _Upload Debug Symbols to Sentry_ build phase.
+- Asks whether to run `pod install`.
+- Writes the auth token to _*.env.sentry-build-plugin*_ in the project root and adds that file to _*.gitignore*_. _*ios/sentry.properties*_ and _*android/sentry.properties*_ hold only your org and project, so commit them.
 
 </Expandable>
+
+<Include name="sentry-wizard-options.mdx" />
+
+In the React Native wizard, `--feedback` also answers the User Feedback Widget question, and `--pod-install` answers whether to run `pod install`. Two questions don't have a flag yet: whether to run Prettier, when your project uses it, and, when `@sentry/react-native` is already installed, whether to update it. A run without a terminal stops at those, so run the wizard in a terminal in those cases.
+
+After running the wizard:
+
+- **CI and other machines:** _*.env.sentry-build-plugin*_ isn't committed, so set the `SENTRY_AUTH_TOKEN` environment variable wherever you make Release builds. Without a token, they can't upload source maps and debug symbols.
+- **Tracing:** The wizard doesn't add a navigation integration. Add one to get navigation transactions; see [React Navigation](/platforms/react-native/tracing/instrumentation/react-navigation/) and [React Native Navigation](/platforms/react-native/tracing/instrumentation/react-native-navigation/).
+- **Swift Package Manager:** In projects created with React Native's Swift Package Manager setup, iOS Release builds fail at the source map upload until [sentry-react-native#5780](https://github.com/getsentry/sentry-react-native/issues/5780) is resolved. Projects created with `--skip-spm` use CocoaPods and aren't affected.
 
 If you're using Expo, follow the [Expo guide](/platforms/react-native/guides/expo/) for Expo-specific setup. The SDK works with both managed and bare projects.
 

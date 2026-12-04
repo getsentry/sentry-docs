@@ -64,32 +64,40 @@ Sentry captures data by using an SDK within your application's runtime. We recom
 
 ### Automatic Install
 
-The [Sentry Wizard](https://github.com/getsentry/sentry-wizard) installs the SDK and adds an initial configuration. Run this command from your project directory:
+The Sentry wizard installs the SDK and adds an initial configuration. The wizard is part of the [Sentry CLI](https://cli.sentry.dev/). Install the CLI:
+
+<Include name="sentry-cli-install.mdx" />
+
+Then run the wizard from your project directory:
 
 ```bash
-brew install getsentry/tools/sentry-wizard && sentry-wizard -i ios
+sentry wizard ios
 ```
 
 Review and commit the files the wizard modifies.
 
-<Expandable title="The following tasks will be performed by the Sentry Wizard">
+<Expandable title="What the wizard does">
 
-- Install the Sentry SDK with Swift Package Manager
-- Update your `AppDelegate` or SwiftUI app initializer with the initial Sentry configuration and an example message
-- Add an `Upload Debug Symbols` build phase to your Xcode target
-- Create `.sentryclirc` with an auth token for uploading debug symbols (the file is added to `.gitignore`)
-- Add a Fastlane lane for uploading debug symbols if you're using Fastlane
+- Installs the Sentry SDK with Swift Package Manager.
+- Asks whether to enable Tracing, Logs, Profiling, and Session Replay, then adds `SentrySDK.start` with your choices to your `AppDelegate` or SwiftUI app initializer. The profiling lines are compiled out on tvOS, watchOS, and visionOS. It also adds a test event that's sent only from Debug builds.
+- Adds an _Upload Debug Symbols to Sentry_ build phase to your Xcode target.
+- Creates `.sentryclirc` with an auth token for uploading debug symbols, and adds it to `.gitignore`.
+- If your project has a Fastfile, asks whether to add a step that uploads debug symbols to your lanes.
 
 </Expandable>
 
-**Return to this guide after running the wizard to complete setup.** The wizard doesn't configure Session Replay, instrument your SwiftUI views, or add application-specific logs and metrics.
+<Include name="sentry-wizard-options.mdx" />
+
+After running the wizard:
+
+- **Sentry CLI for Xcode:** The _Upload Debug Symbols to Sentry_ build phase runs the Sentry CLI. Xcode doesn't use your shell's `PATH`, so install the CLI with the install script or Homebrew, or make `npx` available in `/usr/local/bin` or `/opt/homebrew/bin`. If Node.js comes only from a version manager such as nvm, Xcode can't find `npx`, and the upload is skipped with a build warning.
+- **CI:** `.sentryclirc` isn't committed, so set `SENTRY_AUTH_TOKEN` in CI so CI builds can upload debug symbols.
+- **Fastlane:** The step the wizard adds uses the Sentry Fastlane plugin. Install it with `fastlane add_plugin sentry`; see <PlatformLink to="/dsym/#sentry-fastlane-plugin">Sentry Fastlane Plugin</PlatformLink>.
+- **XcodeGen:** If your project has a `project.yml`, `xcodegen generate` regenerates the Xcode project and drops the wizard's changes. The wizard prints a `project.yml` block with the Sentry package, the upload build phase, and its build settings. Merge it into your existing `packages` and target entries instead of pasting it at the end of the file, then run `xcodegen generate`.
+
+**Return to this guide after running the wizard to complete setup.** The wizard doesn't instrument your SwiftUI views or add application-specific logs and metrics.
 
 Continue with [Configure](#configure), merge the settings into the existing `SentrySDK.start` call, and follow the remaining steps to send and verify your data.
-
-Wizard 9.0.0 also needs these corrections when used with the SDK versions in this guide:
-
-- Remove `options.experimental.enableLogs` if the wizard adds it. SDK 9.27.0+ sends logs through `SentrySDK.logger` without an enable flag.
-- In Objective-C, replace `SentryProfilingLifecycleTrace` with `SentryProfileLifecycleTrace`.
 
 ### Manual Install
 
