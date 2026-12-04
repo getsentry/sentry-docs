@@ -7,13 +7,19 @@ description: "The Spotlight integration enables real-time observability for erro
 The `spotlightIntegration` is only supported in Sentry Capacitor SDK 3.0.0 and newer.
 </Alert>
 
-[Sentry Spotlight](https://spotlightjs.com/) is a local development tool that provides real-time observability for errors, traces, logs, and performance data during development. It allows you to see Sentry events in real-time without sending them to Sentry's servers, making it perfect for local debugging.
+Spotlight sends a copy of every Sentry event from your app to a server on your development machine, so you can inspect errors, traces, and logs while you develop. Use [`sentry local`](https://cli.sentry.dev/commands/local/) from Sentry CLI as that server. It prints events in your terminal and shows them in the [Sentry Local](https://local.sentry.dev) viewer.
 
-To set up Spotlight, follow the [Spotlight setup guide](https://spotlightjs.com/). Once Spotlight is running, you can enable the integration in your Capacitor app.
+### Start the Local Server
+
+<Include name="sentry-local-serve.mdx" />
+
+`sentry local serve` listens on `http://localhost:8969/stream`. Add `--open` to open the Sentry Local viewer in your browser.
+
+Don't add `--session` when you test on an emulator. Session servers only accept requests sent to `localhost`, so they reject events from an Android emulator, which sends them to `10.0.2.2`.
 
 ### Usage
 
-The `spotlightIntegration` sends a copy of all Sentry events to your local Spotlight instance during development. This allows you to debug issues locally with full visibility into errors, transactions, and other telemetry data.
+The `spotlightIntegration` sends a copy of all Sentry events to the local server during development. This allows you to debug issues locally with full visibility into errors, transactions, and other telemetry data.
 
 ```javascript diff
 import * as Sentry from '@sentry/capacitor';
@@ -25,5 +31,6 @@ Sentry.init({
 +    }),
   ]
 }, siblingSdk);
-
 ```
+
+In a browser, the integration sends events to `http://localhost:8969/stream` by default. On a device or emulator, set `sidecarUrl` to an address of your development machine that the device can reach, such as `http://10.0.2.2:8969/stream` from the Android emulator, or your machine's local IP address from a physical device.

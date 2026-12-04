@@ -1,11 +1,11 @@
 ---
 title: Spotlight
-description: "Learn how to use Sentry Spotlight for local development observability on Android."
+description: "Learn how to send Sentry events from your Android app to a local development server with Spotlight and sentry local."
 ---
 
-[Sentry Spotlight](https://spotlightjs.com/) is a local development tool that provides real-time observability for errors, traces, logs, and performance data during development. It allows you to see Sentry events in real-time without sending them to Sentry's servers, making it ideal for local debugging.
+Spotlight sends a copy of every Sentry event from your app to a server on your development machine, so you can inspect errors, traces, and logs while you develop. Use [`sentry local`](https://cli.sentry.dev/commands/local/) from Sentry CLI as that server. It prints events in your terminal and shows them in the [Sentry Local](https://local.sentry.dev) viewer.
 
-The `sentry-spotlight` module provides a `SpotlightIntegration` that sends a copy of all Sentry events to your local Spotlight instance. By using `debugImplementation`, you can ensure Spotlight is excluded from release builds, preventing insecure HTTP URLs from leaking into production APKs.
+The `sentry-spotlight` module provides a `SpotlightIntegration` that sends a copy of all Sentry events to the local server. By using `debugImplementation`, you can ensure Spotlight is excluded from release builds, preventing insecure HTTP URLs from leaking into production APKs.
 
 ## Install
 
@@ -60,9 +60,17 @@ The default Spotlight URL is `http://10.0.2.2:8969/stream`. The `10.0.2.2` addre
 
 </Alert>
 
+## Start the Local Server
+
+<Include name="sentry-local-serve.mdx" />
+
+`sentry local serve` listens on port `8969`, which matches the default Spotlight URL. Add `--open` to open the Sentry Local viewer in your browser.
+
+Don't add `--session`. Session servers only accept requests sent to `localhost`, so they reject events from the emulator, which sends them to `10.0.2.2`.
+
 ## Verify
 
-To verify the integration is working, capture a test exception and check the Spotlight UI:
+To verify the integration is working, capture a test exception:
 
 ```java
 import io.sentry.Sentry;
@@ -76,4 +84,4 @@ import io.sentry.Sentry
 Sentry.captureException(Exception("Spotlight test from Android!"))
 ```
 
-Open the Spotlight UI and confirm that the error event appears.
+Confirm that the error appears in the terminal running `sentry local serve` or in the Sentry Local viewer.

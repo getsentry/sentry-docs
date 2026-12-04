@@ -1,11 +1,11 @@
 ---
 title: Spotlight
-description: "Learn how to use Sentry Spotlight for local development observability in your Java app."
+description: "Learn how to send Sentry events from your Java app to a local development server with Spotlight and sentry local."
 ---
 
-[Sentry Spotlight](https://spotlightjs.com/) is a local development tool that provides real-time observability for errors, traces, logs, and performance data during development. It allows you to see Sentry events in real-time without sending them to Sentry's servers, making it ideal for local debugging.
+Spotlight sends a copy of every Sentry event from your app to a server on your development machine, so you can inspect errors, traces, and logs while you develop. Use [`sentry local`](https://cli.sentry.dev/commands/local/) from Sentry CLI as that server. It prints events in your terminal and shows them in the [Sentry Local](https://local.sentry.dev) viewer.
 
-The `sentry-spotlight` module provides a `SpotlightIntegration` that sends a copy of all Sentry events to your local Spotlight instance.
+The `sentry-spotlight` module provides a `SpotlightIntegration` that sends a copy of all Sentry events to the local server.
 
 ## Install
 
@@ -75,13 +75,21 @@ Sentry.init { options ->
 
 <Alert level="info">
 
-The default Spotlight URL is `http://localhost:8969/stream`. You only need to set `spotlightConnectionUrl` if your Spotlight instance is running on a different host or port.
+The default Spotlight URL is `http://localhost:8969/stream`. You only need to set `spotlightConnectionUrl` if your local server is running on a different host or port.
 
 </Alert>
 
+## Start the Local Server
+
+<Include name="sentry-local-serve.mdx" />
+
+`sentry local serve` listens on port `8969`, which matches the default Spotlight URL. Add `--open` to open the Sentry Local viewer in your browser.
+
+To start the server together with your app, run your dev command with `sentry local run` instead, for example `sentry local run --port 8969 -- ./gradlew bootRun`. Keep `--port 8969`: the Java SDK doesn't read the `SENTRY_SPOTLIGHT` environment variable that `sentry local run` sets, and without a fixed port, the server can move to a free port when `8969` is taken.
+
 ## Verify
 
-To verify the integration is working, capture a test exception and check the Spotlight UI:
+To verify the integration is working, capture a test exception:
 
 ```java
 import io.sentry.Sentry;
@@ -95,4 +103,4 @@ import io.sentry.Sentry
 Sentry.captureException(Exception("Spotlight test from Java!"))
 ```
 
-Open the Spotlight UI and confirm that the error event appears.
+Confirm that the error appears in the terminal running `sentry local` or in the Sentry Local viewer.
