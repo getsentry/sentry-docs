@@ -1,6 +1,6 @@
 ---
 title: WebView
-description: "Learn how to connect a WebView page load to a Flutter trace."
+description: "Learn how to set up Sentry in a WebView and connect its page loads to Flutter traces."
 ---
 
 The Flutter SDK monitors your app, and the JavaScript SDK monitors the page inside the WebView. Connect their traces to see the WebView page load alongside activity in your app.
@@ -17,9 +17,9 @@ If your site also runs as a standalone web app, we recommend separate Sentry pro
 
 ## Connect Traces
 
-Before loading the page, capture the current Flutter trace and install it as a document-start script. When the document loads, the script creates a `sentry-trace` meta tag and, when available, a `baggage` meta tag. The Browser SDK reads these tags during initialization.
+<AvailableSince version="10.8.0" />
 
-The script runs inside the page. The initial HTTP request to the server doesn't receive trace headers from this integration. If the HTML supplies its own `sentry-trace` tag before the Browser SDK initializes, the server trace takes precedence.
+Before loading the page, capture the current Flutter trace and install it as a document-start script. When each new document starts loading, the script creates a `sentry-trace` meta tag and, when available, a `baggage` meta tag. The Browser SDK reads these tags during initialization.
 
 To make the browser's `pageload` span a child of a particular Flutter span, capture the trace while that Flutter span is active. If no span is active, the script uses the trace from the Flutter scope.
 
@@ -51,7 +51,7 @@ Future<WebViewController> openCheckout() async {
 }
 ```
 
-If the integration can't install the script, `addTracePropagation` returns `false` and you can still load the page. This happens, for example, on Android System WebViews that can't run scripts at document start.
+`addTracePropagation` returns `false` if it didn't install a script, and you can still load the page. This happens when Sentry is disabled, on platforms other than Android, iOS, and macOS, and on Android System WebViews that can't run scripts at document start.
 
 On iOS and macOS, removing a JavaScript channel or enabling zoom can clear the installed scripts. If you make either change, call `addTracePropagation` again before loading the next page.
 
@@ -59,12 +59,11 @@ On iOS and macOS, removing a JavaScript channel or enabling zoom can clear the i
 
 If your WebView supports document-start scripts, use `SentryWebViewScript.build` directly from `sentry_flutter`. Install its `source` in the main frame and pass its `allowedOriginRules` if your package supports Android-style origin rules. The method returns `null` if Sentry is disabled or none of the hosts are valid.
 
-For example, pass a [user script](https://inappwebview.dev/docs/webview/javascript/user-scripts/) to `flutter_inappwebview` when you create the WebView. Set `allowedOriginRules` on Android because the plugin allows all origins (`*`) by default.
+For example, pass a [user script](https://inappwebview.dev/docs/webview/javascript/user-scripts/) to `flutter_inappwebview` when you create the WebView. Always set `allowedOriginRules`: on Android the plugin allows all origins (`*`) by default, and other platforms ignore it.
 
 ```dart
 import 'dart:collection';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -80,9 +79,7 @@ InAppWebView openCheckout() {
           source: script.source,
           injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
           forMainFrameOnly: true,
-          allowedOriginRules: defaultTargetPlatform == TargetPlatform.android
-              ? script.allowedOriginRules
-              : null,
+          allowedOriginRules: script.allowedOriginRules,
         ),
     ]),
     initialUrlRequest: URLRequest(url: WebUri('https://checkout.example.com/')),
@@ -104,12 +101,12 @@ Only include hosts whose JavaScript you trust. Any script on a matching page can
 
 Each new document on a matching host reuses the trace from the last script you installed, including after a link or redirect. Client-side route changes keep the same document and don't rerun the script. To connect the next page load to a different Flutter span, update the script while that span is active and before navigating.
 
-- With `webview_flutter`, call `addTracePropagation` again on the same controller. To clear propagation, pass an empty `allowedHosts` list.
+- With `webview_flutter`, call `addTracePropagation` again on the same controller. To clear propagation, pass an empty `allowedHosts` list. The call returns `false` because no script is installed.
 - With `flutter_inappwebview`, remove the `sentry` user-script group, then build and install a new script.
 
-### Pageload Sampling
+### Page Load Sampling
 
-By default, the Browser SDK inherits Flutter's sampling decision. If Flutter drops the trace, the Browser SDK drops the pageload too. If Flutter hasn't made a decision, the Browser SDK uses its own sampling configuration.
+By default, the Browser SDK inherits Flutter's sampling decision. If Flutter drops the trace, the Browser SDK drops the page load too. If Flutter hasn't made a decision, the Browser SDK uses its own sampling configuration.
 
 To override the default, provide a custom `tracesSampler` in the Browser SDK.
 
@@ -119,8 +116,10 @@ While a sampled Flutter span is active, install the script and load an allowed H
 
 ## Limitations
 
-Trace propagation requires an embedded WebView. The following are unsupported.
+The script runs inside the page, so the initial HTTP request to your server doesn't carry trace headers from this integration. If the HTML supplies its own `sentry-trace` meta tag before the Browser SDK initializes, the server trace takes precedence.
 
-- Flutter web.
-- Plain HTTP pages and local content loaded with `loadFlutterAsset` or `file://`.
-- System browser tabs, including `flutter_custom_tabs`, the in-app browser mode of `url_launcher`, `SFSafariViewController`, and `ASWebAuthenticationSession`.
+Trace propagation requires an embedded WebView. It doesn't support:
+
+- Flutter web
+- Plain HTTP pages and local content loaded with `loadFlutterAsset` or `file://`
+- System browser tabs, including `flutter_custom_tabs`, the in-app browser mode of `url_launcher`, `SFSafariViewController`, and `ASWebAuthenticationSession`
