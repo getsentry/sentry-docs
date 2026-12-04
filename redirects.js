@@ -2511,7 +2511,7 @@ const userDocsRedirects = [
     source: '/ai/sentry-cli/',
     destination: 'https://cli.sentry.dev',
   },
-  // Legacy sentry-cli (v3) docs moved to cli.sentry.dev with Sentry CLI v4.
+  // The legacy Sentry CLI v3 docs moved to cli.sentry.dev with Sentry CLI v4.
   // The index goes to the v3 migration guide, pages with a v4 equivalent map
   // one-to-one, and everything else goes to the root. `from=sentry-docs` makes
   // cli.sentry.dev show a "these docs moved" banner.
