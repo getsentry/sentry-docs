@@ -39,7 +39,7 @@ pnpm add @sentry/mcp
 
 ## Add the Feedback Tool
 
-### Automatic Setup
+Add the integration once, and every MCP server Sentry instruments gets the tool. Set it up by hand only if the integration can't cover your server, as described in [Manual Setup](#manual-setup).
 
 <Alert>
 
@@ -68,9 +68,11 @@ Sentry.init({
 
 <PlatformSection supported={["javascript.cloudflare"]}>
 
-Add `mcpFeedbackIntegration` to your Sentry options. With the <PlatformLink to="/install/vite-plugin/">Vite plugin</PlatformLink>, they're in `instrument.server.ts`. On a <PlatformLink to="/install/wrangler/">Wrangler build</PlatformLink>, pass the same options to `withSentry` and to the class that hosts your server, since your Worker and its Durable Objects share one Sentry client, and wrap the server with `wrapMcpServerWithSentry`:
+Add `mcpFeedbackIntegration` to your Sentry options. With the <PlatformLink to="/install/vite-plugin/">Vite plugin</PlatformLink>, they're in `instrument.server.ts`.
 
-```typescript {tabTitle:Vite} {filename:instrument.server.ts}
+On a <PlatformLink to="/install/wrangler/">Wrangler build</PlatformLink>, pass the same options to `withSentry` and to the class that hosts your server, since your Worker and its Durable Objects share one Sentry client. Wrap the server with `wrapMcpServerWithSentry`:
+
+```typescript {tabTitle:Vite} {filename:instrument.server.ts} {mdExpandTabs}
 import { defineCloudflareOptions } from "@sentry/cloudflare";
 import { mcpFeedbackIntegration } from "@sentry/mcp";
 
@@ -84,8 +86,10 @@ export default defineCloudflareOptions((env) => ({
 ```
 
 ```typescript {tabTitle:Wrangler} {filename:index.ts}
+import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import * as Sentry from "@sentry/cloudflare";
 import { mcpFeedbackIntegration } from "@sentry/mcp";
+import { McpAgent } from "agents/mcp";
 
 const sentryOptions = (env) => ({
   dsn: "___PUBLIC_DSN___",
@@ -112,32 +116,6 @@ export default Sentry.withSentry(
 </PlatformSection>
 
 The integration adds the tool to every `McpServer` that Sentry instruments, from `@modelcontextprotocol/server`, or from `@modelcontextprotocol/sdk` 1.23.0 or newer. If your server isn't instrumented automatically, wrap it with `wrapMcpServerWithSentry` as shown in <PlatformLink to="/mcp-monitoring/">MCP Monitoring</PlatformLink>. Without a DSN, no tool is added.
-
-### Manual Setup
-
-If you don't use `mcpFeedbackIntegration`, add the tool yourself with one of these functions. Both take the same [options](#options).
-
-<Expandable title="Examples">
-
-`addFeedbackTool` adds the tool to the `McpServer` you pass it, and the hint to its other tools' errors:
-
-```javascript
-import { addFeedbackTool } from "@sentry/mcp";
-
-addFeedbackTool(server, { serverName: "Orders" });
-```
-
-`createFeedbackTool` creates the tool for you to register, for example through your own tool catalog. Your other tools' errors don't get the hint, so add it yourself with [`feedbackHint`](#other-result-hints):
-
-```javascript
-import { createFeedbackTool } from "@sentry/mcp";
-
-const tool = createFeedbackTool({ serverName: "Orders" });
-
-server.registerTool(tool.name, tool.config, tool.handler);
-```
-
-</Expandable>
 
 ## What Agents Report
 
@@ -235,3 +213,25 @@ If you don't say when to report it, the hint starts with "If this keeps failing 
 | `errorHints`  | `shouldHintFeedback`            | `false`, or a function that decides per failure                                                         |
 
 The report's display name includes the user ID only when <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.userInfo`</PlatformLink> is enabled.
+
+## Manual Setup
+
+If only some of your servers should get the tool, or you register tools through your own catalog, add the tool yourself with one of these functions. Both take the same [options](#options).
+
+`addFeedbackTool` adds the tool to the `McpServer` you pass it, and the hint to its other tools' errors:
+
+```javascript
+import { addFeedbackTool } from "@sentry/mcp";
+
+addFeedbackTool(server, { serverName: "Orders" });
+```
+
+`createFeedbackTool` creates the tool for you to register, for example through your own tool catalog. Your other tools' errors don't get the hint, so add it yourself with [`feedbackHint`](#other-result-hints):
+
+```javascript
+import { createFeedbackTool } from "@sentry/mcp";
+
+const tool = createFeedbackTool({ serverName: "Orders" });
+
+server.registerTool(tool.name, tool.config, tool.handler);
+```
