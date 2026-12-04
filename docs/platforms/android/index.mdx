@@ -27,7 +27,7 @@ You need:
 
 ## Install
 
-We recommend installing the SDK through our [Sentry Wizard](https://github.com/getsentry/sentry-wizard) by running one of the following commands inside your project directory:
+We recommend installing the SDK with the Sentry wizard, which is part of the [Sentry CLI](https://cli.sentry.dev/). Install the CLI:
 
 <PlatformContent includePath="getting-started-install" />
 
@@ -35,19 +35,23 @@ This will patch your project and configure the SDK. You only need to patch the p
 
 Prefer to set things up yourself? Check out the <PlatformLink to="/manual-setup/">Manual Setup guide</PlatformLink>.
 
-<Expandable title="The following tasks will be performed by the Sentry Wizard">
+<Expandable title="What the wizard does">
 
-The wizard will prompt you to log in to Sentry. It'll then automatically do the following steps for you:
-
-- Update your app's `build.gradle` file with the Sentry Gradle plugin and configure it
-- Update your `AndroidManifest.xml` with your DSN, tracing, user-interaction tracing, screenshots, view hierarchies, and default PII collection
-- Ask whether to enable automatic Logs collection
-- Create `sentry.properties` with an auth token to upload proguard mappings (this file is automatically added to `.gitignore`)
-- Add an example error to your app's Main Activity to verify your Sentry setup
+- Adds the Sentry Gradle plugin to your app's `build.gradle` or `build.gradle.kts` and configures it to upload ProGuard/R8 mappings and source context. If the project has more than one app module, it asks which one to set up.
+- Asks whether to enable Tracing, Logs, Profiling, and Session Replay, then adds your DSN and your choices to `AndroidManifest.xml`.
+- Adds a test error to your app's main activity. It's sent once, and only from debuggable builds.
+- Creates `sentry.properties` with an auth token to upload ProGuard/R8 mappings and source context, and adds it to `.gitignore`.
 
 </Expandable>
 
-The wizard does not enable Profiling or Session Replay. Follow [Additional Configuration](#additional-configuration) to add them and adjust the generated configuration, including <PlatformLink to="/data-management/data-collected/">data collection</PlatformLink>.
+<Include name="sentry-wizard-options.mdx" />
+
+After running the wizard:
+
+- **JDK:** The wizard checks the Gradle setup with the JDK in your shell (`JAVA_HOME` or `java` on your `PATH`), and Android Gradle plugin 9 needs JDK 17 or later. If the check fails, for example because your shell uses an older JDK than Android Studio, the wizard still finishes and says that the build verification failed. Build the project in Android Studio to confirm the setup.
+- **CI and other machines:** `sentry.properties` isn't committed, so Release builds elsewhere need the `SENTRY_AUTH_TOKEN` environment variable. Without a token, those builds fail at the Sentry upload, and `SENTRY_DISABLE_AUTO_UPLOAD` doesn't skip the source context upload. To build without uploading, set `autoUploadProguardMapping` and `autoUploadSourceContext` to `false` in the `sentry {}` block; see the <PlatformLink to="/configuration/gradle/">Gradle plugin</PlatformLink> options.
+
+To adjust the generated configuration, including <PlatformLink to="/data-management/data-collected/">data collection</PlatformLink>, see [Additional Configuration](#additional-configuration).
 
 ## Additional Configuration
 
@@ -59,7 +63,7 @@ The wizard does not enable Profiling or Session Replay. Follow [Additional Confi
 Use SDK version **8.58.0 or later** for the full configuration below.
 </Alert>
 
-The SDK initializes automatically using your application's `AndroidManifest.xml`. If you ran the wizard, update the existing Sentry entries and add the missing options from the snippet below. Keep a single `io.sentry.dsn` entry.
+The SDK initializes automatically using your application's `AndroidManifest.xml`. If you ran the wizard, your manifest already has the entries for the features you chose; compare them with the snippet below and add any you're missing. Keep a single `io.sentry.dsn` entry.
 
 The snippet also turns on:
 
@@ -106,7 +110,7 @@ Starting with SDK version 8.51.0, profiling on Android 15 (API level 35) and hig
 
 ### Configure the Sentry Android Gradle Plugin
 
-The Sentry Wizard configures the Gradle plugin, which supports automatic tracing instrumentation and uploads ProGuard/R8 mappings and source context. For manual setup, see the <PlatformLink to="/configuration/gradle/">Gradle plugin</PlatformLink>, <PlatformLink to="/enhance-errors/proguard/">ProGuard/R8</PlatformLink>, and <PlatformLink to="/enhance-errors/source-context/">source context</PlatformLink> guides.
+The Sentry wizard configures the Gradle plugin, which supports automatic tracing instrumentation and uploads ProGuard/R8 mappings and source context. For manual setup, see the <PlatformLink to="/configuration/gradle/">Gradle plugin</PlatformLink>, <PlatformLink to="/enhance-errors/proguard/">ProGuard/R8</PlatformLink>, and <PlatformLink to="/enhance-errors/source-context/">source context</PlatformLink> guides.
 
 ## Send Logs
 
