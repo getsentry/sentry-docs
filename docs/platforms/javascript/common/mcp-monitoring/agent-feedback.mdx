@@ -41,6 +41,8 @@ pnpm add @sentry/mcp
 
 Add the integration once, and every MCP server Sentry instruments gets the tool. Set it up by hand only if the integration can't cover your server, as described in [Manual Setup](#manual-setup).
 
+You don't need tracing: the tool, the hints, and error capture all work without it.
+
 <Alert>
 
 Keep `@sentry/mcp` on the same version as your Sentry SDK. On a different version, the integration turns itself off.
@@ -66,11 +68,23 @@ Sentry.init({
 
 </PlatformSection>
 
+<PlatformSection supported={["javascript.nextjs"]}>
+
+The `Sentry.init` call that gets the integration is the one in `sentry.server.config.ts`. Route handlers already run on Node.js, so your MCP route doesn't need `export const runtime = "nodejs"`, which fails the build when `cacheComponents` is on.
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.bun"]}>
+
+On Bun, the tool is only added when your server is instrumented. Build your app with the [Sentry Bun plugin](/platforms/javascript/guides/bun/#build-with-the-sentry-plugin-recommended), or on Bun 1.4.6 or newer, run it with `--preload @sentry/bun/import`. Without either, the server gets no tool and no hints, and its tool errors aren't captured.
+
+</PlatformSection>
+
 <PlatformSection supported={["javascript.cloudflare"]}>
 
-Add `mcpFeedbackIntegration` to your Sentry options. With the <PlatformLink to="/install/vite-plugin/">Vite plugin</PlatformLink>, they're in `instrument.server.ts`.
+Add `mcpFeedbackIntegration` to your Sentry options. With the <PlatformLink to="/install/vite-plugin/">Vite plugin</PlatformLink>, they're in `instrument.server.ts`, and the plugin instruments your server, so it needs no other code.
 
-On a <PlatformLink to="/install/wrangler/">Wrangler build</PlatformLink>, pass the same options to `withSentry` and to the class that hosts your server, since your Worker and its Durable Objects share one Sentry client. Wrap the server with `wrapMcpServerWithSentry`:
+On a <PlatformLink to="/install/wrangler/">Wrangler build</PlatformLink>, pass the same options to `withSentry` and to the class that hosts your server, since your Worker and its Durable Objects share one Sentry client, and wrap the server with `wrapMcpServerWithSentry`.
 
 ```typescript {tabTitle:Vite} {filename:instrument.server.ts} {mdExpandTabs}
 import { defineCloudflareOptions } from "@sentry/cloudflare";
@@ -91,7 +105,7 @@ import * as Sentry from "@sentry/cloudflare";
 import { mcpFeedbackIntegration } from "@sentry/mcp";
 import { McpAgent } from "agents/mcp";
 
-const sentryOptions = (env) => ({
+const sentryOptions = (env: Env) => ({
   dsn: "___PUBLIC_DSN___",
   integrations: [
     // Adds the feedback tool to your MCP servers
@@ -99,10 +113,14 @@ const sentryOptions = (env) => ({
   ],
 });
 
-class MyMCPBase extends McpAgent {
+class MyMCPBase extends McpAgent<Env> {
   server = Sentry.wrapMcpServerWithSentry(
     new McpServer({ name: "orders", title: "Orders", version: "1.0.0" })
   );
+
+  async init() {
+    // Register your tools on this.server
+  }
 }
 
 export const MyMCP = Sentry.instrumentAgentWithSentry(sentryOptions, MyMCPBase);
@@ -204,13 +222,13 @@ If you don't say when to report it, the hint starts with "If this keeps failing 
 
 ## Options
 
-| Option        | Default                         | Description                                                                                             |
-| ------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `name`        | `submit_feedback`               | The tool name, also used in the hints. A server that already has a tool with this name is left as it is |
-| `serverName`  | Your server's `title` or `name` | Names your server in the tool description and the error hints                                           |
-| `description` | built-in                        | Replaces the tool description                                                                           |
-| `scrub`       | none                            | Removes more sensitive data from each report, after the built-in scrubbing                              |
-| `errorHints`  | `shouldHintFeedback`            | `false`, or a function that decides per failure                                                         |
+| Option        | Default                                                        | Description                                                                                             |
+| ------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `name`        | `submit_feedback`                                              | The tool name, also used in the hints. A server that already has a tool with this name is left as it is |
+| `serverName`  | Your server's `title` or `name`, none for `createFeedbackTool` | Names your server in the tool description and the error hints                                           |
+| `description` | built-in                                                       | Replaces the tool description                                                                           |
+| `scrub`       | none                                                           | Removes more sensitive data from each report, after the built-in scrubbing                              |
+| `errorHints`  | `shouldHintFeedback`                                           | `false`, or a function that decides per failure                                                         |
 
 The report's display name includes the user ID only when <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.userInfo`</PlatformLink> is enabled.
 
