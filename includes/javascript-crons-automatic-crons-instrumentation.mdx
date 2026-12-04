@@ -55,7 +55,17 @@ cron.schedule("0 9 * * 1-5", sendReport, {
 
 The monitor slug is the task's `name`. Tasks without a `name` aren't monitored. `excludeJobs` skips tasks whose name matches a string exactly or a regular expression.
 
-Each check-in sends the task's schedule and time zone (your server's time zone if `timezone` isn't set). Schedules that can't be expressed in the Crons schedule format (for example, a task that runs every 10 seconds) aren't monitored.
+Each check-in sends the task's schedule and time zone (your server's time zone if `timezone` isn't set). Tasks whose schedule can't be expressed in the Crons schedule format send no check-ins, and the SDK doesn't warn you about them. These include:
+
+- Schedules that run more often than once a minute, such as every 10 seconds.
+- A `timezone` that isn't an IANA name such as `America/Los_Angeles`.
+- Schedules that limit both the day of month and the day of week, unless one of them starts with `*`, such as `0 9 1-7 * 1`. `node-cron` runs these when both fields match, and Crons when either does.
+- Ranges that wrap around, such as `22-2` in the hour field.
+- A day of month that none of the selected months have, such as `0 9 31 2 *`.
+- On `node-cron` before 4.6, weekday ranges that end on Sunday, such as `sat-sun` or `1-7`, and steps without a range, such as `5/10`.
+- On `node-cron` 3, steps that don't start on a multiple of the step, such as `*/2` in the day-of-month or month field.
+
+To monitor one of these tasks, create the monitor in Sentry first and wrap the task's function with [`Sentry.withMonitor`](#job-monitoring).
 
 #### Monitor Specific Tasks
 
