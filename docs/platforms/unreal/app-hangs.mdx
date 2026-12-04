@@ -52,7 +52,8 @@ HangTimeoutDuration=5.0
 
 The native watchdog sends a game-thread heartbeat at the end of every frame and runs a background watchdog thread. It does not require Unreal Engine's heartbeat configuration.
 
-- Detection starts with the first frame, so the SDK doesn't report hangs during startup. After that, blocking loads longer than `HangTimeoutDuration` are reported.
+- Detection starts with the first frame, so the SDK doesn't report hangs during startup.
+- Detection pauses during map loads, seamless travel, and blocking level streaming, and resumes with the next frame. A deadlock inside one of these loads isn't reported. Other blocking loads longer than `HangTimeoutDuration`, such as a `FlushAsyncLoading` call made by your game, are still reported.
 - On Android, detection pauses while the app is in the background. On desktop platforms, it keeps running while the window is in the background or minimized.
 - Each freeze is reported once.
 - The native watchdog also runs in the Editor, so pausing at a breakpoint for longer than `HangTimeoutDuration` reports an app hang.
