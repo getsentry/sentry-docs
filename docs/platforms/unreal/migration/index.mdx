@@ -19,13 +19,15 @@ The `USentrySubsystem::GetBeforeLogHandler` function is removed. Other callback 
 
 If your code gets the handler instance from the subsystem, keep the state that you need in your own object instead. The SDK creates the handler from the `BeforeLogHandler` class in the plugin settings and calls it for each structured log, so you don't need the instance to filter or change logs.
 
-#### Scope Level Getter
+#### Scope Getters
 
-The `USentryScope::GetLevel` function is removed. It returned `Debug` both when the scope level was set to `Debug` and when it wasn't set, so your code couldn't tell these cases apart.
+The getter functions of `USentryScope` are removed: `GetTag`, `TryGetTag`, `GetTags`, `GetFingerprint`, `GetLevel`, `GetContext`, `TryGetContext`, `GetExtra`, `TryGetExtra`, and `GetExtras`. You can still set, remove, and clear scope data.
 
-If your code reads the scope level to restore it later, remove this logic. Setting the returned value on a scope without a level overrides the level of the events captured with that scope. If you need the level that you set on a scope, keep it in your own variable.
+The getters returned different data on different platforms. On Android and Apple, they included the data from the global scope. On other platforms, they returned only the data set on the scope itself. `GetLevel` also returned `Debug` when no level was set, and setting this value on the scope again changed the level of captured events.
 
-If you use Blueprints, remove the **Get Level** nodes of `Sentry Scope` objects.
+If your code reads data from a scope in a `Capture*WithScope` callback, keep this data in your own variables instead.
+
+If you use Blueprints, remove the getter nodes of `Sentry Scope` objects.
 
 #### Renamed Public Types
 
