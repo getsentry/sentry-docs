@@ -714,11 +714,19 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/apigene/',
-    destination: '/integrations/debugging/apigene/',
+    destination: '/integrations/debugging/',
+  },
+  {
+    source: '/integrations/debugging/apigene/',
+    destination: '/integrations/debugging/',
   },
   {
     source: '/integrations/codecomet/',
-    destination: '/integrations/debugging/codecomet/',
+    destination: '/integrations/debugging/',
+  },
+  {
+    source: '/integrations/debugging/codecomet/',
+    destination: '/integrations/debugging/',
   },
   {
     source: '/integrations/foamai/',
@@ -858,7 +866,11 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/cased/',
-    destination: '/integrations/notification-incidents/cased/',
+    destination: '/integrations/notification-incidents/',
+  },
+  {
+    source: '/integrations/notification-incidents/cased/',
+    destination: '/integrations/notification-incidents/',
   },
   {
     source: '/integrations/discord/',
