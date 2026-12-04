@@ -41,7 +41,7 @@ pnpm add @sentry/mcp
 
 Add the integration once, and every MCP server Sentry instruments gets the tool. Set it up by hand only if the integration can't cover your server, as described in [Manual Setup](#manual-setup).
 
-You don't need tracing: the tool, the hints, and error capture all work without it.
+The tool, the hints, and error capture all work without tracing.
 
 <Alert>
 
@@ -70,19 +70,19 @@ Sentry.init({
 
 <PlatformSection supported={["javascript.nextjs"]}>
 
-The `Sentry.init` call that gets the integration is the one in `sentry.server.config.ts`. Route handlers already run on Node.js, so your MCP route doesn't need `export const runtime = "nodejs"`, which fails the build when `cacheComponents` is on.
+Add it to the `Sentry.init` call in `sentry.server.config.ts`. Route handlers already run on Node.js, so leave out `export const runtime = "nodejs"`. With `cacheComponents` on, it fails the build.
 
 </PlatformSection>
 
 <PlatformSection supported={["javascript.bun"]}>
 
-On Bun, the tool is only added when your server is instrumented. Build your app with the [Sentry Bun plugin](/platforms/javascript/guides/bun/#build-with-the-sentry-plugin-recommended), or on Bun 1.4.6 or newer, run it with `--preload @sentry/bun/import`. Without either, the server gets no tool and no hints, and its tool errors aren't captured.
+On Bun, Sentry only adds the tool to an instrumented server. Build your app with the [Sentry Bun plugin](/platforms/javascript/guides/bun/#build-with-the-sentry-plugin-recommended), or run it with `--preload @sentry/bun/import` on Bun 1.4.6 or newer. Without either, your server gets no tool, no hints, and no error capture.
 
 </PlatformSection>
 
 <PlatformSection supported={["javascript.cloudflare"]}>
 
-Add `mcpFeedbackIntegration` to your Sentry options. With the <PlatformLink to="/install/vite-plugin/">Vite plugin</PlatformLink>, they're in `instrument.server.ts`, and the plugin instruments your server, so it needs no other code.
+Add `mcpFeedbackIntegration` to your Sentry options. With the <PlatformLink to="/install/vite-plugin/">Vite plugin</PlatformLink>, they're in `instrument.server.ts`. The plugin instruments your server, so you don't need other code.
 
 On a <PlatformLink to="/install/wrangler/">Wrangler build</PlatformLink>, pass the same options to `withSentry` and to the class that hosts your server, since your Worker and its Durable Objects share one Sentry client, and wrap the server with `wrapMcpServerWithSentry`.
 
