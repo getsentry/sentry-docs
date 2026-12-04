@@ -18,8 +18,6 @@ AI agents that use your MCP server know when a tool is missing, fails, or return
 
 ![An agent's tool call fails, the error result tells it to report the problem with submit_feedback, and the report arrives in Sentry as User Feedback.](/img/agent-feedback-flow.svg)
 
-We recommend also setting up <PlatformLink to="/mcp-monitoring/">MCP Monitoring</PlatformLink>, so errors your tools throw are captured too, and each report links to the trace of its `submit_feedback` call.
-
 ## Install
 
 ```bash {tabTitle:npm}
@@ -41,17 +39,28 @@ pnpm add @sentry/mcp
 
 ## Add the Feedback Tool
 
-The feedback tool needs Sentry initialized with a DSN. Without one, the tool tells agents that feedback isn't available, and your other tools' errors get no hint.
+### Automatic Setup
+
+<Alert>
+
+Keep `@sentry/mcp` on the same version as your Sentry SDK. On a different version, the integration turns itself off.
+
+</Alert>
 
 <PlatformSection notSupported={["javascript.cloudflare"]}>
 
-If you haven't set up Sentry yet, initialize it where your <PlatformLink to="/">setup guide</PlatformLink> shows, before your server starts:
+Add `mcpFeedbackIntegration` to your `Sentry.init` call:
 
 ```javascript
 import * as Sentry from "___SDK_PACKAGE___";
+import { mcpFeedbackIntegration } from "@sentry/mcp";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  integrations: [
+    // Adds the feedback tool to your MCP servers
+    mcpFeedbackIntegration(),
+  ],
 });
 ```
 
@@ -59,26 +68,80 @@ Sentry.init({
 
 <PlatformSection supported={["javascript.cloudflare"]}>
 
-If you haven't set up Sentry yet, wrap your Worker with `withSentry`, and the Durable Object or `McpAgent` that hosts your server, as your <PlatformLink to="/">setup guide</PlatformLink> shows.
+Add `mcpFeedbackIntegration` to your Sentry options. With the <PlatformLink to="/install/vite-plugin/">Vite plugin</PlatformLink>, they're in `instrument.server.ts`. On a <PlatformLink to="/install/wrangler/">Wrangler build</PlatformLink>, pass the same options to `withSentry` and to the class that hosts your server, since your Worker and its Durable Objects share one Sentry client, and wrap the server with `wrapMcpServerWithSentry`:
+
+```typescript {tabTitle:Vite} {filename:instrument.server.ts}
+import { defineCloudflareOptions } from "@sentry/cloudflare";
+import { mcpFeedbackIntegration } from "@sentry/mcp";
+
+export default defineCloudflareOptions((env) => ({
+  dsn: "___PUBLIC_DSN___",
+  integrations: [
+    // Adds the feedback tool to your MCP servers
+    mcpFeedbackIntegration(),
+  ],
+}));
+```
+
+```typescript {tabTitle:Wrangler} {filename:index.ts}
+import * as Sentry from "@sentry/cloudflare";
+import { mcpFeedbackIntegration } from "@sentry/mcp";
+
+const sentryOptions = (env) => ({
+  dsn: "___PUBLIC_DSN___",
+  integrations: [
+    // Adds the feedback tool to your MCP servers
+    mcpFeedbackIntegration(),
+  ],
+});
+
+class MyMCPBase extends McpAgent {
+  server = Sentry.wrapMcpServerWithSentry(
+    new McpServer({ name: "orders", title: "Orders", version: "1.0.0" })
+  );
+}
+
+export const MyMCP = Sentry.instrumentAgentWithSentry(sentryOptions, MyMCPBase);
+
+export default Sentry.withSentry(
+  sentryOptions,
+  MyMCP.serve("/mcp", { binding: "MY_MCP" })
+);
+```
 
 </PlatformSection>
 
-Then call `addFeedbackTool` with your `McpServer` from `@modelcontextprotocol/server`, or from `@modelcontextprotocol/sdk` 1.23.0 or newer:
+The integration adds the tool to every `McpServer` that Sentry instruments, from `@modelcontextprotocol/server`, or from `@modelcontextprotocol/sdk` 1.23.0 or newer. If your server isn't instrumented automatically, wrap it with `wrapMcpServerWithSentry` as shown in <PlatformLink to="/mcp-monitoring/">MCP Monitoring</PlatformLink>. Without a DSN, no tool is added.
+
+### Manual Setup
+
+If you don't use `mcpFeedbackIntegration`, add the tool yourself with one of these functions. Both take the same [options](#options).
+
+<Expandable title="Examples">
+
+`addFeedbackTool` adds the tool to the `McpServer` you pass it, and the hint to its other tools' errors:
 
 ```javascript
-import { McpServer } from "@modelcontextprotocol/server";
 import { addFeedbackTool } from "@sentry/mcp";
-
-const server = new McpServer({ name: "orders", version: "1.0.0" });
-
-server.registerTool("search_orders", { ... }, handler);
 
 addFeedbackTool(server, { serverName: "Orders" });
 ```
 
-This registers a `submit_feedback` tool that agents call when one of your tools is missing, fails, or gets in the way. By default, it also adds a hint to your other tools' errors that tells agents to report them with it. Learn more in [Point Agents at the Tool](#point-agents-at-the-tool).
+`createFeedbackTool` creates the tool for you to register, for example through your own tool catalog. Your other tools' errors don't get the hint, so add it yourself with [`feedbackHint`](#other-result-hints):
 
-Agents describe each report with:
+```javascript
+import { createFeedbackTool } from "@sentry/mcp";
+
+const tool = createFeedbackTool({ serverName: "Orders" });
+
+server.registerTool(tool.name, tool.config, tool.handler);
+```
+
+</Expandable>
+
+## What Agents Report
+
+Agents call `submit_feedback` when one of your tools is missing, fails, or gets in the way, and describe each report with:
 
 | Field         | Values                                      |
 | ------------- | ------------------------------------------- |
@@ -90,9 +153,9 @@ Agents describe each report with:
 
 In Sentry, reports are tagged with `feedback.kind`, `feedback.impact`, and `feedback.tool`. Filler descriptions such as `N/A` or `test` are rejected, and tokens and email addresses are removed from the message.
 
-## Point Agents at the Tool
+## Result Hints
 
-Agents rarely go looking for a feedback tool, so `addFeedbackTool` also adds a hint to the errors of your other tools:
+Agents rarely go looking for a feedback tool, so the results of your other tools tell them about it:
 
 ```text
 Upstream returned 500
@@ -100,37 +163,37 @@ Upstream returned 500
 If this keeps failing after you adjust your request, report it to the Orders team with `submit_feedback`.
 ```
 
-Only the agent sees the hint. Errors in Sentry keep their original message, and your tools' successful results and `structuredContent` don't change.
+Only the agent sees the hint. Errors in Sentry keep their original message, and `structuredContent` doesn't change.
 
-### Choose Which Errors Get the Hint
+### Error Hints
 
 By default, upstream HTTP 4xx errors (bad input, auth, rate limits) and JSON-RPC client errors (invalid params) don't get the hint, since they aren't your server's to fix.
 
-The `errorHints` option lets you change which errors get the hint:
+The `errorHints` option of `mcpFeedbackIntegration` and `addFeedbackTool` lets you change which errors get the hint:
 
 - To build on the defaults and narrow them down further, pass a callback that combines `shouldHintFeedback` with your own logic.
 - To replace the defaults, pass a callback with your own logic.
 - To turn the error hints off for all tools, pass `false`.
 
 ```javascript
-import { addFeedbackTool, shouldHintFeedback } from "@sentry/mcp";
+import { mcpFeedbackIntegration, shouldHintFeedback } from "@sentry/mcp";
 
 // Keep the defaults, and also skip errors of your own type
-addFeedbackTool(server, {
+mcpFeedbackIntegration({
   errorHints: (toolName, failure) =>
     shouldHintFeedback(failure) && !(failure instanceof CustomError),
 });
 
 // Replace the defaults: hint on every error except those from search_orders
-addFeedbackTool(server, {
+mcpFeedbackIntegration({
   errorHints: (toolName) => toolName !== "search_orders",
 });
 
 // Turn the error hints off for all tools
-addFeedbackTool(server, { errorHints: false });
+mcpFeedbackIntegration({ errorHints: false });
 ```
 
-### Add the Hint to Other Results
+### Other Result Hints
 
 Some results aren't errors but still suggest a problem, like a search that comes back empty. Add the hint to those yourself with `withFeedbackHint`, and tell the agent when to report it:
 
@@ -163,26 +226,12 @@ If you don't say when to report it, the hint starts with "If this keeps failing 
 
 ## Options
 
-| Option        | Default              | Description                                                                |
-| ------------- | -------------------- | -------------------------------------------------------------------------- |
-| `name`        | `submit_feedback`    | The tool name, also used in the hints                                      |
-| `serverName`  | none                 | Names your server in the tool description and the error hints              |
-| `description` | built-in             | Replaces the tool description                                              |
-| `scrub`       | none                 | Removes more sensitive data from each report, after the built-in scrubbing |
-| `errorHints`  | `shouldHintFeedback` | `false`, or a function that decides per failure                            |
+| Option        | Default                         | Description                                                                                             |
+| ------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `name`        | `submit_feedback`               | The tool name, also used in the hints. A server that already has a tool with this name is left as it is |
+| `serverName`  | Your server's `title` or `name` | Names your server in the tool description and the error hints                                           |
+| `description` | built-in                        | Replaces the tool description                                                                           |
+| `scrub`       | none                            | Removes more sensitive data from each report, after the built-in scrubbing                              |
+| `errorHints`  | `shouldHintFeedback`            | `false`, or a function that decides per failure                                                         |
 
 The report's display name includes the user ID only when <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.userInfo`</PlatformLink> is enabled.
-
-## Register the Tool Yourself
-
-If your server registers tools through its own catalog, create the tool with `createFeedbackTool` and register it like your other tools:
-
-```javascript
-import { createFeedbackTool } from "@sentry/mcp";
-
-const tool = createFeedbackTool({ serverName: "Orders", server });
-
-server.registerTool(tool.name, tool.config, tool.handler);
-```
-
-`createFeedbackTool` takes the same [options](#options) as `addFeedbackTool`. Pass it your `server` so your other tools' errors get the hint.
