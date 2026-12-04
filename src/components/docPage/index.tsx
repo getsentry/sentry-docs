@@ -1,7 +1,8 @@
 import './type.scss';
 
 import {ReactNode} from 'react';
-import {isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
+import {resolvePageCanonical} from 'sentry-docs/canonical';
+import {DOCS_ORIGIN, isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
 import {
   getCurrentGuide,
   getCurrentPlatform,
@@ -13,11 +14,11 @@ import {serverContext} from 'sentry-docs/serverContext';
 import {FrontMatter} from 'sentry-docs/types';
 import {PaginationNavNode} from 'sentry-docs/types/paginationNavNode';
 import {isNew, isNotNil} from 'sentry-docs/utils';
-import {getUnversionedPath} from 'sentry-docs/versioning';
+import {getUnversionedPath, isVersioned} from 'sentry-docs/versioning';
 
 import {Banner} from '../banner';
 import {Breadcrumbs} from '../breadcrumbs';
-import {buildBreadcrumbs} from '../breadcrumbs/utils';
+import {breadcrumbListSchema, buildBreadcrumbs} from '../breadcrumbs/utils';
 import {CodeContextProvider} from '../codeContext';
 import {CopyMarkdownButton} from '../copyMarkdownButton';
 import {DevelopDocsHeader} from '../developDocsHeader';
@@ -25,6 +26,8 @@ import {DocFeedback} from '../docFeedback';
 import {FeatureBadge} from '../featureBadge';
 import {GitHubCTA} from '../githubCTA';
 import {Header} from '../header';
+import {JsonLd} from '../jsonLd';
+import {LastUpdated} from '../lastUpdated';
 import Mermaid from '../mermaid';
 import {PaginationNav} from '../paginationNav';
 import {PlatformSdkDetail} from '../platformSdkDetail';
@@ -72,6 +75,9 @@ export async function DocPage({
 
   const leafNode = nodeForPath(rootNode, unversionedPath);
   const heading = getSdkPageHeading(rootNode, path, frontMatter);
+  const breadcrumbs = buildBreadcrumbs(leafNode);
+  // A versioned page has its own source file, but `leafNode` is the current version's.
+  const lastModified = isVersioned(pathname) ? undefined : leafNode?.lastModified;
 
   return (
     <div className={`tw-app${hasToc ? ' has-toc' : ''}`}>
@@ -103,7 +109,10 @@ export async function DocPage({
               <Banner />
             </div>
             <div className="flex items-center">
-              <Breadcrumbs items={buildBreadcrumbs(leafNode)} />{' '}
+              <Breadcrumbs items={breadcrumbs} />{' '}
+              {breadcrumbs.length > 0 && (
+                <JsonLd data={breadcrumbListSchema(breadcrumbs, DOCS_ORIGIN)} />
+              )}
               <div className="ml-auto hidden sm:block">
                 <CopyMarkdownButton pathname={pathname} />
               </div>
@@ -122,6 +131,17 @@ export async function DocPage({
                 </h1>
                 <h2>{frontMatter.description}</h2>
               </hgroup>
+              {lastModified && (
+                <LastUpdated
+                  date={lastModified}
+                  title={frontMatter.title}
+                  url={resolvePageCanonical(
+                    frontMatter.customCanonicalTag || pathname,
+                    DOCS_ORIGIN
+                  )}
+                  description={frontMatter.description}
+                />
+              )}
               {/* This exact id is important for Algolia indexing */}
               <div id="main">
                 {frontMatter.runtime && <RuntimeSelector />}
