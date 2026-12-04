@@ -128,29 +128,33 @@ rm -f main.jsbundle.packager.map
 
 ### Upload Source Maps
 
-Make sure the Sentry CLI is configured for your project and set up your environment variables:
+Set the environment variables for [Sentry CLI](https://cli.sentry.dev/). Sentry CLI doesn't read `.env` files, so export them in your shell or CI job:
 
-```bash {filename:.env}
-SENTRY_ORG=___ORG_SLUG___
-SENTRY_PROJECT=___PROJECT_SLUG___
-SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
+```bash
+export SENTRY_ORG=___ORG_SLUG___
+export SENTRY_PROJECT=___PROJECT_SLUG___
+export SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 ```
 
 Upload the bundle and source maps to Sentry:
 
 ```bash {tabTitle:Android} {mdExpandTabs}
-npx @sentry/cli@3 sourcemaps upload \
-  --debug-id-reference \
+npx sentry@4 sourcemap upload \
+  --ext .bundle \
   --strip-prefix /path/to/project/root \
-  index.android.bundle index.android.bundle.map
+  'index.android.bundle*'
 ```
 
 ```bash {tabTitle:iOS}
-npx @sentry/cli@3 sourcemaps upload \
-  --debug-id-reference \
+npx sentry@4 sourcemap upload \
+  --ext .jsbundle \
   --strip-prefix /path/to/project/root \
-  main.jsbundle main.jsbundle.map
+  'main.jsbundle*'
 ```
+
+- `--ext` is needed because Sentry CLI only looks for `.js`, `.cjs`, and `.mjs` files by default.
+- The quoted pattern limits the upload to the bundle and its source map in the current directory, so bundles left in build folders such as `android/app/build` aren't uploaded.
+- The Hermes bytecode bundle can't hold a debug ID, so Sentry CLI uses the one that `copy-debugid.js` wrote into the source map. It doesn't change the bundle on disk.
 
 ## Manual Upload for JSC Release
 
@@ -192,24 +196,28 @@ npx expo export:embed \
 
 ### Upload Source Maps
 
-Make sure the Sentry CLI is configured for your project and set up your environment variables:
+Set the environment variables for [Sentry CLI](https://cli.sentry.dev/). Sentry CLI doesn't read `.env` files, so export them in your shell or CI job:
 
-```bash {filename:.env}
-SENTRY_ORG=___ORG_SLUG___
-SENTRY_PROJECT=___PROJECT_SLUG___
-SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
+```bash
+export SENTRY_ORG=___ORG_SLUG___
+export SENTRY_PROJECT=___PROJECT_SLUG___
+export SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 ```
 
 Upload the bundle and source map to Sentry:
 
 ```bash {tabTitle:Android} {mdExpandTabs}
-npx @sentry/cli@3 sourcemaps upload \
+npx sentry@4 sourcemap upload \
+  --ext .bundle \
   --strip-prefix /path/to/project/root \
-  index.android.bundle index.android.bundle.map
+  'index.android.bundle*'
 ```
 
 ```bash {tabTitle:iOS}
-npx @sentry/cli@3 sourcemaps upload \
+npx sentry@4 sourcemap upload \
+  --ext .jsbundle \
   --strip-prefix /path/to/project/root \
-  main.jsbundle main.jsbundle.map
+  'main.jsbundle*'
 ```
+
+The quoted pattern limits the upload to the bundle and its source map in the current directory, so bundles left in build folders such as `android/app/build` aren't uploaded.
