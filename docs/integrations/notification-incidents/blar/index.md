@@ -13,7 +13,7 @@ Blar captures new errors and alerts from Sentry, triggering an agent that traver
 Built and supported by Blar AI, inc. For help installing or using this integration, contact Blar AI, inc directly.
 
 - **Website:** [blar.io](https://blar.io)
-- **In Sentry:** [Organization Settings > Integrations > Blar](https://sentry.io/orgredirect/organizations/:orgslug/settings/sentry-apps/blar/)
+- **In Sentry:** [Organization Settings > Integrations > Integrations > Blar](https://sentry.io/orgredirect/organizations/:orgslug/settings/sentry-apps/blar/)
 
 </Alert>
 
