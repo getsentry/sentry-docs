@@ -1459,6 +1459,14 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/organization/integrations/confidence/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/vibemonitor/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/organization/integrations/brix/',
     destination: '/integrations/third-party-integrations/',
   },
@@ -1759,6 +1767,14 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/stacklink/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/confidence/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/vibemonitor/',
     destination: '/integrations/third-party-integrations/',
   },
   {
