@@ -1,4 +1,4 @@
-If you're using the [`cron`](https://www.npmjs.com/package/cron), [`node-cron`](https://www.npmjs.com/package/node-cron) or [`node-schedule`](https://www.npmjs.com/package/node-schedule) libraries to run your periodic tasks, you can use our instrumentation functions in the `Sentry.cron` export to monitor your cron jobs. These functions send the job's schedule with each check-in, so Sentry creates the monitor for you.
+If you're using the [`cron`](https://www.npmjs.com/package/cron), [`node-cron`](https://www.npmjs.com/package/node-cron) or [`node-schedule`](https://www.npmjs.com/package/node-schedule) libraries to run your periodic tasks, you can use our integrations or the instrumentation functions in the `Sentry.cron` export to monitor your cron jobs. They send the job's schedule with each check-in, so Sentry creates the monitor for you.
 
 ### Cron
 
@@ -27,7 +27,50 @@ const job = CronJobWithCheckIn.from({
 
 ### Node Cron
 
+#### Monitor All Named Tasks
+
+Requires SDK version `11.11.0` or higher.
+
+We recommend adding `nodeCronIntegration`, which monitors every task that has a `name`, without changing how you import `node-cron`:
+
+```JavaScript
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.nodeCronIntegration({
+      excludeJobs: ["cleanup-temp-files", /^debug-/], // Optional.
+    }),
+  ],
+});
+```
+
+```JavaScript
+import cron from "node-cron";
+
+cron.schedule("0 9 * * 1-5", sendReport, {
+  name: "daily-report",
+  timezone: "Europe/Vienna",
+});
+```
+
+The monitor slug is the task's `name`. Tasks without a `name` aren't monitored. `excludeJobs` skips tasks whose name matches a string exactly or a regular expression.
+
+Each check-in sends the task's schedule and time zone (your server's time zone if `timezone` isn't set). Tasks whose schedule can't be expressed in the Crons schedule format send no check-ins, and the SDK doesn't warn you about them. These include:
+
+- Schedules that run more often than once a minute, such as every 10 seconds.
+- A `timezone` that isn't an IANA name such as `America/Los_Angeles`.
+- Schedules that limit both the day of month and the day of week, unless one of them starts with `*`, such as `0 9 1-7 * 1`. `node-cron` runs these when both fields match, and Crons when either does.
+- Ranges that wrap around, such as `22-2` in the hour field.
+- On `node-cron` before 4.6, weekday ranges that end on Sunday, such as `sat-sun` or `1-7`, and steps without a range, such as `5/10`.
+- On `node-cron` 3, steps that don't start on a multiple of the step, such as `*/2` in the day-of-month or month field.
+
+To monitor one of these tasks, create the monitor in Sentry first and wrap the task's function with [`Sentry.withMonitor`](#job-monitoring).
+
+#### Monitor Specific Tasks
+
 Requires SDK version `7.92.0` or higher.
+
+`Sentry.cron.instrumentNodeCron` is deprecated; use `nodeCronIntegration` instead. `instrumentNodeCron` can't tell which `node-cron` version you're on, so on `node-cron` 4, tasks with a day-of-month or month step such as `*/2` don't create a monitor automatically. Unlike `instrumentNodeCron`, the integration monitors every named task unless `excludeJobs` skips it, and it starts a new trace for each run.
 
 Use `Sentry.cron.instrumentNodeCron` to instrument the `cron` export from the [`node-cron`](https://www.npmjs.com/package/node-cron) library. This returns an object with the same API as the original `cron` export, but with the `schedule` method instrumented. You can pass the name of the cron monitor and an optional time zone as part of the third options argument to the function.
 
@@ -44,6 +87,8 @@ cronWithCheckIn.schedule(
   { name: "my-cron-job" }
 );
 ```
+
+`nodeCronIntegration` skips tasks created with `instrumentNodeCron`, so using both doesn't send duplicate check-ins.
 
 ### Node Schedule
 
