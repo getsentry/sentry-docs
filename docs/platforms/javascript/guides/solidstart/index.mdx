@@ -15,7 +15,8 @@ This SDK is currently in **beta**. Beta features are still in progress and may h
 
 <Alert>
   This SDK guide is specifically for SolidStart. For instrumenting your Solid
-  app, see our [Solid SDK](/platforms/javascript/guides/solid/).
+  app, see our [Solid SDK](/platforms/javascript/guides/solid/). This guide
+  covers Solid 1 only. SolidStart is discontinued for Solid 2.
 </Alert>
 
 <PlatformContent includePath="getting-started-prerequisites" />
@@ -43,7 +44,7 @@ pnpm add @sentry/solidstart
 ## Configure
 
 **Error Monitoring** starts working as soon as you call `Sentry.init()`. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
-This guide also enables **Tracing**, **Session Replay**, and **User Feedback**.
+This guide also enables **Tracing**, **Session Replay**, and the **User Feedback Widget**.
 
 <Include name="quick-start-features-expandable" />
 
@@ -63,7 +64,7 @@ The snippet also turns on:
 
 - Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink> and `solidRouterBrowserTracingIntegration()` if you're using Solid Router
 - Session Replay: via `replayIntegration()`, sampled with <PlatformLink to="/configuration/options/#replaysSessionSampleRate">`replaysSessionSampleRate`</PlatformLink> and <PlatformLink to="/configuration/options/#replaysOnErrorSampleRate">`replaysOnErrorSampleRate`</PlatformLink>
-- User Feedback: via <PlatformLink to="/user-feedback/configuration/">`feedbackIntegration()`</PlatformLink>
+- User Feedback Widget: via <PlatformLink to="/user-feedback/configuration/">`feedbackIntegration()`</PlatformLink>
 
 Don't need a feature? Remove its integration and options from the snippet.
 
@@ -81,7 +82,7 @@ Sentry.init({
     solidRouterBrowserTracingIntegration(),
     // enables Session Replay
     Sentry.replayIntegration(),
-    // enables User Feedback
+    // enables the User Feedback Widget
     Sentry.feedbackIntegration({
       // Additional integration configuration goes in here
       colorScheme: "system",
@@ -142,7 +143,7 @@ Sentry.init({
 
 ### Server Instrumentation
 
-The Sentry SDK provides [middleware lifecycle](https://docs.solidjs.com/solid-start/advanced/middleware) handlers that enhance the data collected by Sentry on the server side, enabling distributed tracing between the client and server.
+The Sentry SDK provides [middleware lifecycle](https://docs.solidjs.com/building-apps/middleware-and-api-routes) handlers that enhance the data collected by Sentry on the server side, enabling distributed tracing between the client and server.
 
 Create or update your `src/middleware.ts` file and add the `sentryBeforeResponseMiddleware` handler:
 
@@ -159,6 +160,12 @@ export default createMiddleware({
 ```
 
 Add the Sentry plugin to your build config and register the middleware you just created. On SolidStart 2, add `sentrySolidStart` to `vite.config.ts`. On SolidStart 1, wrap your `app.config.ts` with `withSentry` so that the instrumentation file gets included in your build output.
+
+<Alert>
+
+SDK versions 11.11.0 and later export `withSentry` from `@sentry/solidstart/vite`. On older versions, import it from `@sentry/solidstart`. The root export still works, but it's deprecated and will be removed in the next major version.
+
+</Alert>
 
 ```typescript {tabTitle:SolidStart 2} {filename:vite.config.ts} {mdExpandTabs}
 import { sentrySolidStart } from "@sentry/solidstart/vite";
@@ -178,7 +185,7 @@ export default defineConfig({
 ```
 
 ```javascript {tabTitle:SolidStart 1} {filename:app.config.ts} {5-15}
-import { withSentry } from "@sentry/solidstart";
+import { withSentry } from "@sentry/solidstart/vite";
 import { defineConfig } from "@solidjs/start/config";
 
 export default defineConfig(
@@ -283,7 +290,7 @@ export default defineConfig({
 ```
 
 ```TypeScript {tabTitle:SolidStart 1} {filename:app.config.ts}
-import { withSentry } from '@sentry/solidstart';
+import { withSentry } from '@sentry/solidstart/vite';
 import { defineConfig } from '@solidjs/start/config';
 
 export default defineConfig(
@@ -368,8 +375,8 @@ Now, head over to your project on [Sentry.io](https://sentry.io) to view the col
 At this point, you should have integrated Sentry into your SolidStart application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to monitor your AI systems
-- <PlatformLink to="/troubleshooting/#dealing-with-ad-blockers">Set up tunneling</PlatformLink> to avoid ad blockers blocking Sentry events
+- <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to follow agent runs from system prompt to final output, capturing every model call, tool execution, and handoff as a span
+- <PlatformLink to="/configuration/tunneling/">Set up tunneling</PlatformLink> to avoid ad blockers blocking Sentry events
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">
 

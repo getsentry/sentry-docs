@@ -30,7 +30,9 @@ Note that setting this to `false` doesn't prevent all overhead from Sentry instr
 
 <SdkOption name="debug" type="bool" defaultValue="false">
 
-Turns debug mode on or off. If debug is enabled, SDK will attempt to print out useful debugging information if something goes wrong with sending the event. It's generally not recommended to turn it on in production, though this will not cause any safety concerns.
+Turns debug mode on or off. If debug is enabled, SDK will attempt to print out useful debugging information if something goes wrong with sending the event.
+
+We don't recommend enabling debug mode in production. The SDK writes debug logs to the console synchronously, on the thread that logs them. When the SDK logs a lot, for example while tracing many view controllers, this can noticeably slow down your app and even cause app hangs. To log fewer messages while debugging, set <PlatformIdentifier name="diagnosticLevel" /> to a less verbose level, such as `warning`.
 
 </SdkOption>
 
@@ -303,7 +305,7 @@ This feature is not available in `DebugWithoutUIKit` and `ReleaseWithoutUIKit` c
 
 When enabled, the SDK reports non-fully-blocking app hangs. Non-fully-blocking app hangs occur when the app appears stuck to the user but can still render a few frames. Fully-blocking app hangs are when the main thread is stuck completely and the app can't render a single frame.
 
-App Hang tracking can produce less relevant stack traces and false positives. Migrate to the <PlatformLink to="/configuration/metric-kit/">MetricKit integration</PlatformLink> for system-provided hang diagnostics. We will remove this option and the current App Hang tracking integration in the next major release, version 10 of the Sentry Apple SDK.
+App Hang tracking can produce less relevant stack traces and false positives. Migrate to the <PlatformLink to="/metric-kit/diagnostic-reports/#hang-diagnostics">MetricKit integration</PlatformLink> for system-provided hang diagnostics. We will remove this option and the current App Hang tracking integration in the next major release, version 10 of the Sentry Apple SDK.
 
 Learn more in the <PlatformLink to="/configuration/app-hangs/">App Hangs</PlatformLink> documentation.
 
@@ -323,7 +325,7 @@ options.configureUserFeedback = { config in
 }
 ```
 
-Learn more in the <PlatformLink to="/user-feedback/">User Feedback documentation</PlatformLink>.
+Learn more in the <PlatformLink to="/user-feedback/">Feedback documentation</PlatformLink>.
 
 </SdkOption>
 
@@ -1075,7 +1077,7 @@ A read-only property that indicates whether tracing is enabled. This property is
 
 When enabled, the SDK tracks performance for UIViewController subclasses and HTTP requests automatically. It also measures the app start and slow and frozen frames.
 
-Performance Monitoring must be enabled for this flag to take effect. Learn more about <PlatformLink to="/tracing/">Performance Monitoring</PlatformLink>.
+Tracing must be enabled for this flag to take effect. Learn more about <PlatformLink to="/tracing/">tracing</PlatformLink>.
 
 </SdkOption>
 
@@ -1100,6 +1102,14 @@ This option is enabled by default starting with SDK version 9.0.0. Learn more in
 When enabled, the SDK tracks performance for HTTP requests if auto performance tracking and `enableSwizzling` are enabled.
 
 Learn more in the <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#network-tracking">Network Tracking</PlatformLink> documentation.
+
+</SdkOption>
+
+<SdkOption name="webViewTracing" type="SentryWebViewTracingOptions" defaultValue="nil" availableSince="9.34.0">
+
+Connects the traces of every `WKWebView` in the app with the app's trace, without calling `SentryWebViewTracing.addTracePropagation` for each WebView. Only pages on the hosts in `allowedHosts` receive the trace. Requires `enableSwizzling`. Not available on tvOS and watchOS.
+
+Learn more in the <PlatformLink to="/configuration/webview/#automatic-trace-propagation">WebView</PlatformLink> documentation.
 
 </SdkOption>
 
@@ -1177,7 +1187,7 @@ This feature is currently experimental and disabled by default. Learn more in th
 
 <Alert level="warning">
 
-App Hang tracking can produce less relevant stack traces and false positives. Migrate to the <PlatformLink to="/configuration/metric-kit/">MetricKit integration</PlatformLink> for system-provided hang diagnostics. We will remove the current App Hang tracking integration and the `enableAppHangTracking` option in the next major release, version 10 of the Sentry Apple SDK.
+App Hang tracking can produce less relevant stack traces and false positives. Migrate to the <PlatformLink to="/metric-kit/diagnostic-reports/#hang-diagnostics">MetricKit integration</PlatformLink> for system-provided hang diagnostics. We will remove the current App Hang tracking integration and the `enableAppHangTracking` option in the next major release, version 10 of the Sentry Apple SDK.
 
 </Alert>
 
@@ -1205,21 +1215,53 @@ Learn more in the <PlatformLink to="/configuration/app-hangs/">App Hangs</Platfo
 
 <SdkOption name="enableMetricKit" type="bool" defaultValue="false">
 
-When enabled, the SDK subscribes to MetricKit diagnostic reports and sends MXHangDiagnostic, MXDiskWriteExceptionDiagnostic, and MXCPUExceptionDiagnostic to Sentry.
+When enabled, the SDK subscribes to MetricKit diagnostic reports and sends hang, disk write exception, and CPU exception diagnostics to Sentry. A non-empty `options.experimental.metrickit.enabledDiagnosticReports` takes precedence over this option.
 
-This feature is available on SDK version 8.14.0 and up. The SDK supports this feature from iOS 15 and up and macOS 12 and up because in these versions, MetricKit delivers diagnostic reports immediately, which allows the Sentry SDK to apply current data from the scope.
+This feature is available on SDK version 8.14.0 and up. The SDK supports this feature from iOS 15 and up and macOS 12 and up because in these versions, MetricKit delivers diagnostic reports on the next launch of the app.
 
-Learn more in the <PlatformLink to="/configuration/metric-kit/">MetricKit</PlatformLink> documentation.
+Learn more in the <PlatformLink to="/metric-kit/diagnostic-reports/">MetricKit</PlatformLink> documentation.
 
 </SdkOption>
 
 <SdkOption name="enableMetricKitRawPayload" type="bool" defaultValue="false">
 
-When enabled, the SDK adds the raw MXDiagnosticPayloads as an attachment to the converted SentryEvent. You need to enable `enableMetricKit` for this flag to work.
+When enabled, the SDK adds the raw MXDiagnosticPayloads as an attachment to the converted SentryEvent. The MetricKit integration must be enabled for this flag to work.
 
 This feature is available on SDK version 8.29.0 and up.
 
-Learn more in the <PlatformLink to="/configuration/metric-kit/">MetricKit</PlatformLink> documentation.
+Learn more in the <PlatformLink to="/metric-kit/diagnostic-reports/#attach-the-raw-diagnostic-payload">MetricKit</PlatformLink> documentation.
+
+</SdkOption>
+
+<SdkOption name="experimental.metrickit.enabledDiagnosticReports" type="array" defaultValue="[]" availableSince="9.32.0">
+
+The MetricKit diagnostic reports the SDK captures as events: `.hang`, `.cpuException`, `.diskWriteException`, `.appLaunch`, `.crash` and `.memoryException`. A non-empty set enables the MetricKit integration and captures exactly these reports, regardless of `enableMetricKit`. When the set is empty, `enableMetricKit` decides whether the integration is enabled.
+
+The SDK's crash handler and watchdog termination tracking already report crashes and out-of-memory terminations, which `.crash` and `.memoryException` report as well. The SDK tries to deduplicate these events, but some can show up twice.
+
+This option is available from Swift and through the SentryObjC SDK as the `SentryObjCMetricKitDiagnosticReport` bitmask.
+
+Learn more in the <PlatformLink to="/metric-kit/diagnostic-reports/#choose-diagnostic-reports">MetricKit</PlatformLink> documentation.
+
+</SdkOption>
+
+<SdkOption name="experimental.metrickit.enabledMetricReports" type="array" defaultValue="[]" availableSince="9.32.0">
+
+The MetricKit metric reports the SDK sends as Sentry metrics, such as `.cpuCumulativeTime`, `.memoryPeakUsage` or `.exitForegroundWatchdog`. Use `.all` to send every metric report. A non-empty set enables the MetricKit integration, even when no diagnostic reports are enabled.
+
+MetricKit delivers metric payloads about once a day. Each enabled report adds up to one metric per payload, except for histogram reports such as `.launchTimeToFirstDraw`, which add up to about 100. Metrics count towards your metrics quota.
+
+This option is available from Swift and, since SDK version 9.33.0, through the SentryObjC SDK as the `SentryObjCMetricKitMetricReport` bitmask.
+
+Learn more in the <PlatformLink to="/metric-kit/metric-reports/">MetricKit</PlatformLink> documentation.
+
+</SdkOption>
+
+<SdkOption name="experimental.metrickit.hangReportingMode" type="enum" defaultValue=".legacy" availableSince="9.31.0">
+
+How the SDK reports MetricKit hang diagnostics. `.legacy` flattens the call stack tree into the stack traces of the event. `.flamegraphAttachment` attaches the aggregated call trees as a flame graph instead. Configure this option before starting the SDK.
+
+Learn more in the <PlatformLink to="/metric-kit/diagnostic-reports/#enable-flame-graph-attachments">MetricKit</PlatformLink> documentation.
 
 </SdkOption>
 
@@ -1342,6 +1384,16 @@ Learn more in the <PlatformLink to="/session-replay/configuration/#network-detai
 When enabled, the SDK sends app start data as a standalone `app.start` transaction instead of attaching it as spans to the first UIViewController transaction. This makes app starts easier to find, sample, and analyze independently.
 
 Learn more in the <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#standalone-app-start-tracing">Standalone App Start Tracing</PlatformLink> documentation.
+
+</SdkOption>
+
+<SdkOption name="experimental.enableUIUpdateLinkFramesTracking" type="bool" defaultValue="false" availableSince="9.35.0">
+
+When enabled, the SDK tracks slow and frozen frames, total frame delay, and time to display by observing the main run loop and a `UIUpdateLink`, instead of a `CADisplayLink` that wakes up the main thread for every refresh of the display while the app is active. An idle app stays idle.
+
+This option only applies to iOS 18, tvOS 18, and visionOS 2 and later. On older OS versions and on Mac Catalyst, the SDK keeps using a `CADisplayLink`. Configure this option before starting the SDK.
+
+Learn more in the <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#tracking-frames-without-waking-up-your-app">Slow and Frozen Frames</PlatformLink> documentation.
 
 </SdkOption>
 
