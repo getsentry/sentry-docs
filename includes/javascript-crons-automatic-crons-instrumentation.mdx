@@ -33,7 +33,16 @@ CronJob.from({
 
 The monitor slug is the job `name`. Jobs without a `name`, and jobs that run once at a date, aren't monitored. `excludeJobs` skips jobs whose name matches a string exactly or a regular expression.
 
-Each check-in sends the schedule and time zone (your server's time zone if `timeZone` isn't set). Schedules that can't be expressed in the Crons schedule format (for example, a job that runs every 10 seconds), and jobs with a `utcOffset`, aren't monitored. Calling `setTime` on a job updates the schedule it sends.
+Each check-in sends the schedule and time zone (your server's time zone if `timeZone` isn't set). These jobs send no check-ins, and the SDK doesn't warn you about them:
+
+- Schedules that run more often than once a minute, such as every 10 seconds.
+- Jobs with a `utcOffset`, or a `timeZone` that isn't an IANA name such as `America/Los_Angeles`.
+- A `*/n` or full-range day field (such as `1-31` or `sun-sat`) combined with a restricted other day field, such as `0 0 9 */2 * 1`.
+- A day of month that none of the selected months have, combined with a day of week, such as `0 0 9 31 2 1`.
+
+Calling `setTime` on a job updates the schedule it sends. If the new time is one of the schedules above, or a date, the job stops sending check-ins.
+
+To monitor one of these jobs, create the monitor in Sentry first and wrap the job's `onTick` function with [`Sentry.withMonitor`](#job-monitoring).
 
 In NestJS, use the Nest integration's `monitorCronJobs` option instead, because `@nestjs/schedule` runs `@Cron()` methods as named `cron` jobs.
 
