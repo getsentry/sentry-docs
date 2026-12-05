@@ -27,6 +27,10 @@ Markdown files are pre-generated at build time and served from `public/md-export
 - Every export ends with a footer that links `/sitemap.md` and `/llms.txt`.
 - `/sitemap.md` lists every visible page, nested like the sidebar, with its description. `scripts/generate-llms-txt.mjs` generates it.
 
+### Agent Analytics
+
+In production, the middleware reports every request from an AI agent or AI crawler to [Profound Agent Analytics](https://docs.tryprofound.com/agent-analytics/custom), whether it served Markdown, HTML, a `.md` file, or `/llms.txt`. That covers `AI_AGENT_PATTERN` plus `OTHER_AI_BOT_PATTERN`, the AI crawlers docs serves HTML to. Search crawlers, people, in-app browsers, static files, `/robots.txt`, and XML sitemaps are not reported. Docs sends Profound no Vercel log drain, so `src/lib/profound.ts` is the only source; turning a drain back on would count each visit twice. Requests that `next.config.ts` redirects (a missing trailing slash, `redirects.js`) never reach the middleware and are not reported. Note: Agent Analytics requires `PROFOUND_LOG_TOKEN`.
+
 ## How Markdown Pages Differ from HTML
 
 Markdown exports are not just raw dumps of HTML content. They are adapted for LLM consumption:
@@ -39,7 +43,7 @@ Markdown exports are not just raw dumps of HTML content. They are adapted for LL
 | **Links**                | Relative HTML paths                    | Absolute `.md` URLs (e.g., `https://docs.sentry.io/platforms/javascript.md`) |
 | **Images**               | Relative paths                         | Absolute URLs                                                                |
 | **Page structure**       | Header, sidebar, main content, footer  | Title + main content + navigation sections                                   |
-| **Description**          | HTML meta tag only                     | YAML frontmatter block with title, description, and canonical URL            |
+| **Description**          | HTML meta tag only                     | YAML frontmatter block with title, description, canonical URL, last updated  |
 
 ## Page Customization Architecture
 
@@ -161,7 +165,7 @@ The YAML `title` keeps the short doctree title. For SDK/platform pages, the Mark
 
 **How it works:**
 
-1. Before workers start, `buildFrontmatterMap(docTree)` walks the doctree and creates a map of `relativePath → {title, description, url}`
+1. Before workers start, `buildFrontmatterMap(docTree)` walks the doctree and creates a map of `relativePath → {title, description, url, lastUpdated}`. `lastUpdated` is the doctree's `lastModified`: the date of the last commit that changed the page's source file (see `scripts/last-modified.ts`), written as `last_updated`
 2. Each task carries its frontmatter metadata (from the map, or from MDX override frontmatter)
 3. After `genMDFromHTML` returns cached/converted markdown, `processTaskList` prepends the YAML frontmatter
 4. The combined output (frontmatter + markdown) is written to the target file and used for R2 hash comparison
@@ -173,6 +177,7 @@ The YAML `title` keeps the short doctree title. For SDK/platform pages, the Mark
 title: "Sentry for Python"
 description: "Sentry's Python SDK enables automatic reporting of errors and performance data."
 url: https://docs.sentry.io/platforms/python/
+last_updated: 2026-11-20T18:09:29.000Z
 ---
 
 # Python | Sentry for Python

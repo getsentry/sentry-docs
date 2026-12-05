@@ -1,3 +1,4 @@
+import {canonicalPath} from 'sentry-docs/canonical';
 import {DocNode} from 'sentry-docs/docTree';
 
 import {BreadcrumbItem} from './index';
@@ -19,4 +20,21 @@ export function buildBreadcrumbs(leafNode: DocNode | undefined): BreadcrumbItem[
   }
 
   return breadcrumbs;
+}
+
+/**
+ * schema.org `BreadcrumbList` for the breadcrumbs shown on the page. Google
+ * asks for it to match the visible trail.
+ */
+export function breadcrumbListSchema(items: BreadcrumbItem[], origin: string) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: items.map((item, index) => ({
+      '@type': 'ListItem',
+      position: index + 1,
+      name: item.title,
+      item: `${origin}${canonicalPath(item.to)}`,
+    })),
+  };
 }

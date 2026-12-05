@@ -690,7 +690,11 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/vanta-eu/',
-    destination: '/integrations/compliance/vanta-eu/',
+    destination: '/integrations/compliance/vanta/',
+  },
+  {
+    source: '/organization/integrations/vanta-eu/',
+    destination: '/integrations/compliance/vanta/',
   },
   {
     source: '/integrations/amazon-sqs/',
@@ -974,7 +978,7 @@ const userDocsRedirects = [
   },
   {
     source: '/account/cli/configuration/',
-    destination: '/cli/configuration/',
+    destination: 'https://cli.sentry.dev/configuration/?from=sentry-docs',
   },
   {
     source: '/organization/integrations/telegram-alerts-bot/',
@@ -1771,7 +1775,7 @@ const userDocsRedirects = [
   },
   {
     source: '/product/cli/:path*',
-    destination: '/cli/:path*',
+    destination: 'https://cli.sentry.dev/?from=sentry-docs',
   },
   {
     source: '/product/reference/:path*',
@@ -2506,6 +2510,54 @@ const userDocsRedirects = [
   {
     source: '/ai/sentry-cli/',
     destination: 'https://cli.sentry.dev',
+  },
+  // The legacy Sentry CLI v3 docs moved to cli.sentry.dev with Sentry CLI v4.
+  // The index goes to the v3 migration guide, pages with a v4 equivalent map
+  // one-to-one, and everything else goes to the root. `from=sentry-docs` makes
+  // cli.sentry.dev show a "these docs moved" banner.
+  {
+    source: '/cli/',
+    destination: 'https://cli.sentry.dev/migrating-from-v3/?from=sentry-docs',
+  },
+  {
+    source: '/cli/installation/',
+    destination: 'https://cli.sentry.dev/getting-started/?from=sentry-docs',
+  },
+  {
+    source: '/cli/configuration/',
+    destination: 'https://cli.sentry.dev/configuration/?from=sentry-docs',
+  },
+  {
+    source: '/cli/releases/',
+    destination: 'https://cli.sentry.dev/commands/release/?from=sentry-docs',
+  },
+  {
+    source: '/cli/dif/',
+    destination: 'https://cli.sentry.dev/commands/debug-files/?from=sentry-docs',
+  },
+  {
+    source: '/cli/send-event/',
+    destination: 'https://cli.sentry.dev/commands/event/?from=sentry-docs',
+  },
+  {
+    source: '/cli/crons/',
+    destination: 'https://cli.sentry.dev/commands/monitor/?from=sentry-docs',
+  },
+  {
+    source: '/cli/logs/',
+    destination: 'https://cli.sentry.dev/commands/log/?from=sentry-docs',
+  },
+  {
+    source: '/cli/code-mappings/',
+    destination: 'https://cli.sentry.dev/commands/code-mappings/?from=sentry-docs',
+  },
+  {
+    source: '/cli/snapshots/',
+    destination: 'https://cli.sentry.dev/commands/snapshots/?from=sentry-docs',
+  },
+  {
+    source: '/cli/:path*',
+    destination: 'https://cli.sentry.dev/?from=sentry-docs',
   },
   // Redirects for Insights → Product Agents migration
   {
@@ -3684,11 +3736,11 @@ const userDocsRedirects = [
   // Cron + uptime docs live under Monitors (monitors-and-alerts)
   {
     source: '/product/crons/getting-started/cli/',
-    destination: '/cli/crons/',
+    destination: 'https://cli.sentry.dev/commands/monitor/?from=sentry-docs',
   },
   {
     source: '/product/monitors-and-alerts/monitors/crons/getting-started/cli/',
-    destination: '/cli/crons/',
+    destination: 'https://cli.sentry.dev/commands/monitor/?from=sentry-docs',
   },
   {
     source: '/product/crons/:path*',
@@ -3862,6 +3914,10 @@ const userDocsRedirects = [
   {
     source: '/product/alerts/:path*',
     destination: '/product/monitors-and-alerts/alerts/',
+  },
+  {
+    source: '/platforms/kotlin/guides/kotlin-multiplatform/manual-setup/',
+    destination: '/platforms/kotlin/guides/kotlin-multiplatform/',
   },
 ];
 
