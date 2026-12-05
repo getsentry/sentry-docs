@@ -1,0 +1,77 @@
+---
+title: Web Vitals Metrics
+sidebar_order: 20
+description: "Learn about the application metrics Sentry creates for each Web Vital, the attributes they carry, and how to query them."
+---
+
+Sentry stores each Web Vital as an [application metric](/product/metrics/). You can query these metrics in [Explore → Metrics](/product/metrics/) and in the dashboard [widget builder](/product/dashboards/widget-builder/), the same way you query metrics you send yourself.
+
+<Alert>
+
+The Web Vitals dashboards are moving from spans to these metrics. The change is rolling out gradually, so your organization may still see the spans version.
+
+</Alert>
+
+## Metrics
+
+Sentry creates one metric for each Web Vital. All five are distributions.
+
+| Metric                   | Web Vital                                                                                                                                 | Unit        |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `browser.web_vital.lcp`  | [Largest Contentful Paint](/product/dashboards/sentry-dashboards/frontend/web-vitals/web-vitals-concepts/#largest-contentful-paint-lcp)   | millisecond |
+| `browser.web_vital.inp`  | [Interaction to Next Paint](/product/dashboards/sentry-dashboards/frontend/web-vitals/web-vitals-concepts/#interaction-to-next-paint-inp) | millisecond |
+| `browser.web_vital.cls`  | [Cumulative Layout Shift](/product/dashboards/sentry-dashboards/frontend/web-vitals/web-vitals-concepts/#cumulative-layout-shift-cls)     | none        |
+| `browser.web_vital.fcp`  | [First Contentful Paint](/product/dashboards/sentry-dashboards/frontend/web-vitals/web-vitals-concepts/#first-contentful-paint-fcp)       | millisecond |
+| `browser.web_vital.ttfb` | [Time To First Byte](/product/dashboards/sentry-dashboards/frontend/web-vitals/web-vitals-concepts/#time-to-first-byte-ttfb)              | millisecond |
+
+You don't need to send these metrics yourself. Sentry creates them from the pageload, Web Vital, and interaction spans your browser SDK already sends. Metrics created this way have the `sentry.metric.source` attribute set to `span`.
+
+Each metric has the trace ID of the span it came from, so you can go from a metric sample to its [trace](/concepts/key-terms/tracing/).
+
+## Score Attributes
+
+Each metric carries the [Performance Score](/product/dashboards/sentry-dashboards/frontend/web-vitals/#performance-score) of its Web Vital as attributes. Replace `<vital>` with `lcp`, `inp`, `cls`, `fcp`, or `ttfb`.
+
+| Attribute              | Description                                                    |
+| ---------------------- | -------------------------------------------------------------- |
+| `score.ratio.<vital>`  | The score of this Web Vital, from 0 to 1.                      |
+| `score.weight.<vital>` | The weight of this Web Vital in the overall Performance Score. |
+| `score.<vital>`        | The weighted score of this Web Vital.                          |
+
+In the widget builder's metric selector, the score of each Web Vital is also listed as its own metric, named `browser.web_vital.<vital>.score`. Selecting it reads the `score.ratio.<vital>` attribute for you.
+
+## Other Attributes
+
+These attributes are copied from the span onto every Web Vital metric when the span has them:
+
+- `transaction`
+- `browser.name` and `browser.version`
+- `browser.navigation.type`
+- `release` and `environment`
+- `user.geo.country_code`, `user.geo.region`, and `user.geo.subregion`
+- `replay.id` and `profile.id`
+- `sdk.name` and `sdk.version`
+
+Some metrics carry extra details about their Web Vital:
+
+- **LCP**: `browser.web_vital.lcp.element`, `browser.web_vital.lcp.id`, `browser.web_vital.lcp.url`, `browser.web_vital.lcp.size`, `browser.web_vital.lcp.load_time`, `browser.web_vital.lcp.render_time`, `browser.web_vital.lcp.resource_load_delay`, `browser.web_vital.lcp.resource_load_duration`, and `browser.web_vital.lcp.element_render_delay`
+- **INP**: `browser.web_vital.inp.target`, `browser.web_vital.inp.interaction_type`, `browser.web_vital.inp.input_delay`, `browser.web_vital.inp.processing_duration`, and `browser.web_vital.inp.presentation_delay`
+- **CLS**: `browser.web_vital.cls.source.<N>`, one for each element that shifted
+- **TTFB**: `browser.web_vital.ttfb.request_time`
+
+You can filter and group by any of these attributes.
+
+## Score Formulas
+
+Two formulas combine the five metrics. Use them in an equation in **Explore → Metrics** or in the widget builder:
+
+- `performance_score()`: The overall [Performance Score](/product/dashboards/sentry-dashboards/frontend/web-vitals/#performance-score), from 0 to 1.
+- `opportunity_score()`: The [Opportunity](/product/dashboards/sentry-dashboards/frontend/web-vitals/#opportunity) of the pages in the result. This is how much your overall Performance Score could improve if those pages scored 100.
+
+Both formulas work in tables and time series, and you can group and sort by them.
+
+## Web Vitals Dashboards
+
+The metrics version of the [Web Vitals dashboard](/product/dashboards/sentry-dashboards/frontend/web-vitals/) and its **Page Summary** has the same layout as the spans version. The score ring, score breakdown, p75 values, pages table, and samples read the metrics above.
+
+One chart reads differently. The interactions chart in **Page Summary** counts `browser.web_vital.inp` metrics, so it only includes interactions that reported an INP value.
