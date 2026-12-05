@@ -23,25 +23,36 @@ If you don't already have an account and Sentry project, head over to [sentry.io
 
 You need Expo SDK 50 or newer. The `@sentry/react-native` SDK requires Expo SDK 50+. On [Expo SDK 49](https://docs.expo.dev/guides/using-sentry/) or older, the deprecated `sentry-expo` package was used; [migrate to `@sentry/react-native`](/platforms/react-native/guides/expo/migration/sentry-expo/) to keep receiving updates.
 
-Use the Sentry Wizard to patch your project automatically:
+Run the Sentry wizard from your project's root directory to patch your project automatically. The wizard is part of the [Sentry CLI](https://cli.sentry.dev/), and `npx` downloads and runs it (Node.js 20 or later):
 
-```bash {tabTitle:npm}
-npx @sentry/wizard@latest -i reactNative
+```bash
+npx sentry@latest wizard reactNative
 ```
 
-<Expandable title="The following tasks will be performed by the Sentry Wizard">
+If you have the Sentry CLI installed, run `sentry wizard reactNative` instead.
 
-- Install the `@sentry/react-native` package.
-- Add `@sentry/react-native/metro` to the _*metro.config.js*_ Metro configuration.
-- Add `@sentry/react-native/expo` to the _*app.json*_ Expo configuration.
-- Enable the Sentry React Native Gradle build step for Android to auto-upload generated source maps and debug symbols.
-- Wrap the _Bundle React Native code and images_ Xcode project build phase script to upload generated source maps and collect bundled node modules.
-- Add the _Upload Debug Symbols to Sentry_ Xcode project build phase.
-- Run `pod install`.
-- Store build credentials in _*ios/sentry.properties*_, _*android/sentry.properties*_, and _*.env.local*_.
-- Configure Sentry with the supplied DSN in your _*layout.tsx*_ file.
+<Expandable title="Install the Sentry CLI">
+
+<Include name="sentry-cli-install.mdx" />
 
 </Expandable>
+
+<Expandable title="What the wizard does">
+
+- Installs the `@sentry/react-native` package.
+- Asks whether to enable Tracing, Profiling, Logs, Session Replay, and the User Feedback Widget, then adds `Sentry.init` with your choices to your root layout (for example, `app/_layout.tsx` or `src/app/_layout.tsx`) and wraps it with `Sentry.wrap`.
+- Adds the `@sentry/react-native/expo` plugin to _*app.json*_. If your project uses _*app.config.ts*_ or _*app.config.js*_, which Expo reads instead, the wizard prints the `plugins` entry for you to add by hand.
+- Adds `getSentryExpoConfig` to _*metro.config.js*_.
+- Writes the auth token to _*.env.local*_ and adds that file to _*.gitignore*_.
+- If you commit the _*ios*_ and _*android*_ folders, also patches the native projects, like in a bare React Native app: it writes the auth token to _*.env.sentry-build-plugin*_ (gitignored) and only the org and project to _*ios/sentry.properties*_ and _*android/sentry.properties*_, which you commit.
+
+</Expandable>
+
+<Include name="sentry-wizard-options.mdx" />
+
+In the React Native wizard, `--feedback` also answers the User Feedback Widget question. When `@sentry/react-native` is already installed, the wizard asks whether to update it, and that question doesn't have a flag yet, so run the wizard again in a terminal.
+
+Only the Expo CLI loads _*.env.local*_, so builds through `npx expo run:ios`, `npx expo run:android`, and `npx expo export` find the auth token there. Builds from Xcode or Android Studio directly, EAS Build, and CI need the `SENTRY_AUTH_TOKEN` environment variable instead; see [Source Maps for Expo](/platforms/react-native/guides/expo/sourcemaps/uploading/expo/).
 
 You only need to patch the project once. Add the patched files to version control. If you prefer, use the [manual install](#manual-install) below.
 
