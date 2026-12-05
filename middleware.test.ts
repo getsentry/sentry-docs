@@ -431,6 +431,68 @@ describe('content negotiation on page URLs', () => {
     );
     expect(res.headers.get('x-middleware-rewrite')).toContain('.md');
   });
+
+  it.each([
+    'Mozilla/5.0 (compatible; Devin/1.0; +https://devin.ai)',
+    'MistralAI-User/1.0 (+https://docs.mistral.ai/robots)',
+    'Mozilla/5.0 (compatible; Google-NotebookLM)',
+    'opencode/1.0.0',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+    'Claude-User (claude-code/2.0.0; +https://support.anthropic.com/)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
+  ])('serves Markdown to an agent in MARKDOWN_AGENTS: %s', async userAgent => {
+    const {middleware} = await importMiddleware({});
+    const res = middleware(pageRequest({'User-Agent': userAgent, Accept: 'text/html'}));
+    expect(res.headers.get('x-middleware-rewrite')).toContain('.md');
+  });
+
+  it.each([
+    // Crawlers from the ai-robots-txt list that aren't opted in
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1)',
+    'Mozilla/5.0 (Linux; Android 7.0;) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)',
+    // Traditional search and link-preview bots
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15 (Applebot/0.1)',
+    'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+    'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+    // Browser-driving agents need the HTML page to navigate
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ChatGPT Agent',
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 NovaAct',
+    // VS Code, which upstream lists as `Code`
+    'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.95.0 Chrome/128.0 Electron/32.2.1 Safari/537.36',
+    // Token matching: a name inside a longer word doesn't count
+    'Mozilla/5.0 (compatible; Devinci/2.0)',
+  ])('serves HTML to a user agent not in MARKDOWN_AGENTS: %s', async userAgent => {
+    const {middleware} = await importMiddleware({});
+    const res = middleware(pageRequest({'User-Agent': userAgent, Accept: '*/*'}));
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it.each([
+    [{'User-Agent': 'Claude-User/1.0', Accept: '*/*'}, 'user_agent', 'claude-user'],
+    [{'User-Agent': 'Devin/1.0', Accept: '*/*'}, 'user_agent', 'devin'],
+    [{'User-Agent': 'curl/8.7.1', Accept: 'text/markdown'}, 'accept_header', undefined],
+  ])('counts a Markdown response: %o', async (headers, detectionMethod, agent) => {
+    const {middleware} = await importMiddleware({});
+    const Sentry = await import('@sentry/nextjs');
+    const count = vi.spyOn(Sentry.metrics, 'count');
+    middleware(pageRequest(headers));
+    expect(count).toHaveBeenCalledWith('docs.markdown.served', 1, {
+      attributes: {detection_method: detectionMethod, ...(agent && {agent})},
+    });
+    count.mockRestore();
+  });
+
+  it('does not count an HTML response as Markdown', async () => {
+    const {middleware} = await importMiddleware({});
+    const Sentry = await import('@sentry/nextjs');
+    const count = vi.spyOn(Sentry.metrics, 'count');
+    middleware(
+      pageRequest({'User-Agent': 'Mozilla/5.0 Chrome/130.0', Accept: 'text/html'})
+    );
+    expect(count).not.toHaveBeenCalledWith('docs.markdown.served', 1, expect.anything());
+    count.mockRestore();
+  });
 });
 
 describe('reporting AI agent visits to Profound', () => {

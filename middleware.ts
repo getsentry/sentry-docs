@@ -7,6 +7,8 @@ import {formatPreference, shouldServeMarkdown} from 'sentry-docs/lib/contentNego
 import {reportToProfound} from 'sentry-docs/lib/profound';
 import {
   AI_AGENT_PATTERN,
+  isMarkdownAgent,
+  MARKDOWN_AGENT_PATTERN,
   matchPattern,
   OTHER_AI_BOT_PATTERN,
   type TrafficType,
@@ -192,6 +194,28 @@ function recordClassification(
   });
 }
 
+/**
+ * Counts every Markdown response (unsampled), so the share of traffic served as
+ * Markdown, and which agents get it, can be tracked over time. `agent` is the
+ * matched name from MARKDOWN_AGENT_PATTERN, so its values are bounded.
+ */
+function recordMarkdownServed(
+  request: NextRequest,
+  detectionMethod: 'md_url' | 'format_param' | 'accept_header' | 'user_agent'
+): void {
+  const agent = matchPattern(
+    request.headers.get('user-agent') ?? '',
+    MARKDOWN_AGENT_PATTERN
+  );
+
+  Sentry.metrics.count('docs.markdown.served', 1, {
+    attributes: {
+      detection_method: detectionMethod,
+      ...(agent && {agent}),
+    },
+  });
+}
+
 // don't send Permanent Redirects (301) in dev mode - it gets cached for "localhost" by the browser
 const redirectStatusCode = process.env.NODE_ENV === 'development' ? 302 : 301;
 
@@ -302,7 +326,8 @@ const IN_APP_BROWSER_PATTERN = /\b(?:Claude|Cursor)\/[\d.]+ Chrome\/|\bGeminiiOS
 
 /**
  * In-app browsers name the app in their user agent (Claude, Cursor, Gemini), so
- * they match AI_AGENT_PATTERN but are people reading the normal page. Any browser
+ * they match AI_AGENT_PATTERN (and Cursor matches MARKDOWN_AGENTS) but are people
+ * reading the normal page. Any browser
  * also marks the router's background fetch for the next page `Sec-Fetch-Dest: empty`
  * (Next.js strips the `RSC` header before middleware runs). `document` isn't enough:
  * some crawlers, such as PerplexityBot, send it on every request.
@@ -329,7 +354,7 @@ const handleAIClientRedirect = (
   const forceMarkdown = url.searchParams.get('format') === 'md';
   const clientWantsMarkdown = shouldServeMarkdown(
     acceptHeader,
-    classification.trafficType === 'ai_agent' && !isBrowserRequest(request)
+    isMarkdownAgent(request.headers.get('user-agent') || '') && !isBrowserRequest(request)
   );
   const willServeMarkdown =
     (clientWantsMarkdown || forceMarkdown) && !url.pathname.endsWith('.md');
@@ -358,6 +383,7 @@ const handleAIClientRedirect = (
   // engine crawlers consolidate ranking to the human-readable URL instead of indexing the
   // raw markdown. AI agents don't act on this header, so LLM ingestion is unaffected.
   if (url.pathname.endsWith('.md')) {
+    recordMarkdownServed(request, 'md_url');
     const response = nextWithClassification(request, classification);
     setMarkdownResponseHeaders(
       response,
@@ -391,6 +417,15 @@ const handleAIClientRedirect = (
       detectionMethod: forceMarkdown ? 'Manual format=md' : detectionMethod,
       targetUrl: newUrl.pathname,
     });
+
+    recordMarkdownServed(
+      request,
+      forceMarkdown
+        ? 'format_param'
+        : formatPreference(acceptHeader) === 'markdown'
+          ? 'accept_header'
+          : 'user_agent'
+    );
 
     // Clean up the format query parameter if it was used
     if (forceMarkdown) {
