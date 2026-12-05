@@ -1,0 +1,89 @@
+---
+title: "Gating Merges Without GitHub"
+sidebar_order: 45
+description: Block merges on Size Analysis and Snapshots results from any CI or version control system by reading each build's status from the API or a webhook.
+---
+
+Sentry posts Size Analysis and Snapshots status checks only to GitHub. With any other CI or version control system, you can block merges on the same result: read each build's `status` from the Sentry API and allow the merge only when it's `success`.
+
+## Before You Start
+
+- Turn on status checks for each feature you gate on:
+
+  - Size Analysis: in [**Settings > Projects > Mobile Builds**](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/mobile-builds/), turn on **Status Checks & Approval** and add [status check rules](/product/size-analysis/integrating-into-ci/#configuring-status-check-rules).
+  - Snapshots: in [**Settings > Projects > Snapshots**](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/snapshots/), turn on **Snapshot Status Checks & Approval** and choose which changes fail the check.
+
+  While a toggle is off, that feature's `status` is always `null` and Sentry doesn't send its webhook, so your gate blocks every build.
+
+- Upload with `--head-sha` and `--head-repo-name`. Without them, Snapshots has no `status` and Sentry sends no webhook.
+- On pull request builds, also pass `--base-sha`. Without it, Snapshots has nothing to compare against and returns `success`.
+- You don't need to connect your repository to Sentry.
+
+## Status Values
+
+Size Analysis and Snapshots use the same values. Allow a merge only on `success`, and block on everything else, including `null`.
+
+| `status`          | Meaning                                                                                                                                                                   | Gate                 |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `success`         | No size rule triggered and no selected snapshot change was found, or someone approved the build. Snapshots also returns it when there's no base build to compare against. | Allow                |
+| `in_progress`     | The build is still uploading, being analyzed or compared, or waiting for its base build.                                                                                  | Wait                 |
+| `action_required` | A size rule triggered, or Snapshots found a change you chose to fail on.                                                                                                  | Block until approved |
+| `failure`         | Size Analysis couldn't process the build, or Snapshots couldn't compare it or never got its base build.                                                                   | Block                |
+| `null`            | No result: status checks are off, the build was skipped, results aren't ready yet, or a size rule's base build has no results. Approving the build makes it `success`.    | Block                |
+
+A size budget breach is `action_required`, not `failure`.
+
+Each build has its own `status`, so check every build you upload for a commit (each app, platform, and build configuration). `status` uses the project's current rules and settings, so changing them can change it for builds you already uploaded.
+
+## Reading the Status
+
+You need the build's ID. `sentry-cli build upload` prints a link that ends with it, `sentry-cli snapshots upload` prints it, and the webhook sends it as `buildId`.
+
+Read the top-level `status` field with an [auth token](/api/auth/):
+
+- [Size Analysis API](/api/mobile-builds/retrieve-size-analysis-results-for-a-given-artifact/), with `org:read`:
+
+  ```http
+  GET /api/0/organizations/{organization_id_or_slug}/preprodartifacts/{artifact_id}/size-analysis/
+  ```
+
+- [Snapshots API](/api/snapshots/), with `project:read` or `org:ci`:
+
+  ```http
+  GET /api/0/organizations/{organization_id_or_slug}/preprodartifacts/snapshots/{artifact_id}/
+  ```
+
+This CI script polls Size Analysis until the build passes, fails, or times out:
+
+```bash {filename:check-size-status.sh}
+set -o pipefail
+
+for attempt in $(seq 1 60); do
+  STATUS=$(curl --fail-with-body -s \
+    -H "Authorization: Bearer $SENTRY_AUTH_TOKEN" \
+    "https://sentry.io/api/0/organizations/$SENTRY_ORG/preprodartifacts/$ARTIFACT_ID/size-analysis/" \
+    | jq -r '.status') || { echo "Couldn't read the size status."; exit 1; }
+
+  case "$STATUS" in
+    success) exit 0 ;;
+    failure|action_required) echo "Size status is $STATUS. Review the build in Sentry."; exit 1 ;;
+  esac
+  sleep 30
+done
+
+echo "Size status is still $STATUS."
+exit 1
+```
+
+If someone approves the build after the job fails, rerun the job.
+
+## Getting Notified When the Status Changes
+
+Instead of polling, subscribe to the [`preprod_artifact.status_changed` webhook](/integrations/integration-platform/webhooks/preprod-artifacts/#status-changed). Sentry sends it whenever it reevaluates a build, for example when analysis finishes or someone approves the build. It names the build and the feature (`size` or `snapshots`) but not the status, and it can arrive more than once, so fetch `status` from the API each time.
+
+## Approving a Build
+
+To unblock an `action_required` build, review it in Sentry and approve it if the change is expected. Its `status` becomes `success`.
+
+- Size Analysis: on the build's details page, open the actions menu and select **Approve size**. It's enabled only when the build needs approval.
+- Snapshots: on the build's snapshots page, click **Approve**.
