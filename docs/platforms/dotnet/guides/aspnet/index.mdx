@@ -54,8 +54,10 @@ public class MvcApplication : HttpApplication
             options.Dsn = "___PUBLIC_DSN___";
             // When configuring for the first time, to see what the SDK is doing:
             options.Debug = true;
-            // Adds request URL and headers, IP and name for users, etc.
-            options.SendDefaultPii = true;
+            // Adds the signed-in user, their IP address, cookies, and more.
+            options.ConfigureDataCollection();
+            // To leave out user details, use this instead:
+            // options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
             // Enables Tracing.
             // Set to 1.0 to capture 100% of spans for tracing.
             // We recommend reducing this value in production.
@@ -89,19 +91,21 @@ If you also use Entity Framework 6, install `Sentry.EntityFramework` and add `op
 
 ### Capturing the affected user
 
-When opting-in to [SendDefaultPii](#senddefaultpii), the SDK will automatically read the user from the request by inspecting `HttpContext.User`. Default claim values like `NameIdentifier` for the _Id_ will be used.
+Once you call [`ConfigureDataCollection`](#configuredatacollection), the SDK automatically reads the user from the request by inspecting `HttpContext.User`, unless you set `UserInfo` to `false`. It uses default claim values, like `NameIdentifier` for the _Id_.
 
 
 ```csharp
 options.AddAspNet();
 options.Dsn = "___PUBLIC_DSN___";
 // Opt-in to send things like UserId and UserName if a user is logged-in
-options.SendDefaultPii = true;
+options.ConfigureDataCollection();
 ```
 
-### SendDefaultPii
+### ConfigureDataCollection
 
-Although this setting is part of the [Sentry](/platforms/dotnet/) package, in ASP.NET it also enables reporting the user from `HttpContext.User`.
+Although <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink> is part of the [Sentry](/platforms/dotnet/) package, in ASP.NET its `UserInfo` category also enables reporting the user from `HttpContext.User`.
+
+`ConfigureDataCollection` replaces `SendDefaultPii`, which is deprecated starting with version 7.2.0.
 
 ### IncludeRequestPayload
 

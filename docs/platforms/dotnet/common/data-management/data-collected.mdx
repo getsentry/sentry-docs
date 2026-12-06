@@ -8,7 +8,7 @@ Sentry takes data privacy very seriously and has default settings in place that 
 
 The category types and amount of data collected vary, depending on the integrations you've enabled in the Sentry SDK. This page lists the data categories the Sentry .NET SDK collects.
 
-Starting with version 7.1.0, you can control most of these categories with <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink>. Until you call it, each category keeps its legacy behavior, which this page describes too, and some of them depend on `SendDefaultPii`. Once you call it, every category you don't set uses its Data Collection default, and `SendDefaultPii` no longer controls it.
+Starting with version 7.1.0, you can control most of these categories with <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink>. Until you call it, each category keeps its legacy behavior, which this page describes too, and some of them depend on the deprecated <PlatformLink to="/configuration/options/#SendDefaultPii">`SendDefaultPii`</PlatformLink> option. Once you call it, every category you don't set uses its Data Collection default, and `SendDefaultPii` no longer controls it.
 
 Data Collection only affects data the SDK's integrations collect automatically. Data you add yourself, for example through the scope, event processors, or `SetBeforeSend`, is always sent.
 
@@ -52,7 +52,7 @@ You can [prevent Sentry from storing IP Addresses](/platforms/native/enriching-e
 
 The URL of incoming and outgoing HTTP requests, without its query string, is **always sent to Sentry**. This includes the scheme, host, port, and path. Depending on your application, this could contain PII data.
 
-The spans, breadcrumbs, and failed-request events the SDK creates for an outgoing HTTP request never contain credentials embedded in its URL, such as `https://user:password@example.com`. In other breadcrumbs, such as log messages, and in span descriptions, the SDK replaces them with `[Filtered]` only while `SendDefaultPii` is `false`. It doesn't filter them in event or exception messages, logs, tags, or span data. `ConfigureDataCollection` doesn't change this.
+The spans, breadcrumbs, and failed-request events the SDK creates for an outgoing HTTP request never contain credentials embedded in its URL, such as `https://user:password@example.com`. Once you call `ConfigureDataCollection`, the SDK doesn't filter them anywhere else. Without it, the SDK also replaces them with `[Filtered]` in other breadcrumbs, such as log messages, and in span descriptions, but only while `SendDefaultPii` is `false`. It never filters them in event or exception messages, logs, tags, or span data.
 
 The fragment of a failed outgoing HTTP request follows `UrlQueryParams`. Without `ConfigureDataCollection`, the SDK sends it only when `SendDefaultPii` is `true`.
 
@@ -96,7 +96,9 @@ Entity Framework Core also logs each command it runs, and the logging integratio
 
 If you assign a value to <PlatformLink to="/configuration/options/#ServerName">`ServerName`</PlatformLink>, the SDK sends it with every event.
 
-Otherwise, ASP.NET Core and ASP.NET apps always send the machine name. Other apps send `Environment.MachineName` only when `SendDefaultPii` is `true`. `ConfigureDataCollection` doesn't control the machine name.
+Otherwise, starting with version 7.2.0, <PlatformLink to="/configuration/options/#AttachServerName">`AttachServerName`</PlatformLink> controls whether the SDK sends the machine name (`Environment.MachineName`). It defaults to `true`, except on Android and iOS, where the machine name is the name of the user's device. On desktop, the machine name often includes the user's name, so set `AttachServerName` to `false` if you don't want to send it.
+
+Without `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`. Events in ASP.NET Core and ASP.NET apps are the exception: they follow `AttachServerName` alone.
 
 ## General Device Information
 
