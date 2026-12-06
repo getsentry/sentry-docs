@@ -4739,7 +4739,7 @@ const DEVELOPER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/organization/integrations/apigene/',
-    to: '/integrations/debugging/apigene/',
+    to: '/integrations/debugging/',
   },
   {
     from: '/organization/integrations/revisedev/',
@@ -4759,7 +4759,7 @@ const DEVELOPER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/organization/integrations/codecomet/',
-    to: '/integrations/debugging/codecomet/',
+    to: '/integrations/debugging/',
   },
   {
     from: '/organization/integrations/glueai/',
