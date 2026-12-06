@@ -19,6 +19,16 @@ The `USentrySubsystem::GetBeforeLogHandler` function is removed. Other callback 
 
 If your code gets the handler instance from the subsystem, keep the state that you need in your own object instead. The SDK creates the handler from the `BeforeLogHandler` class in the plugin settings and calls it for each structured log, so you don't need the instance to filter or change logs.
 
+#### Scope Getters
+
+The getter functions of `USentryScope` are removed: `GetTag`, `TryGetTag`, `GetTags`, `GetFingerprint`, `GetLevel`, `GetContext`, `TryGetContext`, `GetExtra`, `TryGetExtra`, and `GetExtras`. You can still set, remove, and clear scope data.
+
+The getters returned different data on different platforms. On Android and Apple, they included the data from the global scope. On other platforms, they returned only the data set on the scope itself. `GetLevel` also returned `Debug` when no level was set, and setting this value on the scope again changed the level of captured events.
+
+If your code reads data from a scope in a `Capture*WithScope` callback, keep this data in your own variables instead.
+
+If you use Blueprints, remove the getter nodes of `Sentry Scope` objects.
+
 #### Renamed Public Types
 
 - Renamed `ESentryAndroidCrashBackend` enum to `ESentryAndroidNativeCrashSource`
@@ -55,6 +65,22 @@ If you use Blueprints, recreate the **Set Level** and **Get Level** nodes of `Se
 The `VeryVerbose` option is disabled by default. If your project forwards `Verbose` messages and you also want to forward `VeryVerbose` messages, enable `bOnTraceLog`.
 
 Breadcrumbs for `VeryVerbose` messages still use the `Debug` level.
+
+#### Breadcrumbs for Forwarded Logs
+
+The `AddBreadcrumbsWithStructuredLogs` setting (`bSendBreadcrumbsWithStructuredLogging` before v2.0.0) and the **Also send breadcrumbs** option in the plugin settings are removed. The SDK no longer reads the setting, so you can remove it from your configuration file.
+
+The `AutomaticBreadcrumbsForLogs` setting alone now decides which `UE_LOG` messages add breadcrumbs, whether or not they are sent as structured logs. Before v2.0.0, a message that was sent as a structured log didn't add a breadcrumb unless this setting was enabled.
+
+If your project had the setting disabled (the default) and you don't want breadcrumbs for the messages that you send as structured logs, disable the same verbosity levels in `AutomaticBreadcrumbsForLogs` (**Project Settings > Plugins > Sentry > Enriching Events > Breadcrumbs**):
+
+```ini
+[/Script/Sentry.SentrySettings]
+StructuredLogsLevels=(bOnFatalLog=True,bOnErrorLog=True,bOnWarningLog=True,bOnInfoLog=False,bOnDebugLog=False,bOnTraceLog=False)
+AutomaticBreadcrumbsForLogs=(bOnFatalLog=False,bOnErrorLog=False,bOnWarningLog=False,bOnInfoLog=False,bOnDebugLog=False)
+```
+
+Breadcrumb settings apply to a verbosity level in all log categories. If you use `StructuredLogsCategories` to send only some categories as structured logs, you can no longer turn off breadcrumbs for only these categories in the plugin settings. To do this, use a custom `BeforeBreadcrumbHandler` that discards breadcrumbs by category.
 
 #### Assert Handling
 
@@ -109,11 +135,12 @@ The backend is selected at build time, so rebuild your project after changing th
   | `AndroidCrashBackend`                   | `AndroidNativeCrashSource`         |
   | `StructuredLoggingCategories`           | `StructuredLogsCategories`         |
   | `StructuredLoggingLevels`               | `StructuredLogsLevels`             |
-  | `bSendBreadcrumbsWithStructuredLogging` | `AddBreadcrumbsWithStructuredLogs` |
   | `bRequireUserConsent`                   | `RequireUserConsent`               |
   | `bDefaultUserConsentGiven`              | `DefaultUserConsentGiven`          |
 
 - The deprecated `EnableStructuredLogging` and `EnableMetrics` settings are removed. Structured logs and metrics are always enabled, so you can remove these settings from your configuration file.
+
+- The `bSendBreadcrumbsWithStructuredLogging` setting is removed. See [Breadcrumbs for Forwarded Logs](#breadcrumbs-for-forwarded-logs).
 
 - The `UseNativeBackend` option is replaced by the `CrashBackend` option, and the SDK no longer reads it.
 
