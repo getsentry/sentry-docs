@@ -1,0 +1,352 @@
+---
+title: Structured Logs
+sidebar_order: 72
+description: >-
+  Learn what structured logs are, how to send them to Sentry, and how to use
+  them to debug your application.
+---
+
+## What Are Logs?
+
+**Logs** are records of what happened in your code at a specific moment, along with the state around it: variable values, feature flags, inputs and outputs, and high-cardinality values like the IDs of who or what was involved. You (or your agent) can query that context to investigate issues and answer questions about your application and its users.
+
+### Logs vs. Traces vs. Metrics vs. Errors.
+
+In Sentry, errors, traces, logs, and metrics all come from the same SDK and are trace-connected, but each one answers a slightly different question about what’s going on in your code.
+
+| Signal      | The question it answers                          | What it is                                                                                 |
+| :---------- | :----------------------------------------------- | :----------------------------------------------------------------------------------------- |
+| **Errors**  | What just broke?                                 | An exception your code threw. _In Sentry, similar errors are grouped into a single Issue._ |
+| **Traces**  | Did the request flow the way it was supposed to? | A waterfall of timed spans showing how long each step took                                 |
+| **Logs**    | What was happening at this point in the code?    | The state of your code at a decision point, captured as a structured event                 |
+| **Metrics** | How's this trending over time?                   | Counters, gauges, and distributions you can chart and alert on over time                   |
+
+Here’s an example:
+
+Verification emails stop arriving after your email provider starts throttling requests:
+
+- **Error:** Once the retries run out, sending the email throws an `EmailDeliveryError`. In Sentry, multiple errors are grouped by stack trace into an Issue. It tells you the send failed.
+- **Traces:** The signup requests got slower, and the trace shows the call to the email provider taking up a large share of each request.
+- **Logs:** Each attempt logged `email.verification_sent` with `email.status: deferred` and a `retry.attempt`, showing the provider was deferring messages and which users were affected.
+- **Metrics:** An `email.queue_depth` gauge climbs while the provider is throttling and drains once it recovers, showing how long it lasted and how much backed up.
+
+### What's a Structured Log?
+
+Structured logging is a practice of writing logs as structured key-value pairs, as opposed to an unstructured string. By using predictable keys we define beforehand, our log data becomes much easier to parse, query, and understand.
+
+Here’s a string log example:
+
+```js
+console.log(`Signup failed for user 8f3a2`);
+```
+
+It’s readable, but it doesn’t offer much value on its own. We don’t know anything about why it failed, and while we do have an ID for the user, it’s embedded in the string. Rather than worrying about complicated regex to search our logs, we can use stable, predictable log messages and include a context object with useful relevant debugging information and attributes we may want to filter or group on.
+
+```js
+Sentry.logger.warn("user.signup", {
+  outcome: "failed",
+  attempts: 2,
+  reason: "email_taken",
+  "client.user_agent": userAgent,
+});
+```
+
+1. **What action happened?** A stable event name like `user.signup` lets you easily query for every signup attempt at once.
+2. **What was the result?** By putting the result in the attributes rather than the message, you can group and count by the outcome.
+3. **Who or what was involved?** High-cardinality attributes like trace IDs and user IDs allow you to scope down to a single request.
+4. **What was the state?** To explain the result, we must know what led up to it. Include detailed application state that led to this outcome; feature flags, inputs, variables, or anything that may help in an investigation.
+5. **When?** Most structured logging libraries include a timestamp, and trace-connected logs can easily show you a timeline of logs from a single session.
+
+### How do you structure a Log message?
+
+If you think of structured logs as a set of key-value pairs, a log message is just another attribute with a string value. We can communicate anything we want in our message, but we will benefit from a stable and predictable string that describes the event.
+
+A common pattern is to use an object-like dot notation `domain.action`, such as `auth.login` or `cart.checkout`.
+
+The exact convention matters less than whether it is predictable and applied consistently.
+
+### What's an Attribute?
+
+An **attribute** is an additional key-value pair that adds additional context to the log. They should describe the application state leading up to the log event. Think of each key as a future question that you would like to answer, or use to group or filter data.
+
+| Attribute key                 | The question it answers                      |
+| ----------------------------- | -------------------------------------------- |
+| `payment.result`              | Did it succeed or fail?                      |
+| `payment.failure.reason_code` | Why did it fail?                             |
+| `payment.amount_cents`        | How much money was involved?                 |
+| `user.id`                     | Which customer was affected?                 |
+| `retry.attempt`               | Was this an early failure or a repeated one? |
+
+A few conventions that keep attributes easily queryable:
+
+- **Flat, dotted keys.** `payment.failure.reason_code` stays organized like JSON, but every field is directly searchable without parsing. By searching for all attributes that start with `payment.` You can easily filter down to all payment-related attributes.
+- **Primitive values.** Use strings, numbers, booleans, and arrays of those. Flatten objects into the few fields you will query and represent them with dot notation. Avoid logging full requests, responses, user, or payment objects.
+- **snake_case.** While non-standard in JavaScript, it is helpful to write logs with a single convention across services. If your frontend logs `userId` and your Python backend logs `user_id`, you can’t query one request across both services with a single attribute.
+- **Units in the name.** `size_bytes` and `amount_cents` are useful. `size` and `amount` are vague.
+- **A low-cardinality `result`.** Values like `succeeded`, `failed`, or `retried` are easy to group and chart.
+- **No timing fields.** Durations belong on spans, and because logs are trace-connected you can still correlate the two.
+
+#### What's Shared Context?
+
+**Shared context** is the set of attributes that apply to everything you send during a request. Rather than repeating them in every log call, you set them once on the scope. From then on, every log, error, and metric sent in that scope carries them.
+
+```js
+// You know these as soon as the request arrives, so set them at the top of the handler.
+Sentry.setAttributes({ "signup.method": "email", plan: "free" });
+
+// Once the user exists, add them too.
+Sentry.setUser({ id: user.id });
+```
+
+Logs should accumulate context as a request moves through your application. Add information as soon as it becomes available, such as setting the user.id immediately after authentication.
+
+### What's a Log Level?
+
+A **log level** describes the severity of a log as another attribute you can filter and group on.
+
+| Level   | Use it for                                                                                                                                |
+| :------ | :---------------------------------------------------------------------------------------------------------------------------------------- |
+| `trace` | Fine-grained, step-by-step detail, usually only enabled briefly while chasing down a specific problem.                                    |
+| `debug` | Detailed diagnostics for development or a specific investigation. Often filtered in production.                                           |
+| `info`  | Normal application events: runtime decisions, algorithm behavior, audit events.                                                           |
+| `warn`  | Recoverable events that may need attention, including expected failures such as a rejected signup.                                        |
+| `error` | Unexpected failures that are handled gracefully. If the failure throws an exception, capture an error instead of writing a duplicate log. |
+| `fatal` | Failures the application can't recover from, such as an unrecoverable error right before a crash or shutdown.                             |
+
+## How Logs Get Into Sentry
+
+There are multiple ways to send logs to Sentry, based on your stack and what makes sense for your setup.
+
+### The Sentry SDK Logger
+
+Call `Sentry.logger` directly, like the examples above. This gives you the most control over event names and attributes, and it works with the shared context described earlier. See [Set Up Logs](/product/logs/getting-started/) for your SDK.
+
+### Your Existing Logging Library
+
+If you already log through a library, you don't have to rewrite your calls. Sentry SDK integrations forward those logs, with their attributes, to Sentry. For example:
+
+- **JavaScript:** `console`, Pino, Winston, and Consola, plus LogTape through its Sentry sink.
+- **Python:** the standard library `logging` module and Loguru.
+
+The integrations let you choose which levels to forward, so you can send only the ones you debug with. Other SDKs have their own integrations, so check your SDK's logs docs.
+
+### OpenTelemetry
+
+If you already use OpenTelemetry, you can send logs to [Sentry's OTLP](/concepts/otlp/) logs endpoint from any [OpenTelemetry SDK](https://opentelemetry.io/docs/languages/) or from the [OpenTelemetry Collector](/concepts/otlp/forwarding/pipelines/collector/).
+
+### Log Drains and Forwarders
+
+[Drains](/product/drains/) and [forwarders](/concepts/otlp/forwarding/) send logs to Sentry without changing your application code. Drains use your hosting platform's built-in export, and forwarders run a pipeline you manage to collect logs from infrastructure or other sources where you can't install an SDK.
+
+- **Platform drains:** Vercel, Cloudflare Workers, Heroku, and Supabase.
+- **Forwarders:** the OpenTelemetry Collector, Vector, and Fluent Bit.
+
+Drains and forwarders don't send errors, so add the SDK to your application to capture those. Logs that arrive this way aren't always trace-connected. For example, Vercel build logs aren't by default.
+
+## How to Use Logs in Sentry
+
+### What Does Trace-Connected Logs Mean?
+
+Every log is automatically linked to the trace that was active when it was recorded. In practice, this gives you one flow instead of correlating timestamps across tools:
+
+1. Search your logs, for example `user.id:12345`.
+2. Open a log that looks relevant.
+3. Follow its trace link to the trace view, which shows every span, error, and other log from that request.
+4. Find the root cause.
+
+You can also go the other way. Search `trace_id:<id>` to see every log from one request.
+
+### Logs Explorer
+
+The [**Logs explorer**](/product/logs/) lets you search, filter, group, and chart your logs. Either try a full-text search, or filter down by an attribute on your logs, like `user.id`, `plan`, or `signup.method`. Every log links to the trace it was recorded in.
+
+Common ways to use it:
+
+- **Find what happened to one user.** Filter on their `user.id` to see every log their requests produced, including the status you were looking for, with a link to the trace.
+- **Count and chart a log.** Group failed signups by `reason` and chart them over time. A spike in one reason after a release shows up clearly.
+- **Jump to the rest of the story.** From any log, follow the trace to connected events, such as errors, metrics, or Session Replays.
+
+### Logs in the Trace View
+
+The Trace view shows you every operation and its timing in a request, presented as a waterfall timeline. If there were any errors, you’ll see them attached to the span that triggered them here. On the same page in the next tab is a chronological view of the logs for that request.
+
+### Dashboards and Alerts
+
+You can build [dashboard widgets](/product/dashboards/widget-builder/) and [monitors](/product/monitors-and-alerts/monitors/) on log queries. However, before you do, think about how long the log will stay the way it is.
+
+Logs are easy to change. Many are temporary, messages that get reworded in code review, and whole levels get dropped to cut costs. None of that matters while you're debugging, but it matters a lot if a dashboard is counting them. If you stop sending `info` logs in production, every chart built on them goes flat.
+
+Alerts on logs can make sense when a metric isn't an option, such as when you forward platform logs through a [log drain](/product/drains/).
+
+If a count is a number your team will watch over time, send it as a [metric](/product/metrics/) instead, and keep using the log to find out why the number moved.
+
+### Controlling What You Send, Sampling, and Retention
+
+You decide what leaves your app, before anything is sent. [`beforeSendLog`](/platforms/javascript/logs/#filter-logs) sees every log and drops it when you return `null`:
+
+```js
+Sentry.init({
+  beforeSendLog: (log) => {
+    if (log.level === "debug") return null;
+    return log;
+  },
+});
+```
+
+You can filter on more than the level. Stable event names make it easy to drop whole categories of logs, such as health checks, while keeping everything else. You can also return a modified log instead of `null`, for example to redact a value before it's sent.
+
+```js
+Sentry.init({
+  beforeSendLog: (log) => {
+    if (log.level === "debug") return null;
+    if (log.message.startsWith("health.check")) return null;
+    return log;
+  },
+});
+```
+
+You can also filter on the Sentry side with inbound filters, in your project's settings. For logs, the Log Message filter drops logs that match a pattern, and the Releases filter drops logs from specific release versions. Where you can, filter in the SDK instead, so logs you don't want are never sent.
+
+Filtering what you send is separate from filtering what you see. To narrow down logs you've already sent, use search and attribute filters in the Logs explorer.
+
+If you already log through a library like [Pino](/platforms/javascript/guides/node/configuration/integrations/pino/) or `console`, the integrations take a list of levels, so you can forward only the levels you debug with.
+
+Sentry Logs aren't sampled by default, so to control volume, you can leverage filtering before logs leave your app. For example, you can keep failures and outcome logs, but trim routine ones.
+
+If you sample high-volume routine logs, do it deliberately inside `beforeSendLog`, and never sample failures or outcome logs, since you can't count or find a request you've sampled away. For a full strategy across errors, traces, replays, and logs, check out our [sampling strategy guide](https://blog.sentry.io/sampling-strategy-sentry/).
+
+Logs are retained for 30 days, with longer retention available to Enterprise customers. If you need them longer, such as for compliance, you can also keep an archive elsewhere. See [Data Retention Periods](/security-legal-pii/security/data-retention-periods/) for details. From the Logs explorer you can also export up to 10,000 log lines as CSV or JSONL.
+
+### Protecting Sensitive Data
+
+Before you log something, ask what the impact would be if the wrong person gained access to it. Log the minimum you need to debug and operate your application. Never dump full objects; always specify known keys explicitly.
+
+- **Prefer opaque IDs** over email addresses or full names. Decide what `setUser()` sends. An ID you can look up is usually enough.
+- **Keep context clean.** Be careful to only add items to the context that you want to apply to all logs moving forward. Never add event-specific information.
+- **Know your regulations.** Other personal information may be regulated depending on jurisdiction, including under PCI, GDPR, CCPA, and HIPAA.
+- **Scrub on the way in.** [Server-side data scrubbing](/security-legal-pii/scrubbing/server-side-scrubbing/) can help protect against common PII and password pitfalls, and you can use `beforeSendLog` to filter sensitive values in the SDK. See [Scrubbing Sensitive Data](/platforms/javascript/data-management/sensitive-data/) for details.
+
+## What should I be logging?
+
+Start by inserting a few targeted logs around critical flows in your application, like signup and checkout flows. Some logs you can add preemptively with relevant context that will likely remain long-term; others you will add only temporarily while investigating an issue, or testing a new feature.
+
+Collect useful context as your code runs, then emit a log at each meaningful milestone. Always emit a final outcome log on both the success and the failure path, so every attempt leaves a record of how it ended.
+
+### Wide Events (Canonical Log Lines)
+
+Instead of scattering many thin logs through a request, collect context as your code runs and emit **one rich log per operation**. This pattern is sometimes called a canonical log line. Everything you need to understand the operation is in one entry, so you don't have to stitch lines together at query time.
+
+```js
+// Scattered thin logs: hard to correlate
+Sentry.logger.info("checkout.started");
+Sentry.logger.info("cart.validated");
+Sentry.logger.info("payment.processed");
+
+// One wide event with full context
+Sentry.logger.info("checkout.completed", {
+  "order.id": order.id,
+  "order.item_count": cart.items.length,
+  "payment.method": "card",
+  "checkout.result": "succeeded",
+});
+```
+
+Emit the wide event on both the success and the failure path, so every attempt leaves one complete record.
+
+### Important Runtime Decisions
+
+Whenever your code makes a decision, you should be able to use logs to explain why that decision was made, and how it impacted the user.
+
+Consider, not all of your users have exactly the same experience; mobile users are often served a unique layout, and features are often gated behind different plans, roles, and feature flags.
+
+```js
+Sentry.setAttributes({
+  "flag.name": "checkout_v2",
+  "flag.reason": "rollout_percentage",
+  "flag.enabled": true,
+});
+
+// later, when the user completes checkout
+Sentry.logger.info("checkout.completed", {
+  "order.id": order.id,
+  "order.item_count": cart.items.length,
+  "payment.method": "card",
+  result: "success",
+});
+```
+
+### Whether a Feature or Algorithm Is Behaving as Expected
+
+When a feature runs several steps, record the intermediate outcomes so you can see where a process breaks down and why. For an import from an external service, log how much work you received when it starts, then log a flat breakdown of how it resolved when it finishes: how many entries were imported, and how many were skipped for each reason. Each skip reason becomes its own field, so you can chart a spike in one reason on its own.
+
+### Audit and Access Events
+
+Log creates, updates, deletes, access, and permission changes. These logs answer "Who changed this?", "When did it happen?", and "Was this action expected?" When a user asks where their team's dashboard went, an audit log can show that a teammate deleted it days earlier, so you can restore it and explain exactly what happened. Some standards, such as HIPAA, also require logging access and permissions.
+
+### Context Around Errors and Failures
+
+For an exception, capture an error rather than writing a log, so you get Issue grouping and triage workflows. Not every failure should become an error, though. If you rely on a flaky upstream API and retry up to _N_ times, raise an error when you reach _N_, and log each earlier attempt. Useful context to log:
+
+- The retry count or attempt number.
+- Status codes, error codes, or other non-sensitive details from upstream services.
+- Non-sensitive request and response attributes that help explain the failure.
+- Runtime state relevant to the failure, such as feature flags or configuration.
+
+### What to Leave Out
+
+- **Every function call or line of code.** Tracing and profiling handle this better.
+- **Sensitive information.** See Protecting Sensitive Data above.
+- **Large blobs with no specific purpose.** Full LLM prompts and responses or whole webhook bodies can carry personal data, tokens, or secrets, and logging products charge by volume. Log the specific fields you need. For AI assistants, a purpose-built feature like [Conversations](/product/agents/conversations/) may be a better fit than logging entire conversations.
+- **Logs you already keep somewhere else.** You don't need to move everything. Access logs, infrastructure and platform logs, compliance archives, and debug-level chatter don’t have to be sent to Sentry. At a minimum, send Sentry the application logs you'd reach for while debugging, so they are connected to the error, trace, and release that changed things.
+
+## How Logs Can Help You Debug
+
+Some of the hardest problems to debug don't throw an exception and don't slow anything down. Logs are the record of what your code decided, so they're where you look when a request "worked" but the result was wrong or unexpected. Here are a few scenarios where logs help you find out what _really_ happened.
+
+### Debug a Problem for One User
+
+A single customer's complaint is hard to address if you don’t know their request. For example:
+
+1. A user emails support: they signed up with their email address and never got a verification email.
+2. You filter the Logs explorer on their `user.id`. The `user.signup` log already carries their signup method and plan from shared context.
+3. Sending the email is a separate event with its own outcome, so it has its own log, `email.verification_sent`. It shows `email.status: deferred`.
+
+A trace could have told you the same thing, but traces are sampled, and this user's trace was probably dropped. Their logs weren't.
+
+### Catch Failures That Never Throw an Error
+
+The quietest failures return a 200 and look healthy. For example:
+
+1. A user tells support that after importing their data from a third-party service, a lot of their entries are missing.
+2. There is no exception and the import request succeeded, so nothing shows up in Issues.
+3. A trace shows the import ran to completion with normal timing and nothing off-path.
+4. The log written when the import finished shows what happened: `import.entries_received` was high, but `import.imported` was much lower, and most of the difference sits in `import.skipped.unknown_grade`.
+
+The converter didn't recognize some of the grades in the source data, so it skipped those entries. To the code, skipping an entry it can't convert is a handled case, so the import finished and returned a 200.
+
+You could record the counts as span attributes, but traces can be sampled, and the request a customer complains about may be the one that was sampled out. A span attribute helps you read a trace you've already found. It can't help you find one.
+
+A log tells you the _why_ for one user. To see how many users are affected, chart the same fields across every import. Because each skip reason is its own field, a spike in `import.skipped.unknown_grade` stands out on its own. If the skip rate is a number your team will watch over time, send it as a metric too.
+
+### Find What Changed After a Release
+
+When something breaks after a deploy, you want the failure reasons, not just a count. For example:
+
+1. After this morning's release, a few people tell you they can't get past the signup form.
+2. Every signup attempt writes the same `user.signup` log, once, whether it worked or not. A failed attempt gets `outcome: "failed"`, the `warn` level, and a `reason`.
+3. You group by `reason` and chart it over time. `captcha_failed` jumps right after the release, while `email_taken` stays flat.
+
+Because that log is always emitted, you can count it instead of adding a metric. If the failure rate is a number your team watches, count it as a metric too, and use the log to find the rows behind any spike.
+
+### Work Out Who Changed What
+
+Audit logs answer support questions that nothing else records. For example:
+
+1. A user writes in: where did my team's weekly dashboard go?
+2. Your application logs creates, updates, and deletes, so you search for the delete event.
+3. The log shows that another member of their team deleted the dashboard a few days earlier.
+4. You restore it, tell the user exactly what happened, and know your application didn't remove it on its own.
+
+**Get started with logs today by** [**setting them up in your SDK**](/platforms/javascript/logs/). Every Sentry plan has [5GB of logs per month](/pricing/#logs-pricing).
+
+For tips on how to structure your logs for faster debugging, check out our guide: [Adopt structured logging for faster debugging](https://sentry.io/cookbook/structure-your-logs/).
