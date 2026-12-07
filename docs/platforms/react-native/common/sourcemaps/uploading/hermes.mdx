@@ -143,14 +143,14 @@ export SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 Upload the bundle and source map to Sentry:
 
 ```bash {tabTitle:Android} {mdExpandTabs}
-npx sentry@4 sourcemap upload \
+npx sentry@^4.7.0 sourcemap upload \
   --ext .bundle \
   --strip-prefix /path/to/project/root \
   'index.android.bundle*'
 ```
 
 ```bash {tabTitle:iOS}
-npx sentry@4 sourcemap upload \
+npx sentry@^4.7.0 sourcemap upload \
   --ext .jsbundle \
   --strip-prefix /path/to/project/root \
   'main.jsbundle*'
@@ -159,6 +159,12 @@ npx sentry@4 sourcemap upload \
 - `--ext` is needed because Sentry CLI only looks for `.js`, `.cjs`, and `.mjs` files by default.
 - The quoted pattern limits the upload to the bundle and its source map in the current directory, so bundles left in build folders such as `android/app/build` aren't uploaded.
 - The Hermes bytecode bundle can't hold a debug ID, so Sentry CLI uses the one that `copy-debugid.js` wrote into the source map. It doesn't change the bundle on disk.
+
+<Alert>
+
+Use Sentry CLI 4.7.0 or later. It uploads the Hermes bytecode bundle as a file with a size of 0 bytes. This is expected and doesn't affect source map resolution. Earlier 4.x versions upload the bytecode itself, and Sentry can't symbolicate Hermes frames with it.
+
+</Alert>
 
 ## Troubleshooting
 
