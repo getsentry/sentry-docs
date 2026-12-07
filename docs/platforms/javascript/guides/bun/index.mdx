@@ -95,15 +95,7 @@ bun --preload ./instrument.js dist/app.js
 
 #### Unhandled Promise Rejections
 
-Errors from unhandled promise rejections don't get the data of the request they happened in. For example, they miss the request's tags, user, and trace ID, so they don't show up in the request's trace. This happens because Bun doesn't keep the `AsyncLocalStorage` context of a promise when it calls `unhandledRejection` handlers. Follow [this Bun issue](https://github.com/oven-sh/bun/issues/40223) for updates.
-
-Errors that you catch, and errors that Sentry captures in your request handlers, aren't affected. To keep the request's data for a rejection, catch it and capture it yourself:
-
-```javascript
-doWork().catch((error) => {
-  Sentry.captureException(error);
-});
-```
+Errors from unhandled promise rejections miss the data of the request they happened in, such as its tags and trace ID. This is caused by a [bug in Bun](https://github.com/oven-sh/bun/issues/40223). Errors you capture with `Sentry.captureException()` aren't affected.
 
 ## Send Logs
 
