@@ -10,8 +10,8 @@ This allows Sentry to show a more complete stack trace, including file names and
 You can also use it to upload _source code_, which enables Sentry to display [source context](../../data-management/debug-files/source-context/)
 when viewing stack traces.
 
-While you can always run Sentry CLI from the command line manually, we've made it easier by including it in the `Sentry`
-NuGet package, and providing properties to enable it from your build.
+While you can always run Sentry CLI from the command line yourself, the `Sentry` NuGet package makes it easier:
+it provides properties to enable it from your build, and downloads the CLI the first time a build needs it.
 
 ## Authentication
 
@@ -44,7 +44,10 @@ However, we generally recommend the following:
         SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
   ```
 
-  You do not need to separately install Sentry CLI on your build server, as it is already provided by the Sentry NuGet package.
+  You don't need to install Sentry CLI on your build server. The first build that uploads files or creates a release
+  downloads it from `downloads.sentry-cdn.com` and caches it next to your NuGet packages. If your build server can't
+  reach that address, set [`SentryCLIDirectory`](#SentryCLIDirectory). Sentry CLI has no builds for 32-bit machines,
+  so builds on those skip uploads and release creation with a warning.
 
 - If building inside a **Docker container**, use a [BuildKit secret](https://docs.docker.com/build/building/secrets/) to pass the auth token securely.
   See [Building with Docker](#building-with-docker) below for a complete example.
@@ -60,7 +63,9 @@ For example, the organization slug is `example-org` and the project slug is `exa
 - `https://example-org.sentry.io/projects/example-project/?project=1234567`
 - `https://sentry.io/organizations/example-org/projects/example-project/?project=1234567`
 
-If you are self-hosting Sentry (rather than using sentry.io), then you will also need to provide the URL to your Sentry server.
+If you are self-hosting Sentry (rather than using sentry.io), then you will also need to provide the URL to your Sentry server,
+with the [`SentryUrl`](#SentryUrl) property. Sentry CLI doesn't use a `url` from a `.sentryclirc` file that also holds an auth token,
+unless that token is an [organization auth token](/account/auth-tokens/#organization-tokens).
 
 <Alert title="Tip">
 
@@ -173,7 +178,7 @@ Sentry will try to determine the release version automatically by checking the f
 1. The `SENTRY_RELEASE` environment variable, if set
 2. The `AssemblyInformationalVersionAttribute`, if defined
 3. The version of the entry assembly for the project
-4. The version that the bundled Sentry CLI suggests with `releases propose-version`
+4. The version that Sentry CLI suggests with `release propose-version`
 
 </SdkOption>
 
@@ -246,6 +251,16 @@ you do not need to upload them to Sentry separately. In other words, use _either
 
 </SdkOption>
 
+<SdkOption name="SentryCLIDirectory" type="string">
+
+The folder that holds the Sentry CLI binary for the build machine, such as `sentry-linux-x64` or `sentry-windows-x64.exe`.
+When it's set, the build uses the binary in that folder and doesn't download Sentry CLI.
+
+Set it when your build machine can't reach `downloads.sentry-cdn.com`, or your build mustn't download executables.
+The warning that a build shows when the download fails names the file and the Sentry CLI release to get it from.
+
+</SdkOption>
+
 <SdkOption name="UseSentryCLI" type="bool" defaultValue="true">
 
 Controls whether the Sentry CLI is enabled in your build.
@@ -256,18 +271,16 @@ Set to `false` to disable the Sentry CLI completely, ignoring the settings of ea
 
 <Alert title="Important">
 
-There are two more properties, `SentryAuthToken` and `SentryApiKey`, that are available for authentication.
-However we recommend that they are used only for simple testing, and not for production. If you decide to use
-them, be very careful that their values are not committed to source control or appear in build logs.
-A more secure approach is to set authentication via environment variable or `~/.sentryclirc` file,
+There is one more property, `SentryAuthToken`, that is available for authentication.
+However we recommend that it's used only for simple testing, and not for production. If you decide to use
+it, be very careful that its value is not committed to source control or appears in build logs.
+A more secure approach is to set authentication via environment variable or `~/.sentryclirc` file.
 
 </Alert>
 
 ## Uploading Debug Files Separately from the Build
 
-If you'd rather upload debug files in a separate pipeline step (for example, a release stage that runs after the build), leave `SentryUploadSymbols` and `SentryUploadSources` off and collect the files yourself. Then run `sentry-cli debug-files upload` on them later.
-
-The commands in this section are for Sentry CLI v3, the version that the `Sentry` NuGet package includes, which runs as `sentry-cli`. Sentry CLI v4 runs as `sentry`, and its `debug-files` commands take different options. To stay on v3, [pin the major version when you install it](https://cli.sentry.dev/migrating-from-v3/#where-v3-was-published), such as with `npm install -g @sentry/cli@3`.
+If you'd rather upload debug files in a separate pipeline step (for example, a release stage that runs after the build), leave `SentryUploadSymbols` and `SentryUploadSources` off and collect the files yourself. Then run `sentry debug-files upload` on them later. To run the commands in this section, [install the Sentry CLI](https://cli.sentry.dev/getting-started/).
 
 You don't need to filter files by extension. Sentry CLI reads each file's contents to find debug information, skips everything else, and looks inside `.zip` archives. You can upload a whole folder or a zipped artifact as-is.
 
@@ -294,26 +307,26 @@ Collect the debug files that match the binaries you ship. Trimming can rewrite a
 Sentry CLI reads source files from the paths recorded in your PDBs, so you must bundle sources on the machine that built the app. Run this as part of the build for each PDB you collect, and include the resulting `.src.zip` files in your artifact:
 
 ```shell
-sentry-cli debug-files bundle-sources -o path/to/symbols path/to/YourApp.pdb
+sentry debug-files bundle-sources path/to/YourApp.pdb --output path/to/symbols/YourApp.src.zip
 ```
 
-Without `-o`, Sentry CLI writes each bundle next to its PDB. On desktop, that's the folder you deploy, so your source code would ship with your app.
+The command takes one PDB, so run it once for each PDB. `--output` names the bundle file. Without it, Sentry CLI writes the bundle next to the PDB, as `YourApp.pdb.src.zip`. On desktop, that's the folder you deploy, so your source code would ship with your app.
 
-Pass each PDB by its path. On Windows, cmd and PowerShell pass a wildcard such as `*.pdb` through unexpanded, and Sentry CLI doesn't expand it either, so the command fails.
-
-If you build with `EmbedAllSources`, the sources are already inside the PDBs and you can skip this step. Use `EmbedAllSources` as well if your build maps source paths, for example with `ContinuousIntegrationBuild=true`. The PDBs then don't record where the files are, so Sentry CLI finds none and writes no bundle, without reporting an error. If you deploy PDBs with your app, the embedded sources ship with it too.
+If you build with `EmbedAllSources`, the sources are already inside the PDBs and you can skip this step. Use `EmbedAllSources` as well if your build maps source paths, for example with `ContinuousIntegrationBuild=true`. The PDBs then don't record where the files are, so Sentry CLI finds none, writes no bundle, and exits with an error. If you deploy PDBs with your app, the embedded sources ship with it too.
 
 ### Uploading
 
-Run the upload with Sentry CLI v3 installed and your auth token set, as described in [Authentication](#authentication):
+Run the upload with Sentry CLI installed and your auth token set, as described in [Authentication](#authentication):
 
 ```shell
-sentry-cli debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ symbols.zip
+sentry debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ symbols.zip
 ```
+
+On a CI server, the command waits up to five minutes for Sentry to process the files, and fails if any of them can't be processed. Pass `--no-wait` to finish as soon as Sentry has accepted the upload.
 
 <Alert>
 
-Sentry CLI retries some server errors, but not timeouts or dropped connections, so add a retry around this step in your CI system (for example, `retryCountOnTaskFailure` in Azure Pipelines).
+Running the upload again after a network error is safe, because Sentry skips files it already has. Add a retry around this step in your CI system (for example, `retryCountOnTaskFailure` in Azure Pipelines).
 
 </Alert>
 

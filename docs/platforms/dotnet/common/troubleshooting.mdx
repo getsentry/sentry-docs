@@ -101,6 +101,20 @@ will not be sent to Sentry. If Sentry cannot locate symbols, then it cannot perf
 This means that for some types of projects (depending on configuration), you may not see filenames and line numbers
 to help you locate the source of an exception.
 
+## Could not download the Sentry CLI
+
+The following warning may appear in your build output:
+
+> Could not download the Sentry CLI. Skipping Sentry uploads and release creation.
+
+The build still succeeds, but it doesn't upload debug files or create a release. The `Sentry` NuGet package downloads
+Sentry CLI from `downloads.sentry-cdn.com` the first time a build needs it, and the build machine couldn't reach that address.
+To build without downloading it, get the file that the warning names, put it in a folder, and set
+[`SentryCLIDirectory`](../configuration/msbuild/#SentryCLIDirectory) to that folder.
+
+If the warning says there is no Sentry CLI for your build machine instead, the machine is 32-bit. Sentry CLI has no builds
+for 32-bit machines, so build on a 64-bit machine to upload debug files.
+
 ## Detected package version outside of dependency constraint
 
 In .NET for Android applications the Sentry SDK needs to make use of a limited number of Android APIs that form part of the operating system. Implicitly, Sentry depends on [various Java packages](https://github.com/getsentry/sentry-dotnet/blob/ebc1115d6c928ff56244afa3a1ce1d79b078fbf4/src/Sentry.Bindings.Android/Sentry.Bindings.Android.csproj#L45-L56) then.
