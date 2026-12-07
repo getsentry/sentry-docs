@@ -2,7 +2,7 @@
 title: Spans
 description: Span creation, sampling, filtering, buffering, and wire format for the span-first tracing model.
 spec_id: sdk/telemetry/spans
-spec_version: 1.2.0
+spec_version: 1.2.1
 spec_status: stable
 spec_depends_on:
   - id: sdk/foundations/transport/envelopes
@@ -12,6 +12,9 @@ spec_depends_on:
   - id: sdk/foundations/trace-propagation/dynamic-sampling-context
     version: ">=1.4.0"
 spec_changelog:
+  - version: 1.2.1
+    date: 2026-12-07
+    summary: Clarified that spans started with an ignored child span as `parentSpan` are reparented to its nearest non-ignored ancestor
   - version: 1.2.0
     date: 2026-10-19
     summary: Require DSC spec 1.4.0 so span envelopes always have a trace envelope header, even for incoming traces without baggage
@@ -283,6 +286,7 @@ If both options mentioned above are not feasible to be implemented in certain SD
 2. Patterns **MUST** apply to all spans, including segment spans.
    - If a pattern matches a segment span, the span and all its children **MUST** be ignored.
    - If a pattern matches a child span, the child **MUST** be ignored but its children **MUST** be attempted to be reparented to the ignored span's parent.
+     - This **MUST** also apply when the ignored child span is passed explicitly via `parentSpan`. The new span **MUST** be parented to the ignored span's nearest non-ignored ancestor, not to the currently active span.
 3. If a span is ignored, the SDK **MUST** record a client report with the `ignored` discard reason and `span` category.
    - For each ignored child span, emit one outcome per span.
    - For each ignored segment span, emit one outcome for the segment and one per child span.
