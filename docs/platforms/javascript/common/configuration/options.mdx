@@ -42,6 +42,14 @@ It is also used for features like <PlatformLink to="/configuration/options/#stri
 
 Turns debug mode on or off. If debug is enabled SDK will attempt to print out useful debugging information about what the SDK is doing.
 
+<PlatformCategorySection supported={["server", "serverless"]}>
+<PlatformSection notSupported={["javascript.bun", "javascript.deno", "javascript.elysia"]}>
+
+In Node.js-based SDKs and on Cloudflare, you can also turn on debug mode with the `SENTRY_DEBUG` environment variable. A `debug` value passed to `init` takes precedence.
+
+</PlatformSection>
+</PlatformCategorySection>
+
 </SdkOption>
 
 <SdkOption name="release" type='string' envVar="SENTRY_RELEASE">
@@ -96,6 +104,12 @@ Environments tell you where an error occurred, whether that's in your production
 Sentry automatically creates an environment when it receives an event with the environment parameter set.
 
 Environments are case-sensitive. The environment name can't contain newlines, spaces or forward slashes, can't be the string "None", or exceed 64 characters. You can't delete environments, but you can hide them.
+
+</SdkOption>
+
+<SdkOption name="dist" type='string'>
+
+Sets the distribution of the application. Use distributions to tell apart build or deployment variants of the same release.
 
 </SdkOption>
 
@@ -215,6 +229,24 @@ Some headers, cookies, and query parameters identify a user without being creden
 
 </SdkOption>
 
+<PlatformSection supported={["javascript.remix"]}>
+
+<SdkOption name="captureActionFormDataKeys" type='Record<string, string | boolean>' categorySupported={['server']}>
+
+Controls which `action` form data fields the SDK captures and attaches to spans. Set a field to `true` to capture it, or to a string to report it under a different name. For example, `{ username: 'user' }` reports `username` as `user`.
+
+Setting this option captures the listed fields even if `dataCollection.httpBodies` doesn't include `"incomingRequest"`. Without it, the SDK captures all form fields when `dataCollection.httpBodies` includes `"incomingRequest"`, which is the default. Either way, values with a sensitive-looking field name, such as `password` or `token`, are replaced with `[Filtered]`.
+
+```javascript
+Sentry.init({
+  captureActionFormDataKeys: { username: true, email: "user_email" },
+});
+```
+
+</SdkOption>
+
+</PlatformSection>
+
 <SdkOption name="maxBreadcrumbs" type='number' defaultValue="100">
 
 This variable controls the total amount of breadcrumbs that should be captured. You should be aware that Sentry has a [maximum payload size](https://develop.sentry.dev/sdk/data-model/envelopes/#size-limits) and any events exceeding that payload size will be dropped.
@@ -239,7 +271,51 @@ This option can be used to supply a server name. When provided, the name of the 
 
 Most SDKs will attempt to auto-discover this value.
 
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.deno"]}>
+
+If you don't set it, the SDK reads the `SENTRY_NAME` environment variable and falls back to the hostname of the machine.
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.cloudflare"]}>
+
+If you don't set it, the SDK uses the `SENTRY_NAME` variable of `env`. When you build with the <PlatformLink to="/install/vite-plugin/">Sentry Vite plugin</PlatformLink>, it falls back to the `name` in your wrangler config.
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.deno"]}>
+
+If you don't set it, the SDK uses the hostname of the machine.
+
+</PlatformSection>
+
 </SdkOption>
+
+<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.elysia"]}>
+
+<SdkOption name="includeServerName" type='boolean' defaultValue='true' categorySupported={['server', 'serverless']}>
+
+Set this option to `false` to stop the SDK from detecting the [`serverName`](#serverName) automatically. This is useful in CLI apps, where the hostname might be considered personal data. A `serverName` you set explicitly is also dropped.
+
+</SdkOption>
+
+<SdkOption name="clientReportFlushInterval" type='number' defaultValue='60000' categorySupported={['server', 'serverless']}>
+
+How often, in milliseconds, the SDK sends pending client reports. See [`sendClientReports`](#sendClientReports).
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.deno"]}>
+
+<SdkOption name="onFatalError" type='(error: Error) => void' categorySupported={['server', 'serverless']}>
+
+Called when an uncaught exception would make the process exit. The SDK captures the error first. By default, the SDK then logs the error and exits the process. If you pass a callback, the SDK calls it instead, and your callback decides whether to exit.
+
+</SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="initialScope" type="CaptureContext">
   <PlatformSection supported={["javascript.electron"]}>
@@ -288,6 +364,38 @@ This is the maximum number of properties or entries that will be included in any
 
 </SdkOption>
 
+<PlatformSection notSupported={["javascript.bun", "javascript.deno", "javascript.electron", "javascript.elysia"]}>
+
+<SdkOption name="spotlight" type='boolean | string' envVar='SENTRY_SPOTLIGHT'>
+
+Send a copy of every event to Sentry Local (Spotlight), a local server you start with [`sentry local`](https://cli.sentry.dev/commands/local/). Set it to `true` to use the default URL, `http://localhost:8969/stream`, or pass the server's URL as a string.
+
+<PlatformCategorySection supported={["server", "serverless"]}>
+
+On the server, the SDK also reads the `SENTRY_SPOTLIGHT` environment variable, which can be `true`, `false`, or a URL. `sentry local run -- <your dev command>` sets it for you, so leave this option unset or set it to `true`. Setting the option to `false` turns Spotlight off, even if the environment variable is set.
+
+</PlatformCategorySection>
+
+Only turn on this option during development, not in production.
+
+</SdkOption>
+
+</PlatformSection>
+
+<SdkOption name="cdnBaseUrl" type='string' defaultValue='https://browser.sentry-cdn.com' categorySupported={['browser']}>
+
+The base URL that <PlatformLink to="/configuration/apis/#lazyLoadIntegration">`lazyLoadIntegration`</PlatformLink> loads integration bundles from.
+
+</SdkOption>
+
+<SdkOption name="skipBrowserExtensionCheck" type='boolean' defaultValue='false' categorySupported={['browser']}>
+
+By default, the SDK doesn't initialize and logs a warning if `Sentry.init` is called in a browser extension, because browser extensions need a different setup. Set this option to `true` to skip the check if the SDK wrongly detects your app as a browser extension.
+
+See <PlatformLink to="/best-practices/shared-environments/" fallbackPlatform="javascript">Shared Environments</PlatformLink> for how to set up Sentry in a browser extension.
+
+</SdkOption>
+
 <SdkOption name="enabled" type='boolean' defaultValue='true'>
 
 Specifies whether this SDK should send events to Sentry. Setting this to `enabled: false` doesn't prevent all overhead from Sentry instrumentation. To disable Sentry completely, depending on environment, call `Sentry.init` conditionally.
@@ -300,17 +408,25 @@ Set this option to `false` to disable sending of client reports. Client reports 
 
 </SdkOption>
 
+<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.elysia"]}>
+
 <SdkOption name="includeLocalVariables" type='boolean' defaultValue='false'  categorySupported={['server', 'serverless']}>
+
+<PlatformSection supported={["javascript.hono"]}>
+  **Note:** On Hono, this option only applies when Hono runs on Node.js.
+</PlatformSection>
 
 Set this option to `true` to add stack local variables to stack traces.
 
-<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.effect", "javascript.elysia", "javascript.firebase", "javascript.nitro"]}>
+<PlatformSection notSupported={["javascript.effect", "javascript.firebase", "javascript.nitro"]}>
 
 For more advanced configuration options, see the documentation on the <PlatformLink to="/configuration/integrations/localvariables/">Local Variables integration options</PlatformLink>.
 
 </PlatformSection>
 
 </SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="integrations" type='Array<Integration> | (integrations: Array<Integration>) => Array<Integration>' defaultValue='[]'>
 
@@ -336,6 +452,12 @@ See <PlatformLink to="/configuration/integrations/#modifying-default-integration
 
 This function is called with a breadcrumb object before the breadcrumb is added to the scope. When nothing is returned from the function, the breadcrumb is dropped. To pass the breadcrumb through, return the first argument, which contains the breadcrumb object.
 The callback gets a second argument (called a "hint") which contains the original object from which the breadcrumb was created to further customize what the breadcrumb should look like.
+
+</SdkOption>
+
+<SdkOption name="stackParser" type='StackParser | StackLineParser[]'>
+
+A stack parser implementation, or an array of stack line parsers. The SDK sets a default stack parser for every supported platform, so you only need this option for custom stack trace formats.
 
 </SdkOption>
 
@@ -442,11 +564,19 @@ Check out the [Offline Support](/platforms/javascript/guides/electron/features/o
 
 </SdkOption>
 
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.deno"]}>
+
 <SdkOption name="shutdownTimeout" type='number' defaultValue='2000' categorySupported={['server', 'serverless']}>
+
+<PlatformSection supported={["javascript.hono"]}>
+  **Note:** On Hono, this option only applies when Hono runs on Node.js or Bun.
+</PlatformSection>
 
 Controls how many milliseconds to wait before shutting down. Sentry SDKs send events from a background queue. This queue is given a certain amount to drain pending events. The default is `2000` milliseconds (two seconds). Setting this value too low may cause problems for sending events from command line applications. Setting the value too high will cause the application to block for a long time for users experiencing network connectivity problems.
 
 </SdkOption>
+
+</PlatformSection>
 
 <PlatformSection supported={['javascript.electron']}>
 <SdkOption name="ipcMode" type="'IPCMode.Classic' | 'IPCMode.Protocol' | 'IPCMode.Both'" defaultValue="'IPCMode.Both'">
@@ -557,6 +687,18 @@ Available options:
 
 </SdkOption>
 
+<PlatformSection supported={["javascript.nuxt"]}>
+
+<SdkOption name="enableNitroErrorHandler" type='boolean' defaultValue='true' categorySupported={['server']}>
+
+Controls whether the SDK captures errors from the Nitro `error` hook. The SDK sends these errors to Sentry with additional data, such as the transaction name and the Nitro error context.
+
+Keep this option enabled unless you want to capture Nitro errors with your own error handler. Set this option in `sentry.server.config.ts`.
+
+</SdkOption>
+
+</PlatformSection>
+
 <PlatformSection supported={["javascript.vue", "javascript.nuxt"]}>
 
 <SdkOption name="attachProps" type='boolean' defaultValue='true' categorySupported={['browser']}>
@@ -564,6 +706,8 @@ Available options:
 When enabled, all props of the Vue component where the error was thrown in are attached to the event.
 
 </SdkOption>
+
+<PlatformSection supported={["javascript.vue"]}>
 
 <SdkOption name="attachErrorHandler" type='boolean' defaultValue='true' categorySupported={['browser']}>
   By default, the SDK attaches a [Vue error handler](https://vuejs.org/api/application.html#app-config-errorhandler)
@@ -574,6 +718,8 @@ Usually, this option should stay enabled, unless you want to set up Sentry error
 For example, the Sentry Nuxt SDK does not attach an error handler as it's capturing errors through the error hooks provided by Nuxt.
 
 </SdkOption>
+
+</PlatformSection>
 
 </PlatformSection>
 
@@ -727,6 +873,39 @@ If the organization IDs do not match, the SDK will start a new trace instead of 
 This is useful to prevent traces of unknown third-party services from being continued in your application.
 
 </SdkOption>
+
+<SdkOption name="parentSpanIsAlwaysRootSpan" type='boolean'>
+
+If set to `true`, new spans always become children of the active root span instead of the active span. This avoids wrong parent-child relationships in environments where the SDK can't reliably isolate async contexts, for example with nested `startSpan()` calls in the browser.
+
+Defaults to `true` in the browser and to `false` on the server.
+
+</SdkOption>
+
+<SdkOption name="routeProvider" type='RouteProvider' availableSince='11.3.0' categorySupported={['browser']}>
+
+Resolves URLs to low-cardinality route names, for example `/users/42` to `/users/:id`. The SDK uses these names for spans.
+
+Framework SDKs set this for you. Set it yourself to name routes of a router that the SDK has no integration for. A `RouteProvider` has two methods:
+
+- `resolveRoute(url)`: Returns the path template for the given URL, or `undefined` if the URL matches no known route.
+- `resolveCurrentRoute()`: Returns the path template of the route the app is on, or `undefined`.
+
+If your router uses the browser's address bar (not a memory or hash router), `Sentry.createUrlRouteProvider(resolveRoute)` builds a provider from a single `resolveRoute` function. To replace the provider after `init`, call `Sentry.setRouteProvider()`. Prefer the option where you can: the SDK names the pageload span during setup, so a provider set later can only rename it afterward.
+
+</SdkOption>
+
+<PlatformSection supported={['javascript.aws-lambda']}>
+
+<SdkOption name="ignoreStaticAssets" type='boolean' defaultValue='true' availableSince='11.13.0'>
+
+Controls whether the SDK skips spans for `GET` invocations that request common static assets, such as `favicon.ico`, `robots.txt`, `.js` files, or images. Set this option to `false` to keep these spans.
+
+The SDK always skips spans for CORS preflight (`OPTIONS`) and `HEAD` invocations.
+
+</SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="beforeSendSpan" type='(span: StreamedSpanJSON) => StreamedSpanJSON'>
 
@@ -883,6 +1062,14 @@ Controls how spans are sent to Sentry:
   defaults to `'stream'` since version `8.0.0`.
 </PlatformSection>
 
+<PlatformCategorySection supported={["server", "serverless"]}>
+<PlatformSection notSupported={["javascript.bun", "javascript.deno", "javascript.elysia"]}>
+
+In Node.js-based SDKs and on Cloudflare, you can also set the trace lifecycle with the `SENTRY_TRACE_LIFECYCLE` environment variable (`stream` or `static`). A `traceLifecycle` value passed to `init` takes precedence.
+
+</PlatformSection>
+</PlatformCategorySection>
+
 To opt out of span streaming, set `traceLifecycle: 'static'`. If you use `beforeSendSpan`, wrap it with `Sentry.withStaticSpan()` to receive the `SpanJSON` format:
 
 ```javascript
@@ -939,9 +1126,13 @@ Do not set this option if you use your own OpenTelemetry setup. Instead, add `Se
 
 </PlatformSection>
 
-<PlatformSection supported={["javascript.node"]}>
+<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.elysia"]}>
 
-<SdkOption name="enableRuntimeChannelInjection" type="boolean" defaultValue="true" availableSince="11.0.0">
+<SdkOption name="enableRuntimeChannelInjection" type="boolean" defaultValue="true" availableSince="11.0.0" categorySupported={['server', 'serverless']}>
+
+<PlatformSection supported={["javascript.hono"]}>
+  **Note:** On Hono, this option only applies when Hono runs on Node.js or Deno.
+</PlatformSection>
 
 Controls whether the SDK installs runtime hooks that instrument supported dependencies as they load. Set this to `false` if all required instrumentation is handled at build time.
 
@@ -958,7 +1149,9 @@ Controls whether the SDK installs runtime hooks that instrument supported depend
 
 <Alert>
   On SDK versions below `10.71.0`, logs are opt-in. Set `enableLogs: true` in
-  your `Sentry.init` to send them.
+  your `Sentry.init` to send them. SDK version 11 removed the `enableLogs`
+  option: the SDK sends logs whenever you use `Sentry.logger` or a logging
+  integration.
 </Alert>
 
 <SdkOption name="beforeSendLog" type='(log: Log) => Log | null'>
@@ -999,7 +1192,15 @@ The sample rate for replays that are recorded when an error happens. This type o
 
 </PlatformCategorySection>
 
+<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.elysia"]}>
+
 ## Profiling Options
+
+<PlatformSection supported={["javascript.hono"]}>
+  **Note:** On Hono, the profiling options only apply when Hono runs on Node.js.
+</PlatformSection>
+
+</PlatformSection>
 
 <PlatformSection supported={["javascript.electron"]}>
 
@@ -1022,7 +1223,7 @@ Determines how profiling sessions are controlled. It has two modes:
 
 </PlatformSection>
 
-<PlatformSection notSupported={["javascript.electron"]}>
+<PlatformSection notSupported={["javascript.electron", "javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.elysia"]}>
 
 <SdkOption name="profileSessionSampleRate" type='number' availableSince="10.27.0" defaultValue="0">
 
