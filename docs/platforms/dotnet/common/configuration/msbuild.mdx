@@ -284,7 +284,7 @@ If you'd rather upload debug files in a separate pipeline step (for example, a r
 
 You don't need to filter files by extension. Sentry CLI reads each file's contents to find debug information, skips everything else, and looks inside `.zip` archives. You can upload a whole folder or a zipped artifact as-is.
 
-Without a filter, Sentry CLI uploads every debug file it finds. To upload the same file types as the MSBuild integration, pass the `-t` flags listed for your platform below. On Windows, macOS, and Linux without Native AOT, this leaves out the native libraries that come with the .NET runtime and other packages. With Native AOT, and on Android, iOS, and Mac Catalyst, those libraries have the same file type as your app's native code, so they're still uploaded. If your artifact includes [source bundles](#source-context), add `-t sourcebundle` too, or the filter leaves them out.
+Without a filter, Sentry CLI uploads every debug file it finds. To upload the same file types as the MSBuild integration, pass the `-t` flags listed for your platform below. On Windows, macOS, and Linux without Native AOT, this leaves out the native libraries that come with the .NET runtime and other packages. With Native AOT, and on Android, iOS, and Mac Catalyst, those libraries have the same file type as your app's native code, so they're still uploaded. The filter also leaves out [source bundles](#source-context), which you upload in a separate command, as described in [Uploading](#uploading).
 
 ### Which Files to Collect
 
@@ -323,6 +323,13 @@ sentry debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ symb
 ```
 
 On a CI server, the command waits up to five minutes for Sentry to process the files, and fails if any of them can't be processed. Pass `--no-wait` to finish as soon as Sentry has accepted the upload.
+
+If your artifact includes source bundles, upload them in a second command, after Sentry has processed your debug files. Your app's PDBs contain a source file that the SDK generates, so Sentry counts them as having sources. A PDB that Sentry processes after its source bundle replaces the bundle, and your stack traces lose their source context. Pass the `-t` flags for your platform and `--wait` to the first command:
+
+```shell
+sentry debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ --wait -t pdb -t portablepdb symbols.zip
+sentry debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ -t sourcebundle symbols.zip
+```
 
 <Alert>
 
