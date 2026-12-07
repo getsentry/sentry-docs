@@ -17,7 +17,7 @@ Each integration sends the entries its logging framework passes to it:
 
 - The Serilog sink gets entries at the logger's minimum level, which is `Information` unless you change it.
 - The NLog target gets the levels of the rules that write to it, and sends those at `Info` or higher. Set `MinimumLogLevel` on the target to change that level.
-- The log4net appender gets entries at its `threshold`.
+- The log4net appender gets entries at its `threshold`. From version 7.2.0, set `MinimumLogLevel` on the appender to send only higher levels as logs.
 - `Logging.AddSentry()` gets the levels from the `Logging` configuration, which default to `Information`.
 
 Logs carry whatever the app writes at those levels. Debug and Information lines can hold personal data, such as customer email addresses, that 6.x didn't send to Sentry as logs. Check what those levels contain before you upgrade.
@@ -36,8 +36,9 @@ To drop every log and keep sending errors and breadcrumbs, return `null` from `S
 
 - For `ILogger`, turn off the `Sentry` logging provider, as shown below.
 - For NLog, set [`minimumLogLevel`](/platforms/dotnet/guides/nlog/logs/#minimumloglevel) to `Off` on the target.
+- For log4net, set [`MinimumLogLevel`](/platforms/dotnet/guides/log4net/logs/#minimumloglevel) to `OFF` on the appender (available from version 7.2.0).
 
-The Serilog sink and the log4net appender have no such switch, so use the callback for those.
+The Serilog sink has no such switch, so use the callback for it.
 
 With the callback, return `null`:
 
