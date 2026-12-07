@@ -1,26 +1,24 @@
 ---
-title: Fix Issues Faster Using Errors, Logs, Traces, and Metrics Together
+title: Correlate Errors, Logs, Metrics, and Traces with a Trace ID
 sidebar_order: 40
 description: >-
-  How errors, spans, logs, metrics, profiles, replays, check-ins, and feedback
-  connect through a shared trace ID, and why a trace can have gaps.
+  How errors, logs, metrics, and traces connect through a shared trace ID, and
+  why a trace can have gaps.
 ---
 
 ## Overview
 
-Distributed tracing captures the timing and flow of requests and operations as they happen in an application, across the frontend, backend, or agents (using Sentry’s dedicated agent tracing capabilities). Data types that Sentry collects are connected via a common `trace_id`, and can be used together for debugging issues. For example, when an error happens, spans, logs, replays, and even profiling data can be used in combination to provide highly useful context for an agent or human to investigate that error.
+When errors, logs, and metrics live in separate places, you spend debugging time switching between data sources.
 
-- **Where the ID lives:** Errors store it as `contexts.trace.trace_id`; spans, logs, and metrics store it as `trace_id`.
-- **Finding a trace:** Search for `trace:<trace_id>` in Explore (errors, spans, logs, metrics), issue search, and replay search. Always pass a timestamp (`timestamp`, or `statsPeriod` / `start` and `end`) whose range includes when the trace happened, or the lookup returns nothing.
-- **Sampling only drops spans:** The trace sample rate only determines whether spans are sent. Errors, logs, metrics, replays, and feedback still record the `trace_id`, so a `trace:<trace_id>` search still finds them when the trace has no spans. Whether profiles survive depends on the profiling mode; see [Sampling and Other Considerations](#sampling-and-other-considerations).
-- **Errors without spans are normal:** Errors ignore trace sampling and are kept longer than spans. So with a 10% sample rate, about nine in ten errors belong to traces with no spans, and older errors can outlive their spans.
-- **Traces break at missing headers:** A trace splits in two when the `sentry-trace` and `baggage` headers don't reach the next service. That service starts a new trace with its own `trace_id`, so its errors, spans, and logs can't be joined to the caller's.
+Distributed tracing captures the timing and flow of requests and operations as they happen in an application, across the frontend, backend, or agents (using Sentry’s dedicated agent tracing capabilities). Data types that Sentry collects are connected via a common `trace_id`, and can be used together for debugging issues. For example, when an error happens, spans, logs, and metrics can be used in combination to provide highly useful context for an agent or human to investigate that error.
 
-## Mental Model of Trace-Connectedness
+## How Traces Connect Your Data
 
 A trace is one end-to-end operation, such as a page load, an API request, or a background job, identified by a `trace_id`. Its spans are the timed units of work inside it, each with a `span_id` and a `parent_span_id` that nest them into the waterfall. Every piece of telemetry that carries the same `trace_id` belongs to the same operation: that's what "connected" means. For more on traces and spans, see [Tracing](/concepts/key-terms/tracing/).
 
 ## How Each Data Type Connects
+
+Errors store the trace ID as `contexts.trace.trace_id`; spans, logs, and metrics store it as `trace_id`.
 
 | Telemetry            | Links By                          | Exact Field(s)                                                                                    | Automatic?                                                | Setup and SDK Versions                                                                                                                                                                               |
 | -------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -50,7 +48,7 @@ Minimum SDK versions and defaults (such as whether logs are on by default) diffe
 
 ## How Context Propagates
 
-Trace context moves between services in two HTTP headers, `sentry-trace` and `baggage`, or in equivalent message metadata for queues. If anything between two services strips or doesn't forward them, such as a proxy, a load balancer, or a queue, the next service starts a new trace and the chain breaks. For the header formats, see [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/) and the [Trace Propagation spec](https://develop.sentry.dev/sdk/foundations/trace-propagation/).
+Trace context moves between services in two HTTP headers, `sentry-trace` and `baggage`, or in equivalent message metadata for queues. If anything between two services strips or doesn't forward them, such as a proxy, a load balancer, or a queue, the next service starts a new trace with its own `trace_id`, so its errors, spans, and logs can't be joined to the caller's. For the header formats, see [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/) and the [Trace Propagation spec](https://develop.sentry.dev/sdk/foundations/trace-propagation/).
 
 - `tracePropagationTargets` decides which outgoing requests get trace headers. The option name follows each SDK's conventions (`trace_propagation_targets` in Python, Ruby, PHP, and Godot; `TracePropagationTargets` in .NET, Go, and Unity). Browser JavaScript sends headers only to the same origin by default. Server and mobile SDKs send them to every outgoing request by default. For cross-origin browser requests, the backend must allow the headers in its CORS preflight response, or the browser blocks the request. See the [per-SDK trace propagation pages](/platform-redirect/?next=/tracing/trace-propagation/) (JavaScript, Python, Godot, and Laravel use [Distributed Tracing](/platform-redirect/?next=/tracing/distributed-tracing/); Elixir has no trace propagation page) and [Dealing with CORS Issues](/platforms/javascript/tracing/distributed-tracing/dealing-with-cors-issues/).
 - Async boundaries: For anything other than an instrumented HTTP call, such as a queue message, a background job, or a custom RPC, an integration has to pass the trace context, or your code does. That requires attaching the sentry-trace and baggage values when you send, and continuing the trace from them when you receive. Which queues and job frameworks have an integration differs per SDK; see your SDK's integrations page. For custom propagation, see your SDK's custom instrumentation page under trace propagation (for example, [Custom Trace Propagation](/platforms/python/tracing/distributed-tracing/custom-trace-propagation/) for Python) and the [queues module](/platform-redirect/?next=/tracing/instrumentation/queues-module/), which exists for JavaScript server runtimes and PHP.
@@ -60,7 +58,7 @@ Trace context moves between services in two HTTP headers, `sentry-trace` and `ba
 
 Sentry uses head-based sampling. The first SDK in a trace (the head) decides whether to keep the trace, and every downstream SDK inherits that decision. Downstream services don't re-roll, meaning a trace's spans are kept or dropped together. See [Sample Rates](/concepts/key-terms/sample-rates/), [Dynamic Sampling](/organization/dynamic-sampling/), and your SDK's [Configure Sampling](/platform-redirect/?next=/tracing/configure-sampling/) page, which covers how `tracesSampler` inherits the parent's decision.
 
-Trace sampling only applies to spans and the data that depends on them. Everything else carries the `trace_id` regardless:
+Trace sampling only applies to spans and the data that depends on them. Everything else carries the `trace_id` regardless, so a `trace:<trace_id>` search still finds it when the trace has no spans:
 
 | Telemetry            | Dropped When the Trace Isn't Sampled? | Notes                                                                                                              |
 | -------------------- | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -74,6 +72,8 @@ Trace sampling only applies to spans and the data that depends on them. Everythi
 | User feedback        | No                                    |                                                                                                                    |
 
 Profiles are a simplification in this table. In continuous profiling's `trace` lifecycle, the profiler only runs while a sampled root span is active, so an unsampled trace has no profile. Transaction-based profiling also needs a sampled transaction. In the `manual` lifecycle (the default in every SDK that documents `profileLifecycle` / `profile_lifecycle`), the profiler runs whenever you start it, and only the profile session sample rate applies. A manual-mode profile can exist for an unsampled trace, but without spans there's nothing to join it to that trace through. {/* TODO(reviewer): confirm the manual-lifecycle behavior and how such profiles relate to unsampled traces with the profiling team. */}
+
+Errors without spans are normal. Errors ignore trace sampling and are kept longer than spans. So with a 10% sample rate, about nine in ten errors belong to traces with no spans, and older errors can outlive their spans.
 
 ## Failure Modes and Diagnosis
 
@@ -209,7 +209,7 @@ What this means in practice:
 
 ### Time Windows
 
-Trace lookups search a time window. Without `timestamp`, `statsPeriod`, or `start` and `end`, a lookup for an older trace can come back empty even though the data exists. Always pass the timestamp of an event you already have.
+Search for `trace:<trace_id>` in Explore (errors, spans, logs, metrics), issue search, and replay search. Trace lookups search a time window. Without `timestamp`, `statsPeriod`, or `start` and `end`, a lookup for an older trace can come back empty even though the data exists. Always pass the timestamp of an event you already have.
 
 ## Related
 
