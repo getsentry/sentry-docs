@@ -4295,23 +4295,23 @@ const DEVELOPER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/dynamic-sampling/',
-    to: '/application-architecture/dynamic-sampling/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/dynamic-sampling/architecture/',
-    to: '/application-architecture/dynamic-sampling/architecture/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/dynamic-sampling/fidelity-and-biases/',
-    to: '/application-architecture/dynamic-sampling/biases/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/dynamic-sampling/biases/',
-    to: '/application-architecture/dynamic-sampling/biases/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/dynamic-sampling/the-big-picture/',
-    to: '/application-architecture/dynamic-sampling/the-big-picture/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/feedback-architecture/',
@@ -4412,31 +4412,55 @@ const DEVELOPER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/application/dynamic-sampling/',
-    to: '/application-architecture/dynamic-sampling/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/application/dynamic-sampling/the-big-picture/',
-    to: '/application-architecture/dynamic-sampling/the-big-picture/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/application/dynamic-sampling/fidelity-and-biases/',
-    to: '/application-architecture/dynamic-sampling/biases/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/application/dynamic-sampling/biases/',
-    to: '/application-architecture/dynamic-sampling/biases/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/application-architecture/dynamic-sampling/fidelity-and-biases/',
-    to: '/application-architecture/dynamic-sampling/biases/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/application/dynamic-sampling/architecture/',
-    to: '/application-architecture/dynamic-sampling/architecture/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/application/dynamic-sampling/outcomes/',
-    to: '/application-architecture/dynamic-sampling/outcomes/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
+  },
+  {
+    from: '/application-architecture/dynamic-sampling/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
+  },
+  {
+    from: '/application-architecture/dynamic-sampling/architecture/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
+  },
+  {
+    from: '/application-architecture/dynamic-sampling/biases/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
+  },
+  {
+    from: '/application-architecture/dynamic-sampling/extrapolation/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
+  },
+  {
+    from: '/application-architecture/dynamic-sampling/outcomes/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
+  },
+  {
+    from: '/application-architecture/dynamic-sampling/the-big-picture/',
+    to: 'https://docs.sentry.io/organization/dynamic-sampling/',
   },
   {
     from: '/application/feedback-architecture/',
