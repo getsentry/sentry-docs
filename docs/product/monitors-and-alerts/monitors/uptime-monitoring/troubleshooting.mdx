@@ -31,7 +31,9 @@ See [IP Ranges](/security-legal-pii/security/ip-ranges/#uptime-monitoring) for a
 
 ## Fix "Invalid Body JSON" Errors
 
-A check with a JSON body [assertion](/product/monitors-and-alerts/monitors/uptime-monitoring/#verification) fails with `Invalid Body JSON: EOF while parsing` when Sentry receives incomplete JSON. This happens when the response body is larger than 10 KB (10,000 bytes), because Sentry stops reading the body after that limit. It also happens when the body doesn't finish downloading before the monitor's timeout.
+You can hit this error when a monitor uses a JSON body [assertion](/product/monitors-and-alerts/monitors/uptime-monitoring/#verification) against an endpoint with a large response, such as a third-party status page that lists every component. Sentry stops reading the response body after 10 KB (10,000 bytes), so the assertion receives incomplete JSON and the check fails, even when the endpoint is healthy. The same error occurs when the body doesn't finish downloading before the monitor's timeout.
+
+To see the full error, open the trace for a failed check and select the uptime check. Its `status_reason_type` attribute is `assertion_evaluation_error`, and its `status_reason_description` attribute starts with `Invalid Body JSON: EOF while parsing`.
 
 To check the size of a response in bytes, run:
 
