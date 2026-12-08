@@ -206,7 +206,12 @@ public static MauiApp CreateMauiApp()
     }
     catch (Exception e)
     {
-        using (SentrySdk.Init(options => options.Dsn = "___PUBLIC_DSN___"))
+        using (SentrySdk.Init(options =>
+        {
+            options.Dsn = "___PUBLIC_DSN___";
+            // Saves the event to disk so that it can be sent later if the device is offline
+            options.CacheDirectoryPath = FileSystem.CacheDirectory;
+        }))
         {
             SentrySdk.CaptureException(e);
         }
