@@ -8,9 +8,15 @@ sidebar_section: configuration
 ## Default Integrations
 
 These integrations are enabled by default and integrate into the
-standard library or the interpreter itself. They are documented so you can be both aware of what they do and disable them if they cause issues.
+standard library or the interpreter itself. They are documented so you can be aware of what they do.
 
-To disable system integrations in Symfony, set `options.default_integrations: false` in your bundle configuration:
+<Alert level="warning" title="Disabling default integrations turns off automatic error capture">
+
+Keep the default integrations enabled. `ExceptionListenerIntegration`, `ErrorListenerIntegration`, and `FatalErrorListenerIntegration` are how the SDK captures uncaught exceptions, errors, and fatal errors automatically. Setting `default_integrations` to `false` turns all of them off. This is rarely needed: only do it when a default integration conflicts with your setup, such as another global error handler.
+
+</Alert>
+
+If you have such a conflict, set `options.default_integrations: false` in your bundle configuration:
 
 ```yaml {filename:config/packages/sentry.yaml}
 sentry:
@@ -98,7 +104,7 @@ services:
         class: App\Sentry\Integration\MyCustomIntegration
 ```
 
-If you want to remove one or more default integrations, set `options.default_integrations: false` and then explicitly list the integrations you want to enable via `options.integrations`.
+If you want to remove one or more default integrations, set `options.default_integrations: false` and then explicitly list the integrations you want to enable via `options.integrations`. Keep `ExceptionListenerIntegration`, `ErrorListenerIntegration`, and `FatalErrorListenerIntegration` in that list, or the SDK stops capturing uncaught exceptions, errors, and fatal errors automatically.
 
 ### Use a Callback to Customize Integrations
 

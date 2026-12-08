@@ -198,7 +198,7 @@ sentry_sdk.init(
 )
 ```
 
-It's also possible to disable all automatically-added integrations. There are two types:
+You can also turn off all automatically added integrations at once. You rarely need this: it's meant for real conflicts, like another tool that installs its own exception hooks or a framework that clashes with the SDK. To turn off a single integration, use `disabled_integrations` as shown above. There are two types:
 
 - **Auto-enabled integrations** like `FlaskIntegration` are automatically added
   if the SDK detects that you have a corresponding package (like Flask) installed.
@@ -210,7 +210,7 @@ It's also possible to disable all automatically-added integrations. There are tw
   SDK functionality like error deduplication or event flushing at interpreter
   shutdown.
 
-To disable all auto-enabling integrations, you can use the [`auto_enabling_integrations`](/platforms/python/configuration/options/#auto-enabling-integrations) option:
+To turn off all auto-enabling integrations, use the [`auto_enabling_integrations`](/platforms/python/configuration/options/#auto-enabling-integrations) option. Add your framework's integration back explicitly, as in the example below. Without it, the SDK doesn't capture unhandled errors in your web framework (for example, FastAPI or Flask):
 
 ```python
 import sentry_sdk
@@ -225,32 +225,10 @@ sentry_sdk.init(
 )
 ```
 
-To disable all [default integrations](default-integrations/),
-set [`default_integrations`](/platforms/python/configuration/options/#default-integrations) to `False`. Note that this disables _all_ automatically
-added integrations, both default and auto-enabling. Any integrations you want to use
-then have to be manually specified via the [`integrations`](/platforms/python/configuration/options/#integrations) config option.
+<Alert level="warning" title="Disabling default integrations turns off automatic error capture">
 
-```python
-import sentry_sdk
-from sentry_sdk.integrations.atexit import AtexitIntegration
-from sentry_sdk.integrations.argv import ArgvIntegration
-from sentry_sdk.integrations.dedupe import DedupeIntegration
-from sentry_sdk.integrations.excepthook import ExcepthookIntegration
-from sentry_sdk.integrations.stdlib import StdlibIntegration
-from sentry_sdk.integrations.modules import ModulesIntegration
-from sentry_sdk.integrations.threading import ThreadingIntegration
+Setting [`default_integrations`](/platforms/python/configuration/options/#default-integrations) to `False` is uncommon. Only use it when a default integration conflicts with your setup. It turns off _all_ automatically added integrations, both [default](default-integrations/) and auto-enabling, including `ExcepthookIntegration`, `ThreadingIntegration`, and framework integrations like `FastApiIntegration`. The SDK then stops capturing unhandled exceptions and crashes automatically, unless you add those integrations back via the [`integrations`](/platforms/python/configuration/options/#integrations) option.
 
-sentry_sdk.init(
-    # Turn off the default Unraisablehook integration, but keep the rest.
-    default_integrations=False,
-    integrations=[
-        AtexitIntegration(),
-        ArgvIntegration(),
-        DedupeIntegration(),
-        ExcepthookIntegration(),
-        StdlibIntegration(),
-        ModulesIntegration(),
-        ThreadingIntegration(),
-    ],
-)
-```
+Don't use it to set up an "errors only" configuration. The default setup already captures errors. To turn off a specific integration, use [`disabled_integrations`](/platforms/python/configuration/options/#disabled-integrations) instead.
+
+</Alert>
