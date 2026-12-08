@@ -476,6 +476,8 @@ describe('reporting page views to Profound', () => {
           'User-Agent': userAgent,
           Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
           'x-real-ip': '203.0.113.7',
+          // Docs has no proxy, so this comes from the client and must be ignored.
+          'x-sentry-connecting-ip': '8.8.8.8',
         },
       }),
       {waitUntil} as unknown as NextFetchEvent

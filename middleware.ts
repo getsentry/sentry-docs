@@ -115,7 +115,10 @@ function reportToProfound(
     return;
   }
   const status = middlewareOutcome(response) === 'redirect' ? response.status : undefined;
-  event?.waitUntil(sendToProfound([profoundEntry(request, {status})], {token}));
+  // Docs has no proxy in front, so X-Sentry-Connecting-IP would come from the
+  // client. Vercel sets X-Real-IP to the address it saw.
+  const ip = request.headers.get('x-real-ip') ?? '';
+  event?.waitUntil(sendToProfound([profoundEntry(request, {status, ip})], {token}));
 }
 
 /** Redirects page requests on noncanonical production hosts, leaving previews public. */
