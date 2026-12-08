@@ -29,6 +29,18 @@ SentryUptimeBot/1.0 (+https://docs.sentry.io/product/monitors-and-alerts/monitor
 
 See [IP Ranges](/security-legal-pii/security/ip-ranges/#uptime-monitoring) for a complete list of IP addresses used for uptime checks.
 
+## Fix "Invalid Body JSON" Errors
+
+A check with a JSON body [assertion](/product/monitors-and-alerts/monitors/uptime-monitoring/#verification) fails with `Invalid Body JSON: EOF while parsing` when Sentry receives incomplete JSON. This happens when the response body is larger than 10 KB (10,000 bytes), because Sentry stops reading the body after that limit. It also happens when the body doesn't finish downloading before the monitor's timeout.
+
+To check the size of a response in bytes, run:
+
+```bash
+curl -s https://example.com/api/status.json | wc -c
+```
+
+If the result is over 10,000, point the assertion at an endpoint that returns a smaller response.
+
 ## Verify That Alerts Match Downtime Issues
 
 Uptime monitors create downtime issues. If you're not receiving notifications when downtimes are detected, make sure you've [configured an Alert](/product/monitors-and-alerts/alerts/create-alerts/) whose sources and filters match those issues, with actions for the channels you expect.
