@@ -12,9 +12,47 @@ import {ApiExamples} from '../apiExamples/apiExamples';
 import {DocPage} from '../docPage';
 import {SmartLink} from '../smartLink';
 
-function Params({params}: {params: APIParameter[]}) {
+// Nested descriptions longer than this keep their first paragraph visible and
+// collapse the rest, so a field like a widget query's `aggregates` doesn't push its
+// siblings off the screen.
+const COLLAPSE_DESCRIPTION_LENGTH = 300;
+
+// Descriptions come from serializer help text and docstrings, which aren't written
+// as MDX: text like `x + w <= 6` fails to compile. Show those as plain text instead
+// of failing the whole page.
+function parseDescription(source: string): Promise<ReactElement> {
+  return parseMarkdown(source).catch(() => <p>{source}</p>);
+}
+
+function ParamDescription({
+  description,
+  collapsible,
+}: {
+  collapsible: boolean;
+  description: string;
+}) {
+  const breakIndex = description.indexOf('\n\n');
+  if (
+    !collapsible ||
+    description.length <= COLLAPSE_DESCRIPTION_LENGTH ||
+    breakIndex < 0
+  ) {
+    return parseDescription(description);
+  }
   return (
-    <dl className="api-params">
+    <Fragment>
+      {parseDescription(description.slice(0, breakIndex))}
+      <details className="api-param-more">
+        <summary>Show more</summary>
+        {parseDescription(description.slice(breakIndex + 2))}
+      </details>
+    </Fragment>
+  );
+}
+
+function Params({params, depth = 0}: {params: APIParameter[]; depth?: number}) {
+  return (
+    <dl className={depth > 0 ? 'api-params api-params-nested' : 'api-params'}>
       {params.map(param => {
         return (
           <Fragment key={param.name}>
@@ -24,7 +62,7 @@ function Params({params}: {params: APIParameter[]}) {
                 {!!param.schema?.type && (
                   <em>
                     ({param.schema.type}
-                    {param.schema.items && `(${param.schema.items.type})`})
+                    {param.schema.items?.type && `(${param.schema.items.type})`})
                   </em>
                 )}
                 {param.experimental && (
@@ -39,7 +77,7 @@ function Params({params}: {params: APIParameter[]}) {
               {!!param.required && <div className="required">REQUIRED</div>}
             </dt>
 
-            {!!param.description && (
+            {(!!param.description || !!param.children?.length) && (
               <dd>
                 {param.schema?.enum && (
                   <Fragment>
@@ -65,7 +103,15 @@ function Params({params}: {params: APIParameter[]}) {
                     </ul>
                   </Fragment>
                 )}
-                {param.description && parseMarkdown(param.description)}
+                {param.description && (
+                  <ParamDescription
+                    description={param.description}
+                    collapsible={depth > 0}
+                  />
+                )}
+                {!!param.children?.length && (
+                  <Params params={param.children} depth={depth + 1} />
+                )}
               </dd>
             )}
           </Fragment>
