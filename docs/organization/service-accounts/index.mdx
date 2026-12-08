@@ -1,0 +1,101 @@
+---
+title: Service Accounts
+sidebar_order: 15
+keywords: ["service account", "bot", "automation", "token", "SENTRY_AUTH_TOKEN"]
+description: >-
+  Learn how to create service accounts and service account tokens, so CI,
+  scripts, and agents can call the Sentry API without a person's credentials.
+---
+
+<Include name="feature-available-for-user-group-limited-avail.mdx" />
+
+A service account is a non-human account that belongs to your organization. Use one to give CI pipelines, scripts, agents, and other tools their own credentials, instead of a [personal token](/account/auth-tokens/#personal-tokens) tied to whoever set them up.
+
+Each service account has:
+
+- A **name**, which Sentry shows in audit logs and activity wherever the account acts.
+- **Permissions**, the [scopes](/api/permissions/) the account holds. They're the ceiling for everything the account and its tokens can do.
+- **Project access**, either all projects in the organization or a list of specific projects.
+- **Access tokens**, which tools use to call the [Sentry API](/api/) as the account.
+
+A service account never acts as the person who created it. Requests made with its tokens act as the service account, with only the account's own permissions.
+
+## Who Can Manage Service Accounts
+
+Service accounts are listed in [**Organization Settings > Service Accounts**](https://sentry.io/orgredirect/organizations/:orgslug/settings/service-accounts/). What you can do there depends on your [organization-level role](/organization/membership/#organization-level-roles):
+
+| Role              | View service accounts | Create, edit, and delete service accounts and tokens |
+| ----------------- | --------------------- | ---------------------------------------------------- |
+| Member and Admin  | Yes                   | No                                                   |
+| Manager and Owner | Yes                   | Yes                                                  |
+
+You can't grant access you don't have. When you create or edit a service account, or create one of its tokens, you can only give it scopes your own role holds, and only projects you can access.
+
+## Create a Service Account
+
+1. Go to [**Organization Settings > Service Accounts**](https://sentry.io/orgredirect/organizations/:orgslug/settings/service-accounts/) and click **New Service Account**.
+2. Enter a **Name**, such as `github-actions-deploy`. Names are unique within your organization and can be up to 64 characters long.
+3. Under **Project Access**, choose one:
+   - **All projects**: The account can access every project in the organization, including projects created later. Only a role with access to all projects, such as Manager or Owner, can choose this.
+   - **Specific projects**: The account can only access the projects you select. Pick at least one.
+4. Under **Permissions**, set the access level for each resource. The read-only defaults cover events, members, the organization, projects, and teams. Give the account only what its job needs.
+5. Save the service account.
+
+Sentry opens the new account's page, where you can create its tokens. A service account can't hold the scopes that manage service accounts, so it can't create or widen other service accounts.
+
+## Create a Service Account Token
+
+A service account doesn't do anything until you give it a token. To create one:
+
+1. Open the service account from [**Organization Settings > Service Accounts**](https://sentry.io/orgredirect/organizations/:orgslug/settings/service-accounts/).
+2. Under **Access Tokens**, click **Create Token**.
+3. Enter a **Name** that says where you'll use the token, such as `GitHub Actions: prod`.
+4. Under **Scopes**, keep **All available scopes** or click **Choose scopes** to give the token a subset of the account's scopes.
+5. Pick an **Expiration**: 7 days, 30 days (the default), 90 days, 1 year, or no expiration.
+6. Click **Create Token**, then copy the token.
+
+<Alert level="warning">
+
+Sentry shows the token only once, right after you create it. Store it somewhere secret, such as your CI provider's secrets. If you lose it, create a new token.
+
+</Alert>
+
+Avoid tokens that never expire. They're riskier if they leak, so only use one for a system that can't rotate tokens.
+
+A token can't do more than its service account, or more than the person who created it. If you remove a scope or project from the account later, its existing tokens lose that access too.
+
+To create a token, you need access to every project the service account can access.
+
+## Use a Service Account Token
+
+Send the token in the `Authorization` header as a Bearer token. Service account tokens start with `sntrym_`.
+
+```bash
+curl https://sentry.io/api/0/organizations/{organization_id_or_slug}/projects/ \
+  -H "Authorization: Bearer $SENTRY_AUTH_TOKEN"
+```
+
+The service account's page shows when each token was last used, so you can spot tokens nobody uses anymore.
+
+## Rotate or Revoke a Token
+
+To rotate a token without downtime, create a new token, switch your tools to it, then revoke the old one.
+
+To revoke a token, open the service account, find the token under **Access Tokens**, and click **Revoke**. Revocation can take a short time to take effect, and you can't undo it.
+
+## Edit or Delete a Service Account
+
+Open the service account and click **Edit** to change its name, project access, or permissions. Changes apply to all of the account's tokens.
+
+To delete a service account, open it and click **Delete**, then type the account's name to confirm. Deleting an account revokes all of its tokens right away, so anything that uses them will fail. The account's history stays in the [audit log](https://sentry.io/orgredirect/organizations/:orgslug/settings/audit-log/). You can't undo a delete.
+
+## Service Accounts Created by Seer
+
+Some [Seer](/product/ai-in-sentry/seer/) automations create their own service account to act in your organization. These accounts show **Seer automation** in the **Owner** column. You can view them in **Organization Settings > Service Accounts**, but you change their access from the automation that owns them, and they're deleted along with it.
+
+## Audit Log
+
+Sentry records these service account events in your organization's audit log:
+
+- A service account is created, edited, or deleted.
+- A service account token is created or revoked.
