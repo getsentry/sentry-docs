@@ -27,12 +27,14 @@ Service accounts are listed in [**Organization Settings > Service Accounts**](ht
 | Member and Admin  | Yes                   | No                                                   |
 | Manager and Owner | Yes                   | Yes                                                  |
 
+Managers and Owners manage organization-owned service accounts from this page.
+
 You can't grant access you don't have. When you create or edit a service account, or create one of its tokens, you can only give it scopes your own role holds, and only projects you can access.
 
 ## Create a Service Account
 
 1. Go to [**Organization Settings > Service Accounts**](https://sentry.io/orgredirect/organizations/:orgslug/settings/service-accounts/) and click **New Service Account**.
-2. Enter a **Name**, such as `ci-deploy`. Names are unique within your organization and can be up to 64 characters long.
+2. Enter a **Name**, such as `ci-deploy`. Names must be unique among the active service accounts in your organization and can be up to 64 characters long.
 3. Under **Project Access**, choose one:
    - **All projects**: The account can access every project in the organization, including projects created later. Only a role with access to all projects, such as Manager or Owner, can choose this.
    - **Specific projects**: The account can only access the projects you select. Pick at least one.
@@ -48,7 +50,7 @@ A service account doesn't do anything until you give it a token. To create one:
 1. Open the service account from [**Organization Settings > Service Accounts**](https://sentry.io/orgredirect/organizations/:orgslug/settings/service-accounts/).
 2. Under **Access Tokens**, click **Create Token**.
 3. Enter a **Name** that says where you'll use the token, such as `CI: production deploys`.
-4. Under **Scopes**, keep **All available scopes** or click **Choose scopes** to give the token a subset of the account's scopes.
+4. Under **Scopes**, keep **All available scopes** or click **Choose scopes** to pick a subset. **All available scopes** means the scopes that both the service account and you hold.
 5. Pick an **Expiration**: 7 days, 30 days (the default), 90 days, 1 year, or no expiration.
 6. Click **Create Token**, then copy the token.
 
@@ -60,13 +62,15 @@ Sentry shows the token only once, right after you create it. Store it somewhere 
 
 Avoid tokens that never expire. They're riskier if they leak, so only use one for a system that can't rotate tokens.
 
-A token can't do more than its service account, or more than the person who created it. If you remove a scope or project from the account later, its existing tokens lose that access too.
+Sentry checks your permissions when it issues the token, so a token can't do more than you could when you created it. To create a token, you also need access to every project the service account can access.
 
-To create a token, you need access to every project the service account can access.
+On each request, a token can only use the scopes it was issued with that the service account still holds. See [Edit or Delete a Service Account](#edit-or-delete-a-service-account) for how changes to the account affect its existing tokens.
 
 ## Use a Service Account Token
 
 Send the token in the `Authorization` header as a Bearer token. Service account tokens start with `sntrym_`.
+
+This example lists your organization's projects, so the token needs the `org:read` scope. `project:read` alone isn't enough.
 
 ```bash
 curl https://sentry.io/api/0/organizations/{organization_id_or_slug}/projects/ \
@@ -83,9 +87,13 @@ To revoke a token, open the service account, find the token under **Access Token
 
 ## Edit or Delete a Service Account
 
-Open the service account and click **Edit** to change its name, project access, or permissions. Changes apply to all of the account's tokens.
+Open the service account and click **Edit** to change its name, project access, or permissions. Here's how edits affect the account's existing tokens:
 
-To delete a service account, open it and click **Delete**, then type the account's name to confirm. Deleting an account revokes all of its tokens right away, so anything that uses them will fail. The account's history stays in the [audit log](https://sentry.io/orgredirect/organizations/:orgslug/settings/audit-log/). You can't undo a delete.
+- **Adding a project** gives existing tokens access to that project.
+- **Removing a scope** takes it away from existing tokens for as long as the account doesn't hold it.
+- **Adding a scope** only gives an existing token that permission if the token was originally issued with it. To give a token a new scope, create a new token.
+
+To delete a service account, open it and click **Delete**, then type the account's name to confirm. Deleting an account revokes all of its tokens, so anything that uses them will fail. The change can take a short time to reach every region. The account's history stays in the [audit log](https://sentry.io/orgredirect/organizations/:orgslug/settings/audit-log/). You can't undo a delete.
 
 ## Audit Log
 
