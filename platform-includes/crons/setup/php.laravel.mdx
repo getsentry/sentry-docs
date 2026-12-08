@@ -21,7 +21,7 @@ We recommend monitoring every scheduled task. To do this without adding `sentryM
 ],
 ```
 
-Each task is monitored as if you'd called `sentryMonitor()` on it. Tasks that already call `sentryMonitor()` keep their own settings, and closures without a `name()` aren't monitored. Tasks that share a slug, such as the same command on different schedules, aren't monitored, and the SDK logs a warning through its <PlatformLink to="/configuration/options/#logger">`logger`</PlatformLink>. Give each of them a unique slug with `->sentryMonitor('your-monitor-slug')`. Slugs longer than 50 characters are shortened and end in a short hash of the full slug.
+Each task is monitored as if you'd called `sentryMonitor()` on it. Tasks that already call `sentryMonitor()` keep their own settings, and closures without a `name()` aren't monitored. Tasks that share a slug, such as the same command on different schedules, aren't monitored, and the SDK logs a warning through its <PlatformLink to="/configuration/options/#logger">`logger`</PlatformLink>. Give each of them a unique slug with `->sentryMonitor('your-monitor-slug')`. Slugs longer than 50 characters are shortened and end in a short hash of the full slug. `exclude_scheduled_tasks` matches the full slug, so don't copy a shortened slug from Sentry into it.
 
 Tasks that use `between`, `unlessBetween`, `when` or `skip`, tasks with a timezone offset or abbreviation (such as `+02:00` or `EST`) instead of a timezone name, and tasks with schedules that Sentry can't express or would read differently (for example, a task that runs every 10 seconds) aren't monitored automatically. To monitor one of them, create a monitor in Sentry with a schedule that matches when the task runs, and add `->sentryMonitor('your-monitor-slug', updateMonitorConfig: false)` to the task. Tasks that use `when` or `skip` can skip any run, so Sentry reports those runs as missed.
 
@@ -44,7 +44,6 @@ protected function schedule(Schedule $schedule)
 }
 ```
 
-Tasks that use Laravel's `between`, `unlessBetween`, `when` and `skip` methods are currently not supported.
 For the best results, we recommend using Laravel's [`cron`](https://laravel.com/docs/10.x/scheduling#schedule-frequency-options) method to define your schedule's frequency.
 
 With `monitor_scheduled_tasks` on, a task that calls `sentryMonitor()` is only monitored once, with its own settings.
