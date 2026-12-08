@@ -6,7 +6,9 @@ description: "Learn how to monitor APScheduler jobs with Sentry Crons."
 The APScheduler integration monitors jobs scheduled with [APScheduler](https://apscheduler.readthedocs.io/en/3.x/) using [Sentry Crons](/product/monitors-and-alerts/monitors/crons/). You get alerted when a job doesn't run on time, fails, or runs too long.
 
 <Alert>
-  This integration is available from the next SDK release after `2.75.0`.
+
+The APScheduler integration ships in the next version of `sentry-sdk` after `3.0.2`.
+
 </Alert>
 
 ## Install
@@ -43,13 +45,12 @@ The schedule comes from the job's trigger:
 
 - `CronTrigger`: a crontab schedule in the trigger's timezone. Triggers that use seconds, years, weeks, or both `day` and `day_of_week` aren't monitored, and neither are triggers whose timezone has no IANA name. Fixed UTC offsets of whole hours are sent as `Etc/GMT` timezones; other offsets aren't monitored.
 - `IntervalTrigger`: an interval schedule. Intervals must be whole minutes.
-- `DateTrigger`: one-off jobs aren't monitored.
 
-Cron and interval triggers with an `end_date` aren't monitored.
+Jobs with any other trigger, such as `DateTrigger`, aren't monitored. Neither are triggers with an `end_date` or with more than one minute of `jitter`, since Sentry's default check-in margin is one minute.
 
-The SDK doesn't set a check-in margin, so Sentry's default of one minute applies. Jobs whose trigger has more than one minute of `jitter` send check-ins without a schedule, so Sentry doesn't create their monitor. Create it in Sentry with a larger margin.
+Jobs decorated with `@sentry_sdk.monitor` only send the decorator's check-ins.
 
-Runs that APScheduler skips because the job reached `max_instances` don't send check-ins.
+Runs that APScheduler skips, because they're past their `misfire_grace_time` or the job reached `max_instances`, don't send check-ins, so Sentry reports them as missed.
 
 ## Verify
 
@@ -79,6 +80,6 @@ APSchedulerIntegration(
 ## Supported Versions
 
 - APScheduler: 3.3+ (APScheduler 4 isn't supported)
-- Python: 3.6+
+- Python: 3.7+
 
 <Include name="python-use-older-sdk-for-legacy-support.mdx" />
