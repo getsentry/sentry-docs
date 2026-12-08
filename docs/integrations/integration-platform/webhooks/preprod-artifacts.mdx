@@ -21,10 +21,11 @@ To enable preprod artifact webhooks:
 
 ## Webhook Types
 
-Preprod artifact webhooks support two event types:
+Preprod artifact webhooks support three event types:
 
 - `preprod_artifact.size_analysis_completed` - Triggered when size analysis completes or fails
 - `preprod_artifact.build_distribution_completed` - Triggered when build distribution processing completes or fails
+- `preprod_artifact.status_changed` - Triggered when Sentry reevaluates a build's Size Analysis or Snapshots status
 
 ## Common Attributes
 
@@ -33,7 +34,7 @@ All preprod artifact webhooks share these common attributes:
 ### action
 
 - type: string
-- description: The specific event that occurred (`size_analysis_completed` or `build_distribution_completed`)
+- description: The specific event that occurred (`size_analysis_completed`, `build_distribution_completed`, or `status_changed`)
 
 ### data['buildId']
 
@@ -365,6 +366,19 @@ In addition to the common attributes above, this webhook includes the following 
   }
 }
 ```
+
+## Status Changed
+
+Sentry sends this webhook whenever it reevaluates a build's Size Analysis or Snapshots status, for example when analysis finishes or someone approves the build. Use it to gate merges without GitHub on [Size Analysis](/product/size-analysis/integrating-into-ci/#gating-merges-without-github) or [Snapshots](/product/snapshots/integrating-into-ci/#gating-merges-without-github).
+
+The payload doesn't include the status. Sentry can send the webhook more than once for the same build. Fetch the status from the [Size Analysis API](/api/mobile-builds/retrieve-size-analysis-results-for-a-given-artifact/) or the [Snapshots API](/api/snapshots/) each time.
+
+The payload has the common attributes above except `state`, `errorCode`, and `errorMessage`, plus:
+
+### data['featureType']
+
+- type: string
+- description: Which status was reevaluated, either `size` or `snapshots`
 
 ## Use Cases
 
