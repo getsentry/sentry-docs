@@ -1,168 +1,88 @@
 ---
-title: Architecture
+title: The Sampling Decision
+description: >-
+  How Relay picks the rules for a trace, why every Relay reaches the same
+  decision, and what Relay does when it can't decide.
 sidebar_order: 3
 og_image: /og-images/application-architecture-dynamic-sampling-architecture.png
 ---
 
-The architecture that powers Dynamic Sampling is composed of several components that work together to achieve the organization's target sample rate. The two main components of the architecture are [Sentry](https://github.com/getsentry/sentry) and [Relay](https://github.com/getsentry/relay).
+Relay decides per trace, not per span. Every span of a trace gets the same answer, no matter which project it belongs to or which Relay receives it. Two design choices make this work: the rules come from the project that started the trace, and the random number comes from the trace ID.
 
-![Dynamic Sampling Architecture](./images/architecture.png)
+## The Trace Carries Its Own Context
 
-## Sampling in Relay
+A trace often crosses several services, and each service sends its spans to its own Sentry project. If each project applied its own rules to its own spans, most stored traces would have holes.
 
-Relay is responsible for receiving events from SDKs, sampling them, and forwarding them to the Sentry ingestion pipeline. In order for Relay to perform sampling, it needs to be able to **compute the sample rate** for each incoming event. Sample rates are calulcated using a **rule-based system** that enables the definition of complex sampling behaviors by combining simple rules. These rules are embedded into the **project configuration**, which is computed and cached in Sentry, and fetched by Relay when needed.
+The SDK that starts a trace therefore creates a [Dynamic Sampling Context](/sdk/foundations/trace-propagation/dynamic-sampling-context/) (DSC) and passes it to every downstream service with the trace headers. The DSC holds the trace ID, the key of the project that started the trace, and a few fields of the first transaction: its name, release, and environment. Every span of the trace arrives at Relay with the same DSC.
 
-### Sampling Configuration
-
-The project configuration has a `dynamicSampling` field for sampling, which holds a list of **sampling rules** used to calculate the sample rate for each incoming event. These rules are defined in the `rulesV2` field within the `dynamicSampling` object.
-
-#### The Rule Definition
-
-A **rule** is the core component of the sampling configuration and is defined as [SamplingRule](https://getsentry.github.io/relay/relay_sampling/config/struct.SamplingRule.html) in Relay.
-
-An example of rule encoded in JSON is the following:
-
-```json
-{
-  "id": 1000,
-  "type": "trace",
-  "samplingValue": {
-    "type": "sampleRate",
-    "value": 0.5
-  },
-  "condition": {
-    "inner": [],
-    "op": "and"
-  },
-  "timeRange": {
-    "start": "2022-10-21 18:50:25+00:00",
-    "end": "2022-10-21 19:50:25+00:00"
-  },
-  "decayingFn": {
-    "type": "linear",
-    "decayedValue": 0.2
-  }
-}
+```mermaid
+sequenceDiagram
+  participant FE as Frontend SDK (project A)
+  participant BE as Backend SDK (project B)
+  participant R as Relay
+  FE->>BE: Request with trace headers + DSC
+  FE->>R: Spans + DSC
+  BE->>R: Spans + the same DSC
+  Note over R: For both envelopes Relay uses the rules of project A,<br/>the fields of the DSC,<br/>and a random number from the trace ID
+  R->>R: Same rate, same number, same decision
 ```
 
-<Alert title="✨ Note">
-Dynamic sampling rules must always include a `condition` field, otherwise the entire dynamic sampling ruleset will be ignored by Relay. If you want a rule to match every event, set the condition as follows:
-```json
-{
-  "condition": {
-    "inner": [],
-    "op": "and"
-  }
-}
-```
-</Alert>
+This has one consequence that surprises people: the settings of project B don't decide how many of project B's spans are stored. The project at the head of the trace decides.
 
-#### Fetching the Sampling Configuration
+## Which Rules Apply
 
-The sampling configuration is fetched by Relay from Sentry by sending a request to the `/api/0/relays/projectconfigs/` endpoint periodically (defined [here](https://github.com/getsentry/sentry/blob/master/src/sentry/api/endpoints/relay/project_configs.py#L32-L32)). When this endpoint is called, the Sentry backend will attempt to retrieve the configuration from the cache, and if the configuration is not found, it will be computed and then cached in Redis.
+Relay loads two project configs for a span: the config of the span's own project and the config of the project named in the DSC, called the root project.
 
-### Sampling Decision
+| Rule type | Taken from | Matched against | Purpose |
+| --- | --- | --- | --- |
+| Trace | Root project | DSC | The decision for the whole trace. All biases are of this type. |
+| Project | The span's own project | DSC | Lets a project adjust the rate for its own spans. Used by the minimum sample rate. |
+| Transaction | The event's own project | The transaction event | Applies to transaction events only. Sentry emits none today. |
 
-In order to arrive at a sampling decision, Relay matches the incoming event and/or DSC against the configuration, derives a sample rate from the combination of `factor` and `sampleRate` rules, and uses a random number generator to make the decision. In case there are problems during the matching process, Relay will accept the event under the assumption that it's preferable to oversample rather than drop potentially important events.
+Relay evaluates project rules before trace rules, in one pass, so a floor from the own project combines with the rate of the root project. Rule conditions can only use DSC fields, because those are the only fields that every span of the trace shares.
 
-In order to make the sampling decisions, Relay samples using a [SamplingConfig](https://getsentry.github.io/relay/relay_sampling/config/struct.SamplingConfig.html) that belongs to the project of the head transaction of the trace.
-The payloads inspected for matching vary based on the type of rule being matched
-- `trace`: a trace rule will match against the [Dynamic Sampling Context](https://getsentry.github.io/relay/relay_sampling/dsc/struct.DynamicSamplingContext.html), which remains consistent across all transactions of the trace.
-- `project`: a project rule will also match against the [Dynamic Sampling Context](https://getsentry.github.io/relay/relay_sampling/dsc/struct.DynamicSamplingContext.html)
+Sampling works inside one organization. If the DSC names a project of another organization, Relay ignores that project and uses the span's own project as the root.
 
-The matching that Relay performs is based on the `samplingValue` of the encountered rules. As specified earlier, depending on the type of `samplingValue`, Relay will either immediately return a result or continue matching other rules. More details about the matching algorithm can be found in the implementation [here](https://getsentry.github.io/relay/relay_sampling/evaluation/struct.SamplingEvaluator.html#method.match_rules).
+## A Decision Every Relay Repeats
 
-#### Example of Sampling Decision
+The rules produce a sample rate between 0 and 1. Relay then needs a random number to compare with it. Relay seeds its random number generator with the trace ID, so a trace always gets the same number.
 
-Suppose Relay receives an incoming transaction with the following data:
-
-```json
-{
-  "dsc": {
-    # This is the transaction of the head of the trace.
-    "transaction": "/hello"
-  },
-  # This is the transaction of the incoming event.
-  "transaction": "/world",
-  "environment": "prod",
-  "release": "1.0.0"
-}
+```mermaid
+flowchart LR
+  DSC --> Rate["Evaluate rules<br/>→ sample rate 0.2"]
+  TID["Trace ID"] --> Rand["Seeded generator<br/>→ 0.137"]
+  Rate --> Cmp{"Is 0.137 below 0.2?"}
+  Rand --> Cmp
+  Cmp -->|yes| Keep(["Keep"])
+  Cmp -->|no| Drop(["Drop"])
 ```
 
-And suppose this is the configuration:
+No Relay stores a decision or asks another Relay. This is what lets sampling run on every Relay in a chain, at the edge and in the processing layer, without coordination. A span that an edge Relay keeps is evaluated again further in, with the same result.
 
-```json
-{
-  "rules": [
-    {
-      "id": 1,
-      "type": "trace",
-      "samplingValue": {
-        "type": "factor",
-        "value": 2.0
-      },
-      "condition": {
-        # Not the actual syntax, just a simplified example.
-        "trace.transaction": "/world"
-      }
-    },
-    {
-      "id": 2,
-      "type": "trace",
-      "samplingValue": {
-        "type": "sampleRate",
-        "value": 0.5
-      },
-      "condition": {
-        # Not the actual syntax, just a simplified example.
-        "trace.transaction": "/hello"
-      }
-    }
-  ]
-}
-```
+The guarantee has a limit. It holds only when every Relay sees the same rate for the trace. Two spans of a trace can get different rates if a project rule raises the rate for one project, or if a config changes between two envelopes of a long trace. The trace is then partly stored.
 
-In this case, the matching will happen from **top to bottom** and the following will occur:
+## The Result Travels With the Span
 
-1. Rule `1` is matched against the DSC, since it is of type `trace`. The `samplingValue` is a `factor` with value `2.0`.
-2. Because rule `1` was a factor rule, the matching continues and rule `2` will again be matched against the DSC, since it is of type `trace`. The `samplingValue` is a `sampleRate`, thus the matching will stop and the sample rate will be computed as `2.0 * 0.5 = 1.0`, where `2.0` is the factor accumulated from the previous rule and `0.5` is the sample rate of the current rule.
+Relay writes the sample rate that it applied onto every span that it keeps, next to the client sample rate from the DSC. Storage and queries depend on these two numbers. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
 
-### Interpreting the Dynamic Sampling Context
+Relay also copies the DSC fields onto the span. The balancing loop later groups stored spans by root project and root transaction and needs these fields for it.
 
-Before sampling, Relay validates the incoming DSC and, in some cases, reconstructs it. Relay differentiates between the following cases:
+## When Relay Can't Decide
 
-1. **DSC originating from a project within the same organization**
+Relay keeps the data whenever it can't reach a decision. Stored data that shouldn't be there costs money. Dropped data that should be there is gone.
 
-    - **Transactions and spans**: The DSC is treated as valid and the sampling rules from the root project are applied as described in the previous section.
+| Situation | Result |
+| --- | --- |
+| The project has no sampling config, or the config is broken | Keep |
+| No rule with a sample rate matches | Keep |
+| The config has a rule that this Relay version doesn't know | Keep and forward. A newer Relay upstream decides. |
+| A transaction has no DSC, or the root project is unknown | Relay builds a DSC from the transaction and uses the transaction's own project as root. |
+| A span has no DSC | Relay rejects the span as invalid. Spans from OpenTelemetry integrations are exempt, and Relay keeps all of them. |
 
-2. **Missing DSC**
+The last row is the exception to the rule. A missing DSC on a span means the SDK broke the protocol, and Relay rejects the span so that the error is visible.
 
-    - **Transactions**: The DSC is reconstructed using event fields like `release`, `environment`, and `transaction`, and scoped to the transaction's project. If reconstruction fails, for example, due to the public key being missing, the DSC is removed and the item is guaranteed to be sampled.
+## Where to Find It
 
-    - **Spans**: The spans are rejected - unless they are from the OTel integration, in which case a missing DSC is allowed and the sample rate is 100%.
-
-3. **DSC originating from an unknown project or another organization**
-
-    - **Transactions**: The DSC is treated as missing (see point 2 above).
-
-    - **Spans**: The DSC is reconstructed, but minimally so; it only contains public key and trace id. Span attributes like `release`, `environment`, and `segment.name` are not used because there is no guarantee that an envelope's spans all share the same value for these attributes. The reconstructed DSC is scoped to the spans' project.
-
-
-## Rules Generation in Sentry
-
-Sentry is responsible for generating the rules used by Relay to perform sampling.
-
-### Generation of the Rules
-
-The generation of rules is performed as part of the **project configuration recomputation**, which happens:
-
-1. When Relay requests the configuration and it is not cached in Redis.
-2. When the configuration is invalidated on demand by calling [this function](https://github.com/getsentry/sentry/blob/master/src/sentry/tasks/relay.py#L244-L244). This happens when a new release is detected, when certain project settings change, the dynamic sampling tasks for computing sample rates are finished executing, and more.
-
-The rules are generated [here](https://github.com/getsentry/sentry/blob/master/src/sentry/dynamic_sampling/rules/base.py#L126-L143) by performing the following steps:
-
-1. Fetch the list of active biases (since some of them can be enabled or disabled by the user in the Sentry UI)
-2. Determine the base sample rate for each project.
-3. Compute the rules for each bias.
-
-Data underlying the rules is computed asynchronously for scalability reasons. Multiple biases require data that must be computed from incoming volume data for the org in question. These biases are calculated asynchronously by background tasks that are executed by Celery and write results to Redis.
+- `relay-sampling/src/evaluation.rs`: rule matching and the seeded decision.
+- `relay-sampling/src/config.rs`: rule types and values.
+- `relay-server/src/processing/spans/dynamic_sampling.rs` and `relay-server/src/processing/utils/dynamic_sampling.rs`: which config and which rules apply to spans and to transactions.

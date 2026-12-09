@@ -1,43 +1,85 @@
 ---
-title: The “Indexed” Outcome Category
+title: Outcomes
+description: >-
+  How Sentry records what happened to every span, and how the total and indexed
+  data categories show the effect of Dynamic Sampling.
 sidebar_order: 4
 ---
 
-Data types which are subject to dynamic sampling are represented in two different outcome data categories: "total" and "indexed". You can think of the "total" category as counting items that are stored in _aggregated_ form, in other words, as metrics. The "indexed" category counts items that are stored individually.
+An outcome is a record of what happened to a piece of data: accepted, filtered, or rate limited, with a reason and a quantity. Outcomes are the audit trail of ingestion. They answer how much an organization sent, how much Sentry stored, and which rule dropped the rest.
 
-If an item is dropped _before_ metrics extraction & dynamic sampling, it will show up as an outcome in both categories (for example, `"transaction"`  and `"transaction_indexed"`). If an item is dropped _by_ dynamic sampling, it will show up as a "filtered" outcome in the "indexed" category, but it lives on in the form of metrics, for which we emit an "accepted" outcome in the "total" category.
+## Two Categories per Span
 
-## Illustration
+Data that Dynamic Sampling can drop is counted in two data categories:
 
-These charts illustrate the flow of data categories for transactions:
+- The **total** category, such as `span`, counts what Sentry accepted.
+- The **indexed** category, such as `span_indexed`, counts what Sentry stored.
 
-For a sampled transaction:
-
-```mermaid
-flowchart LR
-  SDK --transaction--> Relay
-  Relay --transaction--> DS[Dynamic Sampling]
-  Relay --transaction_indexed--> DS
-  DS --transaction-->Store
-  DS --transaction_indexed-->Store
-```
-
-For a transaction filtered by dynamic sampling:
+A span that enters Relay counts in both. The steps of the pipeline differ in which of the two they remove:
 
 ```mermaid
 flowchart LR
-  SDK --transaction--> Relay
-  Relay --transaction--> DS[Dynamic Sampling]
-  Relay --transaction_indexed--> DS
-  DS --transaction-->Store
-  DS --transaction_indexed-->Reject
-  style Reject stroke:#f00
+  In["Span arrives<br/>span + span_indexed"] --> F{"Inbound filter<br/>or total quota?"}
+  F -->|dropped| FO["filtered / rate_limited<br/>span + span_indexed"]
+  F -->|passed| DS{"Dynamic<br/>Sampling"}
+  DS -->|dropped| DO["accepted: span<br/>filtered: span_indexed"]
+  DS -->|kept| KO["accepted: span<br/>accepted: span_indexed"]
 ```
 
-## Data Types
+| What happened | Total category | Indexed category |
+| --- | --- | --- |
+| Stored | `accepted` | `accepted` |
+| Dropped by Dynamic Sampling | `accepted` | `filtered`, reason `Sampled:…` |
+| Dropped by a quota for stored data | `accepted` | `rate_limited` |
+| Dropped by an inbound filter | `filtered` | `filtered` |
+| Dropped by a quota for the total | `rate_limited` | `rate_limited` |
 
-The following data categories have a corresponding `"*_indexed"` category:
+A drop by Dynamic Sampling is the only common case where the two categories disagree. That disagreement is the signal: the total says the span was sent, the indexed category says it wasn't stored.
 
-* transactions
-* spans
-* profiles
+Transactions and profiles follow the same pattern with their own pairs of categories.
+
+## The Example in Outcomes
+
+The SDK sends 500 spans and Relay keeps 100:
+
+| Category | Outcome | Reason | Quantity |
+| --- | --- | --- | --- |
+| `span` | `accepted` | | 500 |
+| `span_indexed` | `accepted` | | 100 |
+| `span_indexed` | `filtered` | `Sampled:1000` | 400 |
+
+The 500 spans that the SDK dropped through client sampling appear in no outcome. Sentry never received them. They're only visible through the client sample rate on the stored spans.
+
+## The Reason Names the Rule
+
+The reason of a sampling drop is `Sampled:` followed by the IDs of the rules that matched. `Sampled:1000` means that only the base rate applied. More IDs mean that biases took part.
+
+Relay groups rule IDs before it writes them. A project can have dozens of rules for individual transactions or releases, and each of these groups reports under one ID. This keeps the number of distinct reasons small enough to store and to chart.
+
+## Who Emits What
+
+No single service sees the whole life of a span, so three places emit outcomes:
+
+- **The Relay that drops a span** emits the `filtered` or `rate_limited` outcome. A Relay at the edge sends it upstream with the rest of its data.
+- **The processing Relay** emits `accepted` for the total category. It counts the total as the last step of its pipeline, as described in [The Life of a Span](/application-architecture/dynamic-sampling/the-big-picture/).
+- **Snuba** emits `accepted` for the indexed category when it has read the span for storage.
+
+Relay adds outcomes up per project and time bucket before it sends them. A project that drops a million spans a minute produces a handful of outcome messages, not a million.
+
+## Storage and Queries
+
+Snuba keeps outcomes as counters with a small set of dimensions: organization, project, key, category, outcome, reason, and time. It rolls them up by hour and by day. Raw rows live for a short time, and the rollups live much longer. Outcomes are cheap enough that Snuba also uses them internally, to estimate how large a span query will be before it runs.
+
+The usage stats API, `/organizations/{org}/stats_v2/`, reads the rollups. Grouped by category, outcome, and reason, it answers the common questions:
+
+| Question | Read |
+| --- | --- |
+| How many spans did we send? | `accepted` in `span` |
+| How many were stored? | `accepted` in `span_indexed` |
+| How many did Dynamic Sampling drop, and by which rules? | `filtered` in `span_indexed`, grouped by `Sampled:` reason |
+
+## Where to Find It
+
+- `relay-server/src/services/outcome/` in Relay: outcome types and reasons.
+- `rust_snuba/src/processors/outcomes.rs` and `rust_snuba/src/accepted_outcomes_consumer.rs` in [Snuba](https://github.com/getsentry/snuba): storage and the indexed `accepted` outcome.
+- `src/sentry/snuba/outcomes.py` in Sentry: the query layer behind the stats API.

@@ -1,81 +1,92 @@
 ---
-title: Extrapolation
+title: Storage and Extrapolation
+description: >-
+  How stored spans keep their sample rates, and how queries use those rates to
+  report numbers for the full volume.
 sidebar_order: 5
 og_image: /og-images/application-architecture-dynamic-sampling-extrapolation.png
 ---
 
-Client and server-side sampling reduces the amount of data ingested, to help with both performance and cost. When configured, a fraction of the data is ingested according to the specified sample rates within a project. For example, if you sample 10% of 1000 requests to your site in a given timeframe, you will see 100 spans in Sentry. 
+Every stored span carries the sample rates that were applied to it. A query weights each span by those rates, so an aggregate over 100 stored spans can report on the 1,000 that the application produced. This is extrapolation.
 
-Without accounting for the lower request volume due to the sample rate, any metrics derived from these spans will misrepresent the true volume of the application. Perhaps more importantly, when different parts of your application have different sample rates, attention may be skewed with a bias towards parts with higher sample rates. This bias especially impacts numerical attributes like latency, reducing their accuracy. To account for this, Sentry uses extrapolation to a) derive a "true" volume of each part of your application and b) combine the extrapolated data from different parts of the application to provide a more wholistic view of the application's performance.
+```mermaid
+flowchart LR
+  R["Relay<br/>client rate 0.5<br/>server rate 0.2"] -->|"span + both rates"| I["Snuba ingestion<br/>combined rate 0.1"]
+  I --> T[("Span storage<br/>one row per span")]
+  T --> Q["Query<br/>weight = 1 / 0.1 = 10"]
+  Q --> A["count() = 100 × 10 = 1,000"]
+```
 
-### Benefits of Extrapolation
-For high-volume organizations, sampling is a way to control costs and reduce volume, as well as reduce the amount of redundant data sent to Sentry. Extrapolation is a way to account for the lower request volume due to the sample rate, and to provide a more wholistic view of the application's performance. Here are some of the benefits of extrapolation:
+## The Rates Are Stored per Span
 
-- **The numbers correspond to the real world**: When data is sampled, there is some math you need to do to infer what the real numbers are, e.g., when you have 1000 samples at 10% sample rate, there are 10000 requests to your application. With extrapolation, you don't have to know your sample rate to understand what your application is actually doing. Instead, while viewing charts, you see the real behavior without additional knowledge or math required on your end.
+Snuba stores two rates on each span: the client sample rate that the SDK reported and the server sample rate that Relay applied. It also stores their product. A missing or invalid rate counts as 1, which means the span stands only for itself.
 
-- **Steady timeseries when sample rates change**: Whenever you change sample rates, both the count and possibly the distribution of the values will change in some way. When you switch the sample rate from 10% to 1% for whatever reason, there will be a sudden change in all associated metrics. Extrapolation corrects for this, so your graphs are steady, and your alerts track on the same data, regardless of the sample rate.
+The rates have to be on the row. Two spans in the same project and the same minute can have different rates, because biases apply per trace and rules change every few minutes. No table of rates per project could reproduce them later.
 
-- **Combining different sample rates**: When your endpoints don't have the same sample rate, how are you supposed to know the true p90 when one of your endpoints is sampled at 1% and another at 100%, but all you get is the aggregate of the samples? Extrapolation calculates the true p90 by combining the data from all endpoints, weighted by the sample rate.
+## How Aggregates Use the Weight
 
-**Note:** When a sample rate is too low, there may be a low confidence in the extrapolated data. When this is the case, you should consider increasing the sample rate, widening your time range or filter, or turning off extrapolation.  
+The weight of a span is `1 / (client rate × server rate)`.
 
-## How Does Extrapolation Work?
-![extrapolation =1000x](./images/extrapolated_data_chart.png)
-
-### Aggregates
-
-Sentry allows you to aggregate data in different ways - the following aggregates are generally available, along with whether they are extrapolatable or not:
-
-| **Aggregate** | **Can be extrapolated?** |
+| Aggregate | With extrapolation |
 | --- | --- |
-| count | yes |
-| avg | yes |
-| sum | yes |
-| percentiles | yes |
-| min | no |
-| max | no |
-| count_unique | no |
+| `count` | Sum of the weights |
+| `sum` | Sum of value × weight |
+| `avg` | Weighted average |
+| Percentiles | Weighted percentile |
+| `min`, `max`, `count_unique` | Not extrapolated |
 
-Each of these aggregates has its own way of dealing with extrapolation, due to the fact that, for example, counts have to be extrapolated in a slightly different way from percentiles. While `min` and `max` are technically percentiles, we currently do not offer extrapolation due to the decreased stability of extreme aggregates when sampling. For example, the `p50` will also be more stable than the `p99`; the `min` and `max` are just extreme cases.
+`min`, `max`, and `count_unique` report what is in the sample. A sample can't say how many distinct values or how extreme a value it missed.
 
-### Extrapolation for different aggregates
-To extrapolate, sampling weights are calculated as `1/sample rate`. The sampling weights of each row are then used in the following ways:
+Extrapolation gives three things:
 
-- **Count**: Calculate a sum of the sampling weight.
-Example: the query `count()` becomes `round(sum(sampling_weight))`.
-- **Sum**: Multiply each value with `sampling_weight`.
-Example: the query `sum(foo)` becomes `sum(foo * sampling_weight)`
-- **Average**: Calculate the weighted average with sampling weight.
-Example: the query `avg(foo)` becomes `avgWeighted(foo, sampling_weight)`
-- **Percentiles**: Calculate the weighted percentiles with sampling weight.
-Example: the query `percentile(0.95)(foo)` becomes `weightedPercentile(0.95)(foo, sampling_weight)`.
+- **Real-world numbers.** A chart shows 1,000 requests, not 100 samples, and nobody needs to know the sample rate to read it.
+- **Steady charts when rates change.** A balancing pass moves rates all the time. Without weights, every move would show as a step in every chart and trip alerts.
+- **Correct mixes.** If one endpoint is stored at 1% and another at 100%, an unweighted average is mostly the second endpoint. The weights restore the real proportions.
 
-As long as there are sufficient samples, the sample rate itself does not matter as much, but due to the extrapolation mechanism, a fluctuation of a few samples in a small sample set may turn into a much larger absolute impact. When a site gets billions of visits, a fluctuation of 100,000 via the noise introduced by a sample rate of 0.00001 is not as critical.
+The rewrite of each aggregate is in `snuba/web/rpc/common/aggregation.py` in [Snuba](https://github.com/getsentry/snuba).
 
-## How to deal with extrapolation in the product?
+## Extrapolation Modes
 
-### General Approach
-In new product surfaces, the question of whether to use extrapolated vs. non-extrapolated data is a delicate one, and it needs to be deliberated with care. The extrapolation mode setting should generally be a transient view option that resets to default mode when the user opens the page the next time. In the end, it's a judgment call on the person implementing the feature, but these questions may be a guide on the way to a decision:
+A query chooses which of the two rates it corrects for:
 
-- What should be the default, and how should the switch between modes work?
-    - In most scenarios, extrapolation should be on by default when looking at aggregates, and off when looking at samples. Switching, in most cases, should be a very conscious operation that users should be aware they are taking, and not an implicit switch that just happens to trigger when users navigate the UI.
-- Does it make sense to mix extrapolated data with non-extrapolated data?
-    - In most cases, mixing the two will be a recipe for confusion. For example, offering two functions to compute an aggregate, like p90_raw and p90_extrapolated in a query interface, will be very confusing to most users. Therefore, in most cases, we should refrain from mixing this data implicitly.
-- When sample rates change over time, is consistency of data points over time important?
-    - In alerts, for example, consistency is very important because noise affects the trust users have in the alerting system. A system that alerts every time users switch sample rates is not very convenient to use, especially in larger teams.
-- Does the user care more about a truthful estimate of the aggregate data or about the actual events that happened?
-    - Some scenarios, like visualizing metrics over time, are based on aggregates, whereas a case of debugging a specific user's problem hinges on actually seeing the specific events. The best mode depends on the intended usage of the product.
+| Mode | Weight | Answers |
+| --- | --- | --- |
+| Sample weighted (default) | Both rates | What did the application do? |
+| Server only | Server rate | What arrived at Sentry? |
+| Client only | Client rate | The stored spans, corrected for client sampling only |
+| None | 1 | What is stored? |
 
-### When to Turn Off Extrapolation
-While extrapolation is usually helpful, if you are exclusively looking to confirm your sampling usage or look exclusively at sampled data, you can turn off extrapolation.
+The balancing loop in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) uses "server only" and "none" together. The first gives the volume that arrived, the second gives the volume that was stored, and their ratio is the sample rate that the organization really got. In the example that is `100 / 500 = 0.2`.
 
-You can always increase your sample rate to 100% to examine all events if traffic is too low to be otherwise useful via extrapolation or sampling.
+## Confidence
 
-### Confidence
-When there is not enough data to properly extrapolate, Sentry will indicate low confidence in the data. If this message is not present, Sentry has a high confidence in the data.
+An extrapolated number is an estimate, and its quality depends on how many spans are behind it and how large their weights are. Ten spans with a weight of 1,000 each give a much shakier count than 1,000 spans with a weight of 10.
 
-## **Conclusion**
+Snuba computes a confidence interval with every extrapolated aggregate and reports a reliability of high or low. The product shows a warning for low reliability. A user can then widen the time range, loosen the filter, or raise the sample rate.
 
-- Extrapolation offers benefits in many parts of the product but brings some inherent complexity.
-- Some aggregates can be extrapolated, others cannot.
-- A lot of care should be taken about how to expose extrapolation in the product, and especially in offering switching modes to a user.
+This is also why Dynamic Sampling avoids very low rates for small groups. A group that is stored at a tiny rate needs a huge weight, and a huge weight turns every stored span into a spike.
+
+## A Second Layer of Sampling for Large Queries
+
+A query over a long time range of a large organization can touch more rows than Snuba can read in time. Snuba therefore keeps smaller copies of the span storage that hold a fixed fraction of the rows, with the weights scaled up by the same fraction.
+
+The extrapolation math doesn't change. A row in a smaller copy has a larger weight, and the query that runs on it is the same query.
+
+Before a query runs, Snuba estimates its size from the outcomes of the organization and picks a copy that is small enough to answer in time. A caller that needs exact stored data, such as the balancing loop, asks for the full storage.
+
+The copies select rows by a hash of the span ID and not of the trace ID. Rows are then independent of each other, which the confidence math requires. As a result, a smaller copy isn't a source for complete traces.
+
+## Using Extrapolation in the Product
+
+Whether a feature shows extrapolated or stored numbers is a product decision. These points guide it:
+
+- Aggregates should extrapolate by default. Lists of individual spans and traces can't, because a stored span is a real event and not an estimate.
+- Don't mix both kinds of numbers on one surface. Two versions of the same function confuse more than they help.
+- Alerts should extrapolate. An alert on stored counts would fire each time a sample rate changes.
+- Switching extrapolation off should be a deliberate action by the user, for example to check what is stored. It shouldn't happen as a side effect of navigation.
+
+## Checking That It Works
+
+- **Is the organization at its target rate?** Compare the stored count with the "server only" count over the same range. `/organizations/{org}/sampling/effective-sample-rate/` returns this ratio.
+- **Which rules drop data?** Read the `Sampled:` reasons in [Outcomes](/application-architecture/dynamic-sampling/outcomes/).
+- **Do extrapolated totals match what was sent?** Compare an extrapolated "server only" `count()` with the `accepted` outcomes of the total category. They come from two independent paths and should be close, unless a quota for stored data dropped spans.
