@@ -45,7 +45,7 @@ The canonical DSN **MUST NOT** include the secret key, and includes the port and
 
 ```
 hash = 0x811c9dc5
-for each byte b of the canonical DSN:
+for each byte b of the canonical DSN in UTF-8:
   hash = ((hash XOR b) * 0x01000193) mod 2^32
 ```
 
@@ -55,6 +55,7 @@ SDKs **MUST** produce:
 | ------------------------------------------------- | ----------- |
 | `https://public@dsn.ingest.sentry.io/1337`        | `/fdv680`   |
 | `https://public:secret@dsn.ingest.sentry.io/1337` | `/fdv680`   |
+| `https://public@dsn.ingest.sentry.io:443/1337`    | `/1fbdot5`  |
 | `http://key@localhost:9000/sub/path/42`           | `/11v3nru`  |
 
 The algorithm **MUST NOT** change, since browser and server can run different SDK versions.
@@ -65,7 +66,7 @@ The algorithm **MUST NOT** change, since browser and server can run different SD
 
 ### Base Path
 
-`basePath` prefixes the tunnel path for apps served under a sub-path. SDKs **MUST** normalize it to a leading `/` and no trailing `/`. An empty `basePath` or `/` means no prefix.
+`basePath` prefixes the tunnel path for apps served under a sub-path. SDKs **MUST** normalize `basePath` and `path` to a leading `/` and no trailing `/`. An empty `basePath` or `/` means no prefix. An empty `path` or `/` means the derived path.
 
 </SpecSection>
 
@@ -91,16 +92,17 @@ For same-origin tunnels, the SDK **MUST** send `Content-Type: application/x-sent
 
 Server SDKs **MUST** serve the tunnel only when the user enables an integration (JS: `serveTunnelIntegration()`).
 
-| Option        | Default | Description                                             |
-| ------------- | ------- | ------------------------------------------------------- |
-| `allowedDsns` | `[]`    | DSNs to forward besides the server's own.               |
-| `path`        | —       | Fixed path instead of the derived ones. Ignored if `/`. |
-| `basePath`    | —       | See [Base Path](#base-path).                            |
-| `intercept`   | `true`  | Whether the SDK answers tunnel requests itself.         |
-| `maxBodySize` | 20 MiB  | Largest `Content-Length` the SDK forwards.              |
+| Option        | Default | Description                                     |
+| ------------- | ------- | ----------------------------------------------- |
+| `allowedDsns` | `[]`    | DSNs to forward besides the server's own.       |
+| `path`        | —       | Fixed path instead of the derived ones.         |
+| `basePath`    | —       | See [Base Path](#base-path).                    |
+| `intercept`   | `true`  | Whether the SDK answers tunnel requests itself. |
+| `maxBodySize` | 20 MiB  | Largest `Content-Length` the SDK forwards.      |
 
 - The allowed DSNs are `allowedDsns` plus the server's own DSN, as canonical DSNs.
 - The served paths are `path`, or else the tunnel path of each allowed DSN.
+- Without allowed DSNs, the SDK **MUST NOT** serve the tunnel, even with `path` set.
 - Framework integrations **MAY** set `basePath` from the app. They **MUST NOT** override a user-set `basePath`, or set one when `path` is set.
 
 </SpecSection>
@@ -144,19 +146,26 @@ Scenario Outline: Rejecting, checked in this order
     | the header line is not JSON with a string "dsn"     | 400    |
     | "dsn" is not one of the allowed DSNs                | 403    |
 
+Scenario: Sentry answers with an error
+  Given the SDK forwards a request
+  When Sentry answers with an error status, like 429
+  Then the SDK passes Sentry's answer on
+
 Scenario: Sentry fails or times out
   Given the SDK forwards a request
-  When Sentry does not answer
-  Then the SDK answers 500
+  When Sentry does not answer, or its answer breaks off
+  Then the SDK answers 502
 
-Scenario: The SDK fails
-  When matching fails
+Scenario: Matching fails
+  When matching a request fails
   Then the SDK passes the request to the app
-  When anything fails after matching
-  Then the SDK answers 502 with an empty body
+
+Scenario: The SDK fails after matching
+  When any other failure happens after matching
+  Then the SDK answers 500 with an empty body
 ```
 
-The header line is the body up to the first `\n`, or the whole body if it has none. The DSN check prevents SSRF: SDKs **MUST NOT** forward to any DSN outside the allowed list.
+The header line is the body up to the first `\n`, or the whole body if it has none. The envelope's `dsn` is compared as an exact string against the canonical allowed DSNs, so a `dsn` with a secret key gets a 403. The DSN check prevents SSRF: SDKs **MUST NOT** forward to any DSN outside the allowed list.
 
 </SpecSection>
 
@@ -169,7 +178,7 @@ The SDK **MUST** `POST` the unchanged body to `{protocol}://{host}[:{port}][/{pa
 Request headers:
 
 - `Content-Type: application/x-sentry-envelope`.
-- `X-Sentry-Forwarded-For`: the first of `CF-Connecting-IP`, `X-Vercel-Forwarded-For`, `X-Forwarded-For`. If no client IP header is present, it **SHOULD** use the connection's remote address.
+- `X-Sentry-Forwarded-For`: the full value of the first present header of `CF-Connecting-IP`, `X-Vercel-Forwarded-For`, `X-Forwarded-For`. If none is present, it **SHOULD** use the connection's remote address.
 - Passed through if present: the three headers above, `User-Agent`, `Sec-CH-UA`, `Sec-CH-UA-Model`, `Sec-CH-UA-Platform`, `Sec-CH-UA-Platform-Version`, `Origin`, `Referer`.
 - No other headers. Cookies **MUST NOT** be forwarded.
 
@@ -200,7 +209,7 @@ SDKs **SHOULD** expose these for apps that serve the tunnel themselves:
 | `handleTunnelRequestIfMatched(request, options?)` | The forwarded response if the request matches, else nothing. |
 | `handleTunnelRequest(request, options?)`          | The forwarded response, without matching the path.           |
 
-`options` are the [integration options](#server-integration). Without them, helpers **MUST** use the integration's options, else the server's own DSN.
+`options` are the [integration options](#server-integration). Without them, helpers **MUST** use the integration's options, else the server's own DSN. Without allowed DSNs, `handleTunnelRequest` **MUST** answer 500.
 
 </SpecSection>
 
