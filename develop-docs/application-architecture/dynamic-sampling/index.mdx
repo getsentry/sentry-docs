@@ -1,13 +1,13 @@
 ---
 title: Dynamic Sampling
 description: >-
-  Dynamic Sampling lets Sentry choose on the server which traces to store, so
-  that stored data stays useful at any volume while counts stay correct.
+  Dynamic Sampling selects on the server the traces that Sentry stores. Stored
+  data stays useful at each volume, and totals stay correct.
 sidebar_order: 50
 og_image: /og-images/application-architecture-dynamic-sampling.png
 ---
 
-Dynamic Sampling decides on the server which traces Sentry stores. It keeps more of the traces that are rare or likely to matter and fewer of the ones that repeat. Each stored span records how many spans it stands for, so charts and counts still show the full volume.
+Dynamic Sampling selects on the server the traces that Sentry stores. Sentry stores a large share of the traces that are rare or important. It stores a small share of the traces that repeat. Each stored span records the number of spans that it represents, so charts and totals show the full volume.
 
 ## The System in One Picture
 
@@ -19,34 +19,34 @@ flowchart LR
   Relay -->|"outcomes"| Outcomes[("Outcome storage")]
   Spans -->|"volume per project and transaction"| Sentry
   Spans -->|"extrapolated results"| Product["Product queries"]
-  Outcomes -->|"usage stats"| Product
+  Outcomes -->|"usage statistics"| Product
 ```
 
 Three services do the work:
 
-- **Sentry** writes the sampling rules. It starts from a target sample rate for the organization and adds biases that raise or lower the rate for certain traces.
-- **Relay** applies the rules. It computes one sample rate per trace, makes a keep-or-drop decision that every Relay repeats identically, and reports the result as an outcome.
-- **Snuba** stores the kept spans together with their sample rates, and stores the outcomes. At query time it weights each span by its sample rate.
+- **Sentry** writes the sampling rules. It starts with a target sample rate for the organization. Then it adds biases, which increase or decrease the rate for some traces.
+- **Relay** applies the rules. It calculates one sample rate for each trace, and it keeps or drops the full trace. Each Relay makes the same decision for the same trace. Relay reports the result as an outcome.
+- **Snuba** stores the kept spans with their sample rates. It also stores the outcomes. In a query, Snuba gives each span a weight that comes from its sample rates.
 
-Sentry then reads the stored volumes back and adjusts the rules. This loop is the reason the system is called dynamic: the rules that Relay applies now come from the traffic that Sentry measured a few minutes ago.
+Sentry then reads the stored volumes and adjusts the rules. This loop is the reason for the word "dynamic". The rules that Relay applies now come from the traffic that Sentry measured some minutes ago.
 
-## One Example, End to End
+## One Example From Start to End
 
 The other pages use the same numbers.
 
 An application starts 1,000 traces. To keep the numbers small, each trace has one span.
 
-| Step | What happens | Spans left |
+| Step | Event | Remaining spans |
 | --- | --- | --- |
-| SDK | The SDK samples at a client sample rate of 0.5. | 500 |
+| SDK | The SDK applies a client sample rate of 0.5. | 500 |
 | Relay | The rules give these traces a server sample rate of 0.2. | 100 |
-| Storage | Each stored span carries both rates. One span stands for `1 / (0.5 × 0.2) = 10` spans. | 100 |
-| Query | `count()` sums the weights: `100 × 10`. | 1,000 |
+| Storage | Each stored span has the two rates. One span represents `1 / (0.5 × 0.2) = 10` spans. | 100 |
+| Query | `count()` adds the weights: `100 × 10`. | 1,000 |
 
-Relay also reports what it did: 500 spans accepted in total, 100 stored, and 400 dropped by sampling.
+Relay also reports these outcomes: 500 spans accepted in total, 100 spans stored, and 400 spans dropped by Dynamic Sampling.
 
 ## Where to Read Next
 
-The pages follow the data. Each one stands by itself, so you can stop after any of them.
+The pages follow the data. You can read each page independently of the others.
 
 <PageGrid />

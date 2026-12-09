@@ -1,90 +1,105 @@
 ---
 name: progressive-disclosure
-description: Explain complex technical content in layers, so a reader can stop after any layer and still hold a correct model. Use when writing or restructuring an architecture page, a system overview, an internals page in develop-docs/, or any explanation that spans several services or repositories. Use when asked to "simplify this page", "make this high level", "explain end to end", "rehaul this doc", or when a page front-loads detail and loses the reader. Do NOT use for API reference, SDK setup guides, how-to guides, or changelogs.
+description: Explain complex technical content in layers, so a reader can stop after each layer with a correct model. Use to write or restructure an architecture page, a system overview, an internals page in develop-docs/, or an explanation that includes more than one service or repository. Use for requests such as "simplify this page", "make this high level", "explain end to end", "rehaul this doc", or when a page starts with detail and the reader loses the overview. Do NOT use for API reference, SDK setup guides, how-to guides, or changelogs.
 ---
 
 # Progressive Disclosure for Technical Explanations
 
-A reader arrives with one question and a limited budget. Give the whole system in one sentence, then in one picture, then stage by stage. Each layer MUST be true by itself. A later layer adds detail. It never corrects an earlier one.
+A reader arrives with one question and little time. Give the full system in one sentence, then in one picture, then stage by stage. Each layer MUST be true without the layers after it. A later layer adds detail. It does not correct an earlier layer.
 
 ## Step 1: Build the Model Before You Write
 
-Read the source of every service the topic touches. Then answer these questions in notes, not in the doc:
+Read the source of each service that the topic includes. Then answer these questions in notes, not in the doc:
 
-1. What goes in, what comes out, and who decides what happens in between?
-2. Which stages does the data cross, in the order the system runs them?
-3. At each stage, which decision would surprise a new engineer, and why did the authors make it?
+1. What goes in, what comes out, and which part makes the decisions between them?
+2. Through which stages does the data go, in the sequence in which the system runs them?
+3. At each stage, which decision is not obvious to a new engineer, and what is the reason for it?
 4. How does the system fail, and in which direction?
-5. How can an operator see that it works?
+5. How can an operator see that the system operates correctly?
 
-If you can't write the one-sentence answer to question 1, you don't understand the system yet. Keep reading.
+If you cannot write a one-sentence answer to question 1, you do not understand the system. Continue to read.
 
-## Step 2: Lay Out the Layers
+## Step 2: Arrange the Layers
 
-| Layer | Content | Reader can stop here and know |
+| Layer | Content | The reader can stop here and know |
 | --- | --- | --- |
-| 0 | One sentence | What the system does and why it exists |
-| 1 | One diagram of the full path, with a short paragraph | Which parts exist and what flows between them |
-| 2 | One section or page per stage, in data-flow order | How each stage decides, and why |
-| 3 | Edge cases, failure behavior, tuning | What happens off the happy path |
-| 4 | Pointers into the code | Where to read the exact rules |
+| 0 | One sentence | The function of the system and the reason for it |
+| 1 | One diagram of the full path, with a short paragraph | The parts and the data that moves between them |
+| 2 | One section or page for each stage, in the sequence of the data flow | How each stage makes its decision, and the reason |
+| 3 | Unusual cases, failure behavior, adjustment | The behavior outside the usual path |
+| 4 | References to the code | Where to read the exact rules |
 
 Rules for the layers:
 
-- Put layers 0 and 1 on the index page. A reader who reads nothing else must leave with a correct model.
-- Order layer 2 by how data moves. Never order by repository, team, or file tree.
-- Introduce one new concept per section. Define a term at its first use, then use that same term every time.
-- Open each section with its conclusion. The rest of the section supports it.
-- Add a section only if a reader needs it for a later layer or to act. Delete the rest.
-- When a page needs more than five or six sections, split it into child pages along stage boundaries.
-- Put optional depth in an `<Expandable>` so the main path stays short.
+- Put layer 0 and layer 1 on the index page. A reader who reads only this page must get a correct model.
+- Arrange layer 2 by the data flow. Do not arrange it by repository, team, or file tree.
+- Introduce one new concept in each section.
+- Define a term when you use it for the first time. Then always use the same term.
+- Start each section with its conclusion. The remaining text gives the evidence.
+- Add a section only if the reader needs it for a later layer or for an action. Delete the others.
+- When a page has more than six sections, divide it into child pages, one for each stage.
+- Put optional detail in an `<Expandable>` to keep the primary path short.
 
-## Step 3: Draw One Diagram per Layer
+## Step 3: Draw One Diagram for Each Layer
 
-Use Mermaid code blocks. The docs site renders them in light and dark mode, and reviewers can diff them.
+Use Mermaid code blocks. The docs site shows them in light mode and dark mode, and a reviewer can see their changes in a diff.
 
-- Layer 1 gets one end-to-end flowchart. Keep it under ten nodes. Name nodes by role ("Relay", "Span storage"), not by class name.
-- A layer 2 section gets a diagram only when it shows something that prose can't: an order, a branch, a loop, or a hand-off between two services.
-- Zoom, don't repeat. A deeper diagram expands one node of the overview and uses the same node names.
-- Label every edge with what moves along it.
-- Use `sequenceDiagram` for a hand-off over time, `flowchart` for a pipeline or a decision.
-- Follow one concrete example with real numbers through the system. Use the same example on every page.
+- Give layer 1 one flowchart of the full path. Use fewer than ten nodes.
+- Give each node the name of its role, such as "Relay" or "Span storage". Do not use class names.
+- Give a layer 2 section a diagram only when the diagram shows a sequence, a branch, a loop, or a transfer between two services.
+- Make a deeper diagram show one node of the overview in more detail. Use the same node names.
+- Put a label on each edge. The label names the data that moves along the edge.
+- Use `sequenceDiagram` for a transfer in time. Use `flowchart` for a pipeline or a decision.
+- Follow one example with real numbers through the system. Use the same example on each page.
 
-## Step 4: Separate Design From Code
+## Step 4: Keep Design and Code Apart
 
-The code already states the values. The doc states the reasons.
+The code contains the values. The doc gives the reasons.
 
-| Belongs in the doc | Belongs in the code only |
+| Put in the doc | Keep only in the code |
 | --- | --- |
-| Why a stage exists and what breaks without it | Lists of constants, patterns, or IDs |
-| The order of stages and why that order | Field-by-field schemas |
-| The trade-off a decision accepts | Default values and thresholds |
-| The direction in which a failure goes | Task names and schedules |
-| Where to find the exact rule | The exact rule |
+| The reason for a stage and the effect of its absence | Lists of constants, patterns, or IDs |
+| The sequence of the stages and the reason for it | Schemas with all their fields |
+| The cost that a decision accepts | Default values and thresholds |
+| The direction of a failure | Task names and schedules |
+| The location of the exact rule | The exact rule |
 
-- Link to a file path and a symbol name. Don't link to line numbers on a moving branch.
-- Don't copy a list out of code. The copy goes stale at the next commit and nobody sees it.
-- State a number only when the number is the design decision. Name the option or constant that holds it.
+- Refer to a file path and a symbol name. Do not refer to line numbers on a branch that changes.
+- Do not copy a list from the code. The copy becomes incorrect at the next commit, and no one sees it.
+- Give a number only when the number is the design decision. Then name the option or the constant that contains it.
 
-## Step 5: Check Each Layer
+## Step 5: Write in Simplified Technical English
 
-Read the doc once per layer and stop where that layer stops.
+Write the text to the rules of ASD-STE100, Simplified Technical English. A layered structure does not help if the sentences are hard to read.
 
-- [ ] Does the first sentence alone tell a newcomer what the system does?
+- Use a maximum of 25 words in a descriptive sentence and 20 words in an instruction.
+- Write one instruction in each sentence.
+- Use the active voice. Name the service that does the action.
+- Use one word for one meaning. Do not use a noun as a verb.
+- Use simple verb forms: the simple present, the simple past, the simple future, the infinitive, and the imperative.
+- Do not use an "-ing" word as a verb. Use it only in a technical name, such as "Dynamic Sampling".
+- Use a maximum of three words in a noun cluster.
+- Use a vertical list for a set of conditions or items.
+
+## Step 6: Examine Each Layer
+
+Read the doc one time for each layer, and stop at the end of that layer.
+
+- [ ] Does the first sentence alone tell a new reader the function of the system?
 - [ ] Does the overview diagram alone show the full path?
-- [ ] Does every section work without a section that comes after it?
-- [ ] Does every term have exactly one name?
-- [ ] Does every surprising behavior have a stated reason?
-- [ ] Is every claim verified against the default branch of the source, not against the old doc?
-- [ ] Would the page still be correct after someone changes a constant?
+- [ ] Can the reader understand each section without a later section?
+- [ ] Does each term have only one name?
+- [ ] Does each behavior that is not obvious have a reason?
+- [ ] Does each statement agree with the default branch of the source, and not only with the old doc?
+- [ ] Does the page stay correct after a constant changes?
 
 ## Anti-Patterns
 
-| Anti-pattern | Fix |
+| Anti-pattern | Correction |
 | --- | --- |
-| The page opens with a config schema or a JSON example | Open with the purpose and the picture. Link to the schema. |
-| One large diagram shows every component and task | One overview diagram, then one zoomed diagram per stage |
-| Sections follow the repository layout | Reorder by data flow |
-| A copied list of constants or glob patterns | One sentence on what the list is for, and the path to it |
-| A history of migrations and old names | Describe the current system. Mention the old path only if a reader still meets it. |
-| An early layer simplifies until it is false | Keep the simple statement true. Leave the detail out instead of bending it. |
+| The page starts with a config schema or a JSON example. | Start with the purpose and the picture. Refer to the schema. |
+| One large diagram shows each component and each task. | Draw one overview diagram, then one detailed diagram for each stage. |
+| The sections follow the repository structure. | Arrange them by the data flow. |
+| The page contains a copy of a list of constants or glob patterns. | Write one sentence about the purpose of the list, and give its path. |
+| The page tells the history of migrations and old names. | Describe the current system. Refer to an old path only if a reader can still find it in use. |
+| An early layer is so simple that it is false. | Keep the simple statement true. Omit the detail. |

@@ -1,80 +1,82 @@
 ---
 title: Rules and Biases
 description: >-
-  How Sentry turns a target sample rate into the list of sampling rules that
-  Relay applies, and how it keeps those rules in step with traffic.
+  Sentry changes a target sample rate into the list of sampling rules that
+  Relay applies. Sentry then adjusts the rules to agree with the traffic.
 sidebar_order: 2
 og_image: /og-images/application-architecture-dynamic-sampling-biases.png
 ---
 
-Sentry gives each project an ordered list of sampling rules. The last rule sets a base sample rate for the project. The rules before it are biases that move the rate up or down for certain traces.
+Sentry gives each project an ordered list of sampling rules. The last rule sets a base sample rate for the project. The rules before it are biases. A bias increases or decreases the rate for some traces.
 
 ## The Target Sample Rate
 
-Every organization has one target sample rate: the share of its spans that Sentry stores. The quota backend supplies it, and it follows the plan and the volume of the organization. See `get_blended_sample_rate` in `src/sentry/quotas/base.py`.
+Each organization has one target sample rate. It is the share of the spans of the organization that Sentry stores. The quota backend supplies the rate from the plan and the volume of the organization. See `get_blended_sample_rate` in `src/sentry/quotas/base.py`.
 
-An organization without a target, or with a target of 1, gets no sampling. Sentry also keeps everything for the first minutes of a new project or organization, so onboarding shows all data.
+Sentry stores all data when an organization has no target or a target of 1. Sentry also stores all data for the first minutes of a new project or a new organization. Thus, all data is visible while the user sets up the SDK.
 
 ## How Rules Combine
 
-A rule has a condition and a value. The condition matches fields of the trace, such as the release, the environment, or the name of the transaction that started the trace. The value is one of three kinds:
+A rule has a condition and a value. The condition compares fields of the trace, such as the release, the environment, or the name of the first transaction. There are three kinds of value:
 
-| Kind | Effect | Used for |
+| Kind | Effect | Use |
 | --- | --- | --- |
-| Sample rate | Sets the rate and ends the evaluation | A statement about the outcome: "keep all of these" |
-| Factor | Multiplies the rate and continues | A relative boost that must combine with other boosts |
-| Minimum sample rate | Sets a floor for the rate and continues | A project that wants at least its own rate |
+| Sample rate | Sets the rate and stops the evaluation | An absolute result, such as "keep all of these traces" |
+| Factor | Multiplies the rate. The evaluation continues. | A relative boost that must combine with other boosts |
+| Minimum sample rate | Sets a lower limit for the rate. The evaluation continues. | A project that must keep its own rate as a minimum |
 
-Relay reads the rules from top to bottom:
+Relay reads the rules from the top to the bottom:
 
 ```mermaid
 flowchart TD
-  Start(["Next rule"]) --> Match{"Condition<br/>matches?"}
+  Start(["Next rule"]) --> Match{"Is the condition<br/>true?"}
   Match -->|no| Start
   Match -->|yes| Kind{"Kind of value"}
-  Kind -->|factor| Mul["Multiply into the<br/>running factor"] --> Start
-  Kind -->|minimum| Floor["Remember the floor"] --> Start
-  Kind -->|sample rate| Done(["rate = max(sample rate, floor) × factor<br/>limited to 0–1"])
+  Kind -->|factor| Mul["Multiply the<br/>total factor"] --> Start
+  Kind -->|minimum| Floor["Record the<br/>lower limit"] --> Start
+  Kind -->|sample rate| Done(["rate = max(sample rate, lower limit) × factor<br/>The result stays between 0 and 1"])
 ```
 
-Factors exist because several biases can apply to the same trace. Two rules that each set a sample rate can't both win. Two factors multiply, and both take effect against whatever base rate the project has.
+Factors are necessary because more than one bias can apply to the same trace. If two rules each set a sample rate, only one rule can have an effect. Two factors multiply, so the two have an effect on the base rate of the project.
 
 <Alert title="Example">
 
-A project has a base sample rate of 0.2. A trace matches a factor of 2 for a rare transaction and a factor of 1.2 for a new release. Its sample rate is `0.2 × 2 × 1.2 = 0.48`.
+A project has a base sample rate of 0.2. A trace gets a factor of 2 for a rare transaction and a factor of 1.2 for a new release. Its sample rate is `0.2 × 2 × 1.2 = 0.48`.
 
-A trace from a development environment matches a sample rate rule of 1.0 before any factor. Its sample rate is 1.0.
+A trace from a development environment gets a sample rate of 1.0 from a rule that comes before the factors. Its sample rate is 1.0.
 
 </Alert>
 
 ## The Biases
 
-Sentry emits the rules in the order of this table. The order is part of the design: the rules that set a rate come first so that no factor changes them, and the base rate comes last so that every factor reaches it.
+Sentry writes the rules in the sequence of this table. The sequence is a design decision. The rules that set a rate come first, so no factor can change them. The base rate comes last, so each factor has an effect on it.
 
-| Bias | Matches | Value | Why |
+| Bias | Condition | Value | Reason |
 | --- | --- | --- | --- |
-| Health checks | Transaction names that look like health checks | A sample rate that is a fraction of the base rate | They repeat and rarely help with debugging. |
-| Replays | Traces that belong to a session replay | Sample rate 1.0 | A replay links to its trace, and the link should lead somewhere. |
-| Development environments | Environment names that look like dev, test, or QA | Sample rate 1.0 | Volume is low and every trace is one that a developer is looking at. |
-| Recalibration | Every trace | Factor | Corrects the organization when its measured rate drifts from the target. |
-| Latest release | A release that Sentry saw for the first time | Factor that decays to 1 | A new release is where regressions show first, and it has little traffic at the start. |
-| Low-volume transactions | One rule per transaction name | Factor | Without it, a few high-volume endpoints take almost every stored trace. |
-| Minimum sample rate | Every span of the project | Minimum sample rate | Lets a project keep at least its own base rate when a trace starts in a project with a lower rate. Off by default. |
-| Base rate | Every trace | Sample rate | The balanced rate of the project. Always present. |
+| Health checks | The transaction name looks like a health check. | A sample rate that is a fraction of the base rate | These traces repeat and do not help to find a fault. |
+| Replays | The trace belongs to a session replay. | Sample rate 1.0 | A replay has a link to its trace, and the trace must be available. |
+| Development environments | The environment name looks like a development, test, or QA environment. | Sample rate 1.0 | The volume is low, and a developer looks at each trace. |
+| Recalibration | Each trace | Factor | It corrects the organization when the measured rate is different from the target. |
+| Latest release | Sentry sees the release for the first time. | Factor that decreases to 1 | Regressions show first in a new release, and a new release has little traffic at the start. |
+| Low-volume transactions | One rule for each transaction name | Factor | Without this bias, a small number of endpoints with a high volume get almost all stored traces. |
+| Minimum sample rate | Each span of the project | Minimum sample rate | A project keeps its own base rate as a minimum when a trace starts in a project with a lower rate. The default is off. |
+| Base rate | Each trace | Sample rate | The balanced rate of the project. This rule is always there. |
 
-Users can turn each bias on or off in the project settings, except the base rate. When the base rate of a project is 1, Sentry emits none of the biases, since there's nothing left to prioritize.
+Users can set each bias to on or off in the project settings. The base rate is the only exception. When the base rate of a project is 1, Sentry writes no biases, because Sentry stores all traces then.
 
-The exact conditions, factors, and rule IDs are in `src/sentry/dynamic_sampling/rules/` in [Sentry](https://github.com/getsentry/sentry). `get_relay_biases` defines the order.
+The conditions, factors, and rule IDs are in `src/sentry/dynamic_sampling/rules/` in [Sentry](https://github.com/getsentry/sentry). `get_relay_biases` defines the sequence.
 
-### The Latest Release Boost Decays
+### The Boost for the Latest Release Decreases With Time
 
-Sentry notices a new release when the first data for it arrives, and boosts it from that moment. The boost shrinks in a straight line to nothing over a window that depends on the platform. A mobile release takes days to reach users and a web release takes minutes, so the windows differ. Relay computes the decay from the start and end time in the rule. Sentry doesn't need to send new rules while the boost shrinks.
+Sentry finds a new release when the first data for it arrives. The boost starts at that moment. It decreases linearly to zero during a time window that depends on the platform. Users get a mobile release in days and a web release in minutes, so the windows are different.
 
-The boost is smaller for projects with a high base rate. A fixed factor on a base rate of 0.8 would reach 1 at once and leave no room for other biases.
+Relay calculates the decrease from the start time and the end time in the rule. Sentry does not send new rules during the decrease.
+
+The boost is smaller for projects with a high base rate. A constant factor on a base rate of 0.8 gives 1 immediately, and then the other biases have no effect.
 
 ## Balancing: The Feedback Loop
 
-A single rate for the whole organization would let the largest project take almost all stored spans. Sentry therefore measures the traffic and shifts the rates. One pass runs per organization every few minutes.
+One rate for the full organization lets the largest project get almost all stored spans. Thus, Sentry measures the traffic and adjusts the rates. One balancing cycle runs for each organization at intervals of some minutes.
 
 ```mermaid
 sequenceDiagram
@@ -82,38 +84,48 @@ sequenceDiagram
   participant Sn as Snuba (span storage)
   participant R as Redis
   participant Rl as Relay
-  S->>Sn: Volume per project and per transaction
+  S->>Sn: Query the volume per project and per transaction
   Sn-->>S: Stored spans and estimated totals
   S->>S: Balance projects, balance transactions, recalibrate
-  S->>R: Project rates, transaction rates, recalibration factor
-  S->>Rl: Invalidate project configs
-  Rl->>S: Fetch project config
-  S->>R: Read rates
+  S->>R: Write project rates, transaction rates, recalibration factor
+  S->>Rl: Invalidate the project configs
+  Rl->>S: Get the project config
+  S->>R: Read the rates
   S-->>Rl: Sampling rules
 ```
 
-The pass makes three corrections, each with a narrower scope:
+A cycle makes three corrections. Each correction has a smaller scope than the one before it.
 
-1. **Balance projects.** Every project gets the same share of the stored volume, as far as its traffic allows. A project too small to fill its share is kept in full, and the larger projects absorb what's left of the budget. The sum still meets the target. The result is the base rate of each project.
-2. **Balance transactions.** Inside one project, the same idea applies to transaction names. Sentry computes individual rates only for the highest-volume names, because each one costs a rule in the config. All other names share one rate. This step applies the correction only in part, so the rates of the names stay closer together than a full balance would put them.
-3. **Recalibrate.** Sentry compares the share that was actually stored with the target and moves a factor for the whole organization to close the gap. The factor has bounds. If the gap is too large to fix with a bounded factor, Sentry removes the factor and waits for balancing to catch up.
+1. **Balance the projects.** Each project gets the same share of the stored volume, if its traffic is sufficient. Sentry keeps all spans of a project that is too small to fill its share. The larger projects get the remaining budget. The sum stays at the target. The result is the base rate of each project.
+2. **Balance the transactions.** In one project, Sentry applies the same principle to transaction names. Sentry calculates a rate only for the names with the highest volume, because each name adds a rule to the config. All other names use one common rate. Sentry applies only a part of this correction, so the rates of the names stay nearer to each other.
+3. **Recalibrate.** Sentry compares the stored share with the target. It adjusts one factor for the full organization to decrease the difference. The factor has limits. If the necessary factor is outside the limits, Sentry removes the factor.
 
 ### Why the Loop Reads Stored Spans
 
-The pass measures volume from the stored spans. Each stored span knows its server sample rate, so Snuba can estimate how many spans arrived before sampling. The same query returns the stored count, and the ratio of the two is the rate that the organization really got.
+A cycle measures the volume from the stored spans. Each stored span has its server sample rate. Thus, Snuba can estimate the number of spans that arrived before Dynamic Sampling. The same query gives the number of stored spans. The second number divided by the first number is the rate that the organization got.
 
-The pass groups volume by the project and transaction that **started** the trace. That's the project whose rules decided, so it's the one that must be corrected. See [The Sampling Decision](/application-architecture/dynamic-sampling/architecture/).
+A cycle groups the volume by the project and the transaction that **started** the trace. The rules of that project made the decision, so Sentry must correct that project. See [The Sampling Decision](/application-architecture/dynamic-sampling/architecture/).
 
 ### When the Loop Fails
 
-Every result of the pass expires. A rate that Sentry can't refresh disappears, and the project falls back to keeping everything. A recalibration factor expires faster, and without it no factor applies. A failed query ends the pass early. The results of earlier passes stay in place until they expire.
+Each result of a cycle has an expiry time.
 
-The direction is deliberate: when Sentry doesn't know the right rate, it stores too much and not too little.
+- If Sentry cannot calculate a new project rate, the old rate expires. Sentry then stores all spans of the project.
+- The recalibration factor expires more quickly. Without it, no factor applies.
+- If a query fails, the cycle stops early. The results of earlier cycles stay until they expire.
 
-The pass is in `src/sentry/dynamic_sampling/per_org/`.
+This direction is a design decision. When Sentry does not know the correct rate, it stores too much data and not too little.
 
-## How Rules Reach Relay
+The code of the cycle is in `src/sentry/dynamic_sampling/per_org/`.
 
-The rules are part of the project config that Relay fetches from Sentry. Sentry builds a config on demand and caches it. It rebuilds the config when a balancing pass changes a rate, when a release boost starts, and when a user changes a bias. No clock triggers a rebuild, which is why time-based behavior such as the release decay is in the rule and not in the schedule.
+## How Rules Get to Relay
 
-If Sentry fails to build the sampling part of a config, it leaves that part out. Relay then keeps everything for that project. `get_dynamic_sampling_config` in `src/sentry/relay/config/__init__.py` is the entry point.
+The rules are a part of the project config that Relay gets from Sentry. Sentry builds a config on request and keeps it in a cache. Sentry builds the config again in these conditions:
+
+- A balancing cycle changes a rate.
+- A release boost starts.
+- A user changes a bias.
+
+Time alone does not start a new build. For this reason, the decrease of the release boost is in the rule itself.
+
+If Sentry cannot build the sampling part of a config, it omits that part. Relay then keeps all data for that project. The start point in the code is `get_dynamic_sampling_config` in `src/sentry/relay/config/__init__.py`.

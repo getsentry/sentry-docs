@@ -1,27 +1,27 @@
 ---
 title: Storage and Extrapolation
 description: >-
-  How stored spans keep their sample rates, and how queries use those rates to
-  report numbers for the full volume.
+  Each stored span keeps its sample rates. Queries use these rates to report
+  numbers for the full volume.
 sidebar_order: 5
 og_image: /og-images/application-architecture-dynamic-sampling-extrapolation.png
 ---
 
-Every stored span carries the sample rates that were applied to it. A query weights each span by those rates, so an aggregate over 100 stored spans can report on the 1,000 that the application produced. This is extrapolation.
+Each stored span has the sample rates that the SDK and Relay applied to it. A query gives each span a weight from these rates. Thus, an aggregate of 100 stored spans can describe the 1,000 spans that the application made. This is extrapolation.
 
 ```mermaid
 flowchart LR
-  R["Relay<br/>client rate 0.5<br/>server rate 0.2"] -->|"span + both rates"| I["Snuba ingestion<br/>combined rate 0.1"]
-  I --> T[("Span storage<br/>one row per span")]
+  R["Relay<br/>client rate 0.5<br/>server rate 0.2"] -->|"span + two rates"| I["Snuba ingestion<br/>combined rate 0.1"]
+  I --> T[("Span storage<br/>one row for each span")]
   T --> Q["Query<br/>weight = 1 / 0.1 = 10"]
   Q --> A["count() = 100 × 10 = 1,000"]
 ```
 
-## The Rates Are Stored per Span
+## Each Span Has Its Own Rates
 
-Snuba stores two rates on each span: the client sample rate that the SDK reported and the server sample rate that Relay applied. It also stores their product. A missing or invalid rate counts as 1, which means the span stands only for itself.
+Snuba stores two rates on each span. One is the client sample rate that the SDK reported. The other is the server sample rate that Relay applied. Snuba also stores their product. A rate that is missing or invalid has the value 1, so the span represents only itself.
 
-The rates have to be on the row. Two spans in the same project and the same minute can have different rates, because biases apply per trace and rules change every few minutes. No table of rates per project could reproduce them later.
+The rates must be on the row. Two spans in the same project and the same minute can have different rates. The reason is that biases apply to each trace and the rules change at intervals of some minutes. A table of rates for each project cannot give these values at a later time.
 
 ## How Aggregates Use the Weight
 
@@ -29,64 +29,64 @@ The weight of a span is `1 / (client rate × server rate)`.
 
 | Aggregate | With extrapolation |
 | --- | --- |
-| `count` | Sum of the weights |
-| `sum` | Sum of value × weight |
-| `avg` | Weighted average |
-| Percentiles | Weighted percentile |
-| `min`, `max`, `count_unique` | Not extrapolated |
+| `count` | The sum of the weights |
+| `sum` | The sum of value × weight |
+| `avg` | The weighted average |
+| Percentiles | The weighted percentile |
+| `min`, `max`, `count_unique` | No extrapolation |
 
-`min`, `max`, and `count_unique` report what is in the sample. A sample can't say how many distinct values or how extreme a value it missed.
+`min`, `max`, and `count_unique` report only the stored spans. Stored spans cannot show the number of different values or the extreme values in the dropped spans.
 
-Extrapolation gives three things:
+Extrapolation has three results:
 
-- **Real-world numbers.** A chart shows 1,000 requests, not 100 samples, and nobody needs to know the sample rate to read it.
-- **Steady charts when rates change.** A balancing pass moves rates all the time. Without weights, every move would show as a step in every chart and trip alerts.
-- **Correct mixes.** If one endpoint is stored at 1% and another at 100%, an unweighted average is mostly the second endpoint. The weights restore the real proportions.
+- **Numbers that agree with the application.** A chart shows 1,000 requests, not 100 stored spans. The reader does not have to know the sample rate.
+- **Stable charts when rates change.** The balancing loop changes rates continuously. Without weights, each change shows as a step in each chart and can cause an alert.
+- **Correct proportions.** If Sentry stores one endpoint at 1% and a second endpoint at 100%, an average without weights shows mostly the second endpoint. The weights give the correct proportions.
 
-The rewrite of each aggregate is in `snuba/web/rpc/common/aggregation.py` in [Snuba](https://github.com/getsentry/snuba).
+The change to each aggregate is in `snuba/web/rpc/common/aggregation.py` in [Snuba](https://github.com/getsentry/snuba).
 
 ## Extrapolation Modes
 
-A query chooses which of the two rates it corrects for:
+A query selects the rates for which it corrects:
 
-| Mode | Weight | Answers |
+| Mode | Weight from | Result |
 | --- | --- | --- |
-| Sample weighted (default) | Both rates | What did the application do? |
-| Server only | Server rate | What arrived at Sentry? |
-| Client only | Client rate | The stored spans, corrected for client sampling only |
-| None | 1 | What is stored? |
+| Sample weighted (default) | The two rates | The volume that the application made |
+| Server only | The server rate | The volume that arrived at Sentry |
+| Client only | The client rate | The stored spans with a correction for client sampling only |
+| None | 1 | The stored spans |
 
-The balancing loop in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) uses "server only" and "none" together. The first gives the volume that arrived, the second gives the volume that was stored, and their ratio is the sample rate that the organization really got. In the example that is `100 / 500 = 0.2`.
+The balancing loop in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) uses "server only" and "none" together. "Server only" gives the volume that arrived. "None" gives the stored volume. The stored volume divided by the arrived volume is the rate that the organization got. In the example, this is `100 / 500 = 0.2`.
 
 ## Confidence
 
-An extrapolated number is an estimate, and its quality depends on how many spans are behind it and how large their weights are. Ten spans with a weight of 1,000 each give a much shakier count than 1,000 spans with a weight of 10.
+An extrapolated number is an estimate. Its quality depends on the number of spans and on the size of their weights. Ten spans with a weight of 1,000 give a less stable result than 1,000 spans with a weight of 10.
 
-Snuba computes a confidence interval with every extrapolated aggregate and reports a reliability of high or low. The product shows a warning for low reliability. A user can then widen the time range, loosen the filter, or raise the sample rate.
+Snuba calculates a confidence interval for each extrapolated aggregate and reports a reliability of high or low. The product shows a warning for low reliability. The user can then increase the time range, remove filters, or increase the sample rate.
 
-This is also why Dynamic Sampling avoids very low rates for small groups. A group that is stored at a tiny rate needs a huge weight, and a huge weight turns every stored span into a spike.
+For the same reason, Dynamic Sampling does not give very low rates to small groups. A group with a very low rate gets a very large weight. With a very large weight, each stored span causes a spike in the result.
 
-## A Second Layer of Sampling for Large Queries
+## A Second Sampling Layer for Large Queries
 
-A query over a long time range of a large organization can touch more rows than Snuba can read in time. Snuba therefore keeps smaller copies of the span storage that hold a fixed fraction of the rows, with the weights scaled up by the same fraction.
+A query for a long time range in a large organization can read more rows than Snuba can read in the available time. Thus, Snuba keeps smaller copies of the span storage. Each copy contains a constant fraction of the rows. Snuba multiplies the weights in a copy by the inverse of that fraction.
 
-The extrapolation math doesn't change. A row in a smaller copy has a larger weight, and the query that runs on it is the same query.
+The extrapolation math does not change. A row in a smaller copy has a larger weight, and the same query runs on it.
 
-Before a query runs, Snuba estimates its size from the outcomes of the organization and picks a copy that is small enough to answer in time. A caller that needs exact stored data, such as the balancing loop, asks for the full storage.
+Before a query starts, Snuba estimates its size from the outcomes of the organization. Snuba then selects a copy that is sufficiently small. A caller that must have all stored data, such as the balancing loop, requests the full storage.
 
-The copies select rows by a hash of the span ID and not of the trace ID. Rows are then independent of each other, which the confidence math requires. As a result, a smaller copy isn't a source for complete traces.
+The copies select rows by a hash of the span ID, not of the trace ID. Thus, the rows are independent of each other, which is necessary for the confidence math. As a result, a smaller copy does not contain complete traces.
 
-## Using Extrapolation in the Product
+## How to Use Extrapolation in the Product
 
-Whether a feature shows extrapolated or stored numbers is a product decision. These points guide it:
+A product decision is necessary for each feature: extrapolated numbers or stored numbers. Use these guidelines:
 
-- Aggregates should extrapolate by default. Lists of individual spans and traces can't, because a stored span is a real event and not an estimate.
-- Don't mix both kinds of numbers on one surface. Two versions of the same function confuse more than they help.
-- Alerts should extrapolate. An alert on stored counts would fire each time a sample rate changes.
-- Switching extrapolation off should be a deliberate action by the user, for example to check what is stored. It shouldn't happen as a side effect of navigation.
+- Extrapolate aggregates by default. Do not extrapolate lists of spans or traces, because a stored span is a real event and not an estimate.
+- Do not show the two kinds of numbers together in one view. Two versions of the same function cause confusion.
+- Extrapolate the data for alerts. An alert on the number of stored spans can fire each time a sample rate changes.
+- Let the user set extrapolation to off, for example to examine the stored data. Do not set it to off as a side effect of navigation.
 
-## Checking That It Works
+## How to Make Sure That It Operates Correctly
 
-- **Is the organization at its target rate?** Compare the stored count with the "server only" count over the same range. `/organizations/{org}/sampling/effective-sample-rate/` returns this ratio.
+- **Is the organization at its target rate?** Compare the number of stored spans with the "server only" number for the same time range. `/organizations/{org}/sampling/effective-sample-rate/` gives this ratio.
 - **Which rules drop data?** Read the `Sampled:` reasons in [Outcomes](/application-architecture/dynamic-sampling/outcomes/).
-- **Do extrapolated totals match what was sent?** Compare an extrapolated "server only" `count()` with the `accepted` outcomes of the total category. They come from two independent paths and should be close, unless a quota for stored data dropped spans.
+- **Do the extrapolated totals agree with the sent data?** Compare a "server only" `count()` with the `accepted` outcomes of the total category. The two numbers come from independent paths. They are almost equal unless a quota for stored data dropped spans.

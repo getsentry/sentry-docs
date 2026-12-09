@@ -1,66 +1,72 @@
 ---
 title: The Life of a Span
 description: >-
-  The steps a span passes on its way into Sentry, and where Dynamic Sampling
-  sits among client sampling, inbound filters, and quotas.
+  The steps through which a span goes on its way into Sentry. The position of
+  Dynamic Sampling between client sampling, inbound filters, and quotas.
 sidebar_order: 1
 og_image: /og-images/application-architecture-dynamic-sampling-the-big-picture.png
 ---
 
-A span can be dropped in four places before it's stored. Dynamic Sampling is one of them, and it's the only one that leaves the total count intact.
+Four steps can drop a span before Sentry stores it. Dynamic Sampling is one of them. It is the only step that keeps the dropped span in the total.
 
 ```mermaid
 flowchart LR
   SDK["SDK<br/>client sampling"] -->|"500 spans"| DS
   subgraph Relay
     direction LR
-    DS["Dynamic Sampling"] --> F["Inbound filters"] --> Q["Quotas"] --> T["Count the total"]
+    DS["Dynamic Sampling"] --> F["Inbound filters"] --> Q["Quotas"] --> T["Total"]
   end
   T -->|"100 kept spans"| Store[("Span storage")]
   T -->|"outcomes"| Out[("Outcome storage")]
 ```
 
-| Step | Drops by | Does the span count toward the total? |
+| Step | Cause of the drop | Is the dropped span in the total? |
 | --- | --- | --- |
-| Client sampling | The `tracesSampleRate` or sampler in the SDK | No. Sentry never sees the span. The SDK reports its rate instead. |
-| Inbound filters | Project settings, such as browser or release filters | No |
-| Quotas | The spend and abuse limits of the organization | No |
-| Dynamic Sampling | The rules described in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) | **Yes** |
+| Client sampling | The `tracesSampleRate` or the sampler in the SDK | No. Sentry does not receive the span. The SDK reports its rate. |
+| Inbound filters | Project settings, such as browser filters or release filters | No |
+| Quotas | The spend limits and abuse limits of the organization | No |
+| Dynamic Sampling | The rules in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) | **Yes** |
 
 ## Total and Stored
 
-Sentry counts every span that Relay accepts, whether Dynamic Sampling keeps it or not. This count is the **total**. The spans that Dynamic Sampling keeps are the **stored** spans, also called indexed spans.
+Sentry counts each span that Relay accepts. Dynamic Sampling has no effect on this number, which is the **total**. The spans that Dynamic Sampling keeps are the **stored** spans. Another name for them is indexed spans.
 
-The split has two purposes:
+This division has two purposes:
 
-- Usage follows the total, so a change of sample rate doesn't change what an organization sent.
-- Search, trace views, and aggregates use the stored spans. Each stored span carries its sample rate, and queries use it to estimate the total. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
+- Usage follows the total. Thus, a change of the sample rate does not change the usage of an organization.
+- Search, trace views, and aggregates use the stored spans. Each stored span has its sample rates, and a query uses them to estimate the total. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
 
-In the example, the SDK sends 500 spans. All 500 count toward the total and 100 are stored.
+In the example, the SDK sends 500 spans. The total is 500, and Sentry stores 100.
 
 ## Client Sampling Comes First
 
-The client sample rate controls how much data leaves the application. Dynamic Sampling controls how much of the arriving data is stored. The two rates multiply. Relay doesn't change its own rate to make up for a low client rate.
+The client sample rate controls the quantity of data that leaves the application. Dynamic Sampling controls the share of the received data that Sentry stores. The effective rate is the product of the two rates. Relay does not increase its rate to compensate for a low client rate.
 
-A client sample rate below 1 costs accuracy that the server can't give back, because no rule can boost a trace that the SDK dropped. A high client sample rate with Dynamic Sampling gives better data than a low client sample rate alone.
+A client sample rate below 1 decreases the accuracy, and the server cannot correct this. No rule can keep a trace that the SDK dropped. A high client sample rate with Dynamic Sampling gives better data than a low client sample rate alone.
 
-## The Order of Steps in Relay
+## The Sequence of Steps in Relay
 
-Relay has one pipeline for spans that SDKs send directly and one for spans that arrive inside a transaction event. The steps are the same. Their order isn't.
+Relay has two pipelines. One is for spans that an SDK sends directly. The other is for spans that arrive in a transaction event. The steps are the same, but their sequence is different.
 
 | | Spans | Transactions |
 | --- | --- | --- |
 | 1 | Dynamic Sampling | Inbound filters |
 | 2 | Inbound filters | Dynamic Sampling |
 | 3 | Quotas | Quotas |
-| 4 | Count the total, store what's left | Count the total, store what's left |
+| 4 | Add to the total, then store the remaining spans | Add to the total, then store the remaining spans |
 
-Counting the total is always the last thing that happens to a payload. Relay takes the count when a payload stops counting toward the total: when sampling drops it, when a quota for stored data rejects it, or just before Relay writes it. A span that an inbound filter or a total quota rejected never reaches that moment.
+Relay adds a span to the total at one of three moments:
 
-The pipelines live in `relay-server/src/processing/spans/` and `relay-server/src/processing/transactions/` in [Relay](https://github.com/getsentry/relay).
+- Dynamic Sampling drops the span.
+- A quota for stored data rejects the span.
+- Relay sends the span to storage.
 
-## What Dynamic Sampling Doesn't Touch
+An inbound filter or a total quota rejects a span before these moments. Such a span is not in the total.
 
-- **Errors** are never sampled. Relay only marks on an error whether its trace was kept, so the product can tell if the full trace is available.
-- **Quotas** decide for each item separately and don't look at traces. If one project in a trace is over its quota, its spans are missing from a trace that is otherwise complete.
-- **Profiles** of a dropped transaction survive as standalone profiles with their own quota.
+The pipelines are in `relay-server/src/processing/spans/` and `relay-server/src/processing/transactions/` in [Relay](https://github.com/getsentry/relay).
+
+## Data That Dynamic Sampling Does Not Change
+
+- **Errors**: Relay does not drop errors. It only records on each error if Sentry kept the trace. The product then knows if the full trace is available.
+- **Quotas**: A quota makes a decision for each item and ignores the trace. If one project in a trace is above its quota, its spans are missing from the trace.
+- **Profiles**: The profile of a dropped transaction stays. It becomes a standalone profile with its own quota.

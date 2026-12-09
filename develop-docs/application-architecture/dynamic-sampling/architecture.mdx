@@ -1,19 +1,27 @@
 ---
 title: The Sampling Decision
 description: >-
-  How Relay picks the rules for a trace, why every Relay reaches the same
-  decision, and what Relay does when it can't decide.
+  Relay selects the rules for a trace and makes a decision. Each Relay makes
+  the same decision, and Relay keeps the data when no decision is possible.
 sidebar_order: 3
 og_image: /og-images/application-architecture-dynamic-sampling-architecture.png
 ---
 
-Relay decides per trace, not per span. Every span of a trace gets the same answer, no matter which project it belongs to or which Relay receives it. Two design choices make this work: the rules come from the project that started the trace, and the random number comes from the trace ID.
+Relay makes one decision for each trace, not for each span. Each span of a trace gets the same decision. The project of the span and the Relay that receives it have no effect.
 
-## The Trace Carries Its Own Context
+Two design decisions make this possible. The rules come from the project that started the trace. The random number comes from the trace ID.
 
-A trace often crosses several services, and each service sends its spans to its own Sentry project. If each project applied its own rules to its own spans, most stored traces would have holes.
+## The Trace Has Its Own Context
 
-The SDK that starts a trace therefore creates a [Dynamic Sampling Context](/sdk/foundations/trace-propagation/dynamic-sampling-context/) (DSC) and passes it to every downstream service with the trace headers. The DSC holds the trace ID, the key of the project that started the trace, and a few fields of the first transaction: its name, release, and environment. Every span of the trace arrives at Relay with the same DSC.
+A trace frequently goes through more than one service. Each service sends its spans to its own Sentry project. If each project applies its own rules to its own spans, most stored traces are incomplete.
+
+Thus, the SDK that starts a trace creates a [Dynamic Sampling Context](/sdk/foundations/trace-propagation/dynamic-sampling-context/) (DSC). The SDK sends the DSC with the trace headers to each downstream service. The DSC contains these items:
+
+- The trace ID.
+- The key of the project that started the trace.
+- The name, the release, and the environment of the first transaction.
+
+Each span of the trace arrives at Relay with the same DSC.
 
 ```mermaid
 sequenceDiagram
@@ -23,66 +31,71 @@ sequenceDiagram
   FE->>BE: Request with trace headers + DSC
   FE->>R: Spans + DSC
   BE->>R: Spans + the same DSC
-  Note over R: For both envelopes Relay uses the rules of project A,<br/>the fields of the DSC,<br/>and a random number from the trace ID
+  Note over R: For the two envelopes, Relay uses the rules of project A,<br/>the fields of the DSC,<br/>and a random number from the trace ID
   R->>R: Same rate, same number, same decision
 ```
 
-This has one consequence that surprises people: the settings of project B don't decide how many of project B's spans are stored. The project at the head of the trace decides.
+One result is not obvious. The settings of project B do not control the number of stored spans of project B. The project at the start of the trace controls it.
 
 ## Which Rules Apply
 
-Relay loads two project configs for a span: the config of the span's own project and the config of the project named in the DSC, called the root project.
+Relay loads two project configs for a span. One is the config of the project of the span. The other is the config of the project in the DSC, which is the root project.
 
-| Rule type | Taken from | Matched against | Purpose |
+| Rule type | Source | Compared with | Purpose |
 | --- | --- | --- | --- |
-| Trace | Root project | DSC | The decision for the whole trace. All biases are of this type. |
-| Project | The span's own project | DSC | Lets a project adjust the rate for its own spans. Used by the minimum sample rate. |
-| Transaction | The event's own project | The transaction event | Applies to transaction events only. Sentry emits none today. |
+| Trace | Root project | DSC | The decision for the full trace. All biases have this type. |
+| Project | The project of the span | DSC | A project adjusts the rate for its own spans. The minimum sample rate uses this type. |
+| Transaction | The project of the event | The transaction event | It applies only to transaction events. Sentry writes no rules of this type now. |
 
-Relay evaluates project rules before trace rules, in one pass, so a floor from the own project combines with the rate of the root project. Rule conditions can only use DSC fields, because those are the only fields that every span of the trace shares.
+Relay evaluates project rules before trace rules in one evaluation. Thus, a lower limit from the project of the span combines with the rate of the root project. Rule conditions can use only DSC fields, because all spans of a trace have only these fields in common.
 
-Sampling works inside one organization. If the DSC names a project of another organization, Relay ignores that project and uses the span's own project as the root.
+Dynamic Sampling operates in one organization. If the DSC contains a project of a different organization, Relay ignores that project. The project of the span then becomes the root project.
 
-## A Decision Every Relay Repeats
+## A Decision That Each Relay Repeats
 
-The rules produce a sample rate between 0 and 1. Relay then needs a random number to compare with it. Relay seeds its random number generator with the trace ID, so a trace always gets the same number.
+The rules give a sample rate between 0 and 1. Relay then compares a random number with the rate. Relay uses the trace ID as the seed of its random number generator. Thus, a trace always gets the same number.
 
 ```mermaid
 flowchart LR
-  DSC --> Rate["Evaluate rules<br/>→ sample rate 0.2"]
-  TID["Trace ID"] --> Rand["Seeded generator<br/>→ 0.137"]
-  Rate --> Cmp{"Is 0.137 below 0.2?"}
+  DSC --> Rate["Evaluate the rules<br/>→ sample rate 0.2"]
+  TID["Trace ID"] --> Rand["Generator with seed<br/>→ 0.137"]
+  Rate --> Cmp{"Is 0.137 less than 0.2?"}
   Rand --> Cmp
   Cmp -->|yes| Keep(["Keep"])
   Cmp -->|no| Drop(["Drop"])
 ```
 
-No Relay stores a decision or asks another Relay. This is what lets sampling run on every Relay in a chain, at the edge and in the processing layer, without coordination. A span that an edge Relay keeps is evaluated again further in, with the same result.
+No Relay stores a decision, and no Relay asks a different Relay. Thus, each Relay in a chain can apply Dynamic Sampling without coordination. This includes the Relays at the edge and the Relays in the processing layer. When an edge Relay keeps a span, the next Relay evaluates the span again and gets the same result.
 
-The guarantee has a limit. It holds only when every Relay sees the same rate for the trace. Two spans of a trace can get different rates if a project rule raises the rate for one project, or if a config changes between two envelopes of a long trace. The trace is then partly stored.
+This guarantee has a limit. It applies only when each Relay gets the same rate for the trace. Two spans of a trace can get different rates in these conditions:
 
-## The Result Travels With the Span
+- A project rule increases the rate for one project.
+- A config changes between two envelopes of a long trace.
 
-Relay writes the sample rate that it applied onto every span that it keeps, next to the client sample rate from the DSC. Storage and queries depend on these two numbers. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
+Sentry then stores only a part of the trace.
 
-Relay also copies the DSC fields onto the span. The balancing loop later groups stored spans by root project and root transaction and needs these fields for it.
+## The Result Stays With the Span
 
-## When Relay Can't Decide
+Relay writes the applied sample rate on each span that it keeps. It also writes the client sample rate from the DSC. Storage and queries use these two numbers. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
 
-Relay keeps the data whenever it can't reach a decision. Stored data that shouldn't be there costs money. Dropped data that should be there is gone.
+Relay also copies the DSC fields to the span. The balancing loop groups the stored spans by root project and root transaction, and it uses these fields to do so.
 
-| Situation | Result |
+## When Relay Cannot Make a Decision
+
+Relay keeps the data when it cannot make a decision. Unnecessary stored data has a cost. But Sentry cannot get dropped data back.
+
+| Condition | Result |
 | --- | --- |
-| The project has no sampling config, or the config is broken | Keep |
-| No rule with a sample rate matches | Keep |
-| The config has a rule that this Relay version doesn't know | Keep and forward. A newer Relay upstream decides. |
-| A transaction has no DSC, or the root project is unknown | Relay builds a DSC from the transaction and uses the transaction's own project as root. |
-| A span has no DSC | Relay rejects the span as invalid. Spans from OpenTelemetry integrations are exempt, and Relay keeps all of them. |
+| The project has no sampling config, or the config is defective. | Keep |
+| No rule with a sample rate applies. | Keep |
+| The config has a rule that this Relay version does not know. | Keep and send upstream. A newer Relay upstream makes the decision. |
+| A transaction has no DSC, or the root project is unknown. | Relay builds a DSC from the transaction. The project of the transaction becomes the root project. |
+| A span has no DSC. | Relay rejects the span as invalid. Spans from OpenTelemetry integrations are an exception, and Relay keeps all of them. |
 
-The last row is the exception to the rule. A missing DSC on a span means the SDK broke the protocol, and Relay rejects the span so that the error is visible.
+The last row is the exception to the rule. A span without a DSC shows that the SDK did not obey the protocol. Relay rejects the span to make the error visible.
 
-## Where to Find It
+## Where to Find the Code
 
-- `relay-sampling/src/evaluation.rs`: rule matching and the seeded decision.
-- `relay-sampling/src/config.rs`: rule types and values.
-- `relay-server/src/processing/spans/dynamic_sampling.rs` and `relay-server/src/processing/utils/dynamic_sampling.rs`: which config and which rules apply to spans and to transactions.
+- `relay-sampling/src/evaluation.rs`: the rule evaluation and the decision with the seed.
+- `relay-sampling/src/config.rs`: the rule types and the kinds of value.
+- `relay-server/src/processing/spans/dynamic_sampling.rs` and `relay-server/src/processing/utils/dynamic_sampling.rs`: the selection of the config and the rules for spans and for transactions.
