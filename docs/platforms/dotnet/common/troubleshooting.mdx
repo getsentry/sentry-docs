@@ -116,7 +116,7 @@ As of version 7.1.0 of the Sentry SDK, these are the known causes:
   `/_/App/Program.cs`, which Sentry CLI can't find on disk ([sentry-dotnet#6118](https://github.com/getsentry/sentry-dotnet/issues/6118)).
 - **Deleted source bundles**: If `SentryUploadSymbols` is also on, Sentry can delete the uploaded source code when it processes your PDBs.
   This depends on timing, so it only affects some builds ([sentry-dotnet#6116](https://github.com/getsentry/sentry-dotnet/issues/6116)).
-- **Trimming**: If you publish a trimmed app, the uploaded PDBs may not match it
+- **Trimming**: If you publish a trimmed app, the uploaded PDBs may not match it. Version 7.2.0 fixes this
   ([sentry-dotnet#6101](https://github.com/getsentry/sentry-dotnet/issues/6101)).
 
 If your build output says `Resolved source code for 0 debug information files`, or `skipped <path to PDB> (no files found)` when only `SentryUploadSources` is on, the cause is usually SourceLink or mapped source paths.
@@ -147,8 +147,9 @@ Any PDBs you deploy with your app, or publish in a symbol package (`.snupkg`), w
 
 ### Source Context in Trimmed Apps
 
-If you publish a desktop or server app with `PublishTrimmed=true`, the build uploads your PDBs before the app is trimmed. Trimming gives your
+Before version 7.2.0, if you publish a desktop or server app with `PublishTrimmed=true`, the build uploads your PDBs before the app is trimmed. Trimming gives your
 assemblies new debug IDs, so the uploaded PDBs don't match them. This doesn't affect Native AOT. With `TrimMode=partial`, it only affects projects that set `IsTrimmable` or `IsAotCompatible`.
+Starting with version 7.2.0, the PDBs and source code are uploaded from the trimmed output, so you don't need this section.
 
 [Embed your source code](#embed-source-code-in-your-pdbs), then upload the PDBs from your publish folder by passing two more properties to `dotnet publish`:
 
