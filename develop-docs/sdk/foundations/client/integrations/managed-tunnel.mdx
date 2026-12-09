@@ -1,0 +1,225 @@
+---
+title: Managed Tunnel
+description: How browser SDKs send envelopes to a same-origin path derived from the DSN, and how server SDKs forward them to Sentry.
+spec_id: sdk/foundations/client/integrations/managed-tunnel
+spec_version: 0.1.0
+spec_status: candidate
+spec_depends_on:
+  - id: sdk/foundations/client/integrations
+    version: ">=1.0.0"
+spec_changelog:
+  - version: 0.1.0
+    date: 2026-12-09
+    summary: Initial spec, based on the JavaScript SDK implementation
+sidebar_order: 6
+---
+
+<SpecRfcAlert />
+
+<SpecMeta />
+
+## Overview
+
+Ad-blockers drop browser requests to Sentry. With the managed tunnel, the browser SDK sends envelopes to a path on the app's own origin, and the server SDK forwards them to Sentry. Both sides derive the path from the DSN, so they share no config.
+
+Related specs:
+
+- [Envelopes](/sdk/foundations/envelopes/) — the `dsn` envelope header
+- [Authentication](/sdk/foundations/transport/authentication/) — DSN parsing and the ingest URL
+
+---
+
+## Behavior
+
+<SpecSection id="tunnel-path" status="candidate" since="0.1.0">
+
+### Tunnel Path
+
+The tunnel path is `/` followed by the base 36 (lowercase, no padding) 32-bit FNV-1a hash of the canonical DSN:
+
+```
+{protocol}://{public_key}@{host}[:{port}]/[{path}/]{project_id}
+```
+
+The canonical DSN **MUST NOT** include the secret key, and includes the port and path only when the DSN has them.
+
+```
+hash = 0x811c9dc5
+for each byte b of the canonical DSN:
+  hash = ((hash XOR b) * 0x01000193) mod 2^32
+```
+
+SDKs **MUST** produce:
+
+| DSN                                               | Tunnel path |
+| ------------------------------------------------- | ----------- |
+| `https://public@dsn.ingest.sentry.io/1337`        | `/fdv680`   |
+| `https://public:secret@dsn.ingest.sentry.io/1337` | `/fdv680`   |
+| `http://key@localhost:9000/sub/path/42`           | `/11v3nru`  |
+
+The algorithm **MUST NOT** change, since browser and server can run different SDK versions.
+
+</SpecSection>
+
+<SpecSection id="base-path" status="candidate" since="0.1.0">
+
+### Base Path
+
+`basePath` prefixes the tunnel path for apps served under a sub-path. SDKs **MUST** normalize it to a leading `/` and no trailing `/`. An empty `basePath` or `/` means no prefix.
+
+</SpecSection>
+
+<SpecSection id="browser-option" status="candidate" since="0.1.0">
+
+### Browser `tunnel` Option
+
+| Value                                  | Behavior                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| string                                 | Sends to the URL as written.                                            |
+| `true`                                 | Sends to `{tunnelPath}`.                                                |
+| `{ path?, basePath?, trailingSlash? }` | Sends to `{basePath}{path ?? tunnelPath}`, plus `/` if `trailingSlash`. |
+
+Without a DSN or `path`, the SDK **MUST NOT** tunnel.
+
+For same-origin tunnels, the SDK **MUST** send `Content-Type: application/x-sentry-envelope`, because CSRF protection rejects `text/plain` POSTs. For cross-origin tunnels it **MUST** keep the default, to avoid a CORS preflight.
+
+</SpecSection>
+
+<SpecSection id="server-integration" status="candidate" since="0.1.0">
+
+### Server Integration
+
+Server SDKs **MUST** serve the tunnel only when the user enables an integration (JS: `serveTunnelIntegration()`).
+
+| Option        | Default | Description                                             |
+| ------------- | ------- | ------------------------------------------------------- |
+| `allowedDsns` | `[]`    | DSNs to forward besides the server's own.               |
+| `path`        | —       | Fixed path instead of the derived ones. Ignored if `/`. |
+| `basePath`    | —       | See [Base Path](#base-path).                            |
+| `intercept`   | `true`  | Whether the SDK answers tunnel requests itself.         |
+| `maxBodySize` | 20 MiB  | Largest `Content-Length` the SDK forwards.              |
+
+- The allowed DSNs are `allowedDsns` plus the server's own DSN, as canonical DSNs.
+- The served paths are `path`, or else the tunnel path of each allowed DSN.
+- Framework integrations **MAY** set `basePath` from the app. They **MUST NOT** override a user-set `basePath`, or set one when `path` is set.
+
+</SpecSection>
+
+<SpecSection id="request-handling" status="candidate" since="0.1.0">
+
+### Request Handling
+
+A request matches when it is a `POST` to `{basePath}{servedPath}`, ignoring one trailing `/`, the query, and the fragment. Matching **MUST NOT** read the body.
+
+With `intercept: true`, the SDK **MUST** answer matching requests before routing, auth, CSRF checks, and body parsers. With `intercept: false`, the app answers them with the [helpers](#helpers).
+
+Tunnel requests **MUST NOT** create transactions, spans, or sessions. With `intercept: false`, errors the app raises while answering one **MUST** still be captured.
+
+Tunnel handling **MUST NOT** raise into the app.
+
+```Gherkin
+Scenario Outline: Matching
+  Given the server serves the tunnel for "https://public@dsn.ingest.sentry.io/1337" with base path "/app"
+  When a <method> request arrives at "<url>"
+  Then the SDK <result>
+
+  Examples:
+    | method | url                 | result               |
+    | POST   | /app/fdv680         | handles it           |
+    | POST   | /app/fdv680/?a=1    | handles it           |
+    | GET    | /app/fdv680         | passes it to the app |
+    | POST   | /fdv680             | passes it to the app |
+    | POST   | /application/fdv680 | passes it to the app |
+
+Scenario Outline: Rejecting, checked in this order
+  Given the SDK handles a request
+  When <condition>
+  Then the SDK answers <status> without forwarding
+
+  Examples:
+    | condition                                           | status |
+    | Content-Length is missing or 0                      | 411    |
+    | Content-Length is above maxBodySize                 | 413    |
+    | the header line is longer than 64 KiB               | 400    |
+    | the header line is not JSON with a string "dsn"     | 400    |
+    | "dsn" is not one of the allowed DSNs                | 403    |
+
+Scenario: Sentry fails or times out
+  Given the SDK forwards a request
+  When Sentry does not answer
+  Then the SDK answers 500
+
+Scenario: The SDK fails
+  When matching fails
+  Then the SDK passes the request to the app
+  When anything fails after matching
+  Then the SDK answers 502 with an empty body
+```
+
+The header line is the body up to the first `\n`, or the whole body if it has none. The DSN check prevents SSRF: SDKs **MUST NOT** forward to any DSN outside the allowed list.
+
+</SpecSection>
+
+<SpecSection id="forwarding" status="candidate" since="0.1.0">
+
+### Forwarding
+
+The SDK **MUST** `POST` the unchanged body to `{protocol}://{host}[:{port}][/{path}]/api/{project_id}/envelope/?sentry_version=7&sentry_key={public_key}`, and **SHOULD** stream it.
+
+Request headers:
+
+- `Content-Type: application/x-sentry-envelope`.
+- `X-Sentry-Forwarded-For`: the first of `CF-Connecting-IP`, `X-Vercel-Forwarded-For`, `X-Forwarded-For`. If no client IP header is present, it **SHOULD** use the connection's remote address.
+- Passed through if present: the three headers above, `User-Agent`, `Sec-CH-UA`, `Sec-CH-UA-Model`, `Sec-CH-UA-Platform`, `Sec-CH-UA-Platform-Version`, `Origin`, `Referer`.
+- No other headers. Cookies **MUST NOT** be forwarded.
+
+The forward:
+
+- **SHOULD** use the SDK's proxy, TLS, and timeout options. The timeout **MUST NOT** exceed 30 seconds.
+- **MUST NOT** create spans or breadcrumbs, or add trace headers.
+- **MUST** bypass the SDK's transport queue, sampling, and rate limits.
+
+The SDK **MUST** answer with Sentry's status and body, and only the `Content-Type`, `Retry-After`, and `X-Sentry-Rate-Limits` headers.
+
+</SpecSection>
+
+---
+
+## Public API
+
+<SpecSection id="helpers" status="candidate" since="0.1.0">
+
+### Helpers
+
+SDKs **SHOULD** expose these for apps that serve the tunnel themselves:
+
+| Helper                                            | Returns                                                      |
+| ------------------------------------------------- | ------------------------------------------------------------ |
+| `getTunnelPath(dsn?)`                             | The tunnel path of `dsn`, or of the client's DSN.            |
+| `isTunnelRequest(request, options?)`              | Whether the request matches.                                 |
+| `handleTunnelRequestIfMatched(request, options?)` | The forwarded response if the request matches, else nothing. |
+| `handleTunnelRequest(request, options?)`          | The forwarded response, without matching the path.           |
+
+`options` are the [integration options](#server-integration). Without them, helpers **MUST** use the integration's options, else the server's own DSN.
+
+</SpecSection>
+
+---
+
+## Examples
+
+```python
+# Server
+sentry_sdk.init(dsn="https://public@dsn.ingest.sentry.io/1337", integrations=[ServeTunnelIntegration()])
+```
+
+```javascript
+// Browser, sends to POST /fdv680
+Sentry.init({ dsn: "https://public@dsn.ingest.sentry.io/1337", tunnel: true });
+```
+
+---
+
+## Changelog
+
+<SpecChangelog />
