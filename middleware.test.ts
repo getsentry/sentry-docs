@@ -534,7 +534,8 @@ describe('reporting page views to Profound', () => {
   });
 
   it('reports a versioned guide page', async () => {
-    const path = '/platforms/javascript/guides/sveltekit/manual-setup__v10.7.0/';
+    // Versioned pages have no trailing slash.
+    const path = '/platforms/javascript/guides/aws-lambda/install/npm__v9.x';
     const {entries} = await visit(CHROME, {path});
     expect(entries).toEqual([expect.objectContaining({path})]);
   });
