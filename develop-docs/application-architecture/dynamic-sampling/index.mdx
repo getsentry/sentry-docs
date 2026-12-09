@@ -1,51 +1,99 @@
 ---
 title: Dynamic Sampling
 description: >-
-  Dynamic Sampling selects on the server the traces that Sentry stores. Stored
-  data stays useful at each volume, and totals stay correct.
+  An application can send more trace data than is useful to store. Dynamic
+  Sampling decides which traces Sentry stores and keeps the numbers correct.
 sidebar_order: 50
 og_image: /og-images/application-architecture-dynamic-sampling.png
 ---
 
-Dynamic Sampling selects on the server the traces that Sentry stores. Sentry stores a large share of the traces that are rare or important, and a small share of the traces that repeat. Each stored span records the number of spans that it represents, so charts and totals show the full volume.
+A busy application sends millions of traces each day, and most of them look the same. It is expensive to store all of them, and it does not help the user. Dynamic Sampling is the part of Sentry that decides which traces to store. It also makes sure that charts and totals stay correct for the traces that it drops.
 
-## The System in One Picture
+## Words You Need
+
+| Word | Meaning |
+| --- | --- |
+| Span | One timed operation in an application, such as an HTTP request or a database query. |
+| Trace | All the spans that belong to one request, across all the services that the request touches. |
+| Transaction | The first span of a service in a trace. Its name is usually the endpoint, such as `GET /checkout`. |
+| Project | The place in Sentry where one service sends its data. A trace can touch many projects. |
+| Sample rate | The share of traces that Sentry stores. A sample rate of 0.1 stores one trace in ten. |
+| Relay | The Sentry service that receives data from applications. It keeps or drops each trace. |
+| Snuba | The Sentry service that stores the kept data and answers queries. |
+
+## The Idea, One Problem at a Time
+
+The system is easier to understand if you start with the simplest version and add one problem at a time.
+
+### 1. Store Only a Share
+
+The simplest version is this: Relay makes a random choice for each span and stores one in ten. This decreases the cost by 90%, but it causes four problems. The next steps solve them one after the other.
+
+### 2. Keep Each Trace Complete
+
+A trace is only useful when all its spans are there. If Relay makes a decision for each span, almost every stored trace has gaps.
+
+Thus, Relay makes one decision for a full trace. It calculates the decision from the ID of the trace, so each span of the trace gets the same result. This also works when the spans arrive at different Relay servers. See [The Sampling Decision](/application-architecture/dynamic-sampling/architecture/).
+
+### 3. Store More of the Traces That Matter
+
+A random choice stores mostly the traces that occur most frequently, such as health checks and the busiest endpoint. The traces that a developer needs are frequently the rare ones: a new release, a small service, an endpoint with little traffic.
+
+Thus, the sample rate is not the same for each trace. Sentry writes a list of rules for each project. One rule sets a base rate, and the other rules increase or decrease the rate for some traces. These other rules are named **biases**. See [Rules and Biases](/application-architecture/dynamic-sampling/biases/).
+
+### 4. Follow the Traffic
+
+Traffic changes all the time. A rate that is correct now stores too much or too little one hour later.
+
+Thus, Sentry measures the stored data at intervals of some minutes and adjusts the rules. This loop is the reason for the word "dynamic". See [Rules and Biases](/application-architecture/dynamic-sampling/biases/).
+
+### 5. Keep the Numbers Correct
+
+If Sentry stores 100 spans of 1,000, a chart that counts stored spans shows 100. That is wrong by a factor of ten.
+
+Thus, each stored span records its sample rate. A span with a sample rate of 0.1 counts as ten spans in a query. This is named **extrapolation**. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
+
+### 6. Record What Was Dropped
+
+A user wants to know how much data they sent and how much Sentry dropped. A developer wants to know which rule dropped it.
+
+Thus, Relay writes a small record for each result: accepted, stored, or dropped, with the reason. Such a record is named an **outcome**. See [Outcomes](/application-architecture/dynamic-sampling/outcomes/).
+
+## The Full Picture
+
+The diagram shows the same six steps as one system.
 
 ```mermaid
 flowchart LR
-  SDK -->|"spans + trace context"| Relay
-  Sentry -->|"sampling rules"| Relay
-  Relay -->|"kept spans + sample rates"| Spans[("Span storage")]
-  Relay -->|"outcomes"| Outcomes[("Outcome storage")]
-  Spans -->|"volume per project and transaction"| Sentry
-  Spans -->|"extrapolated results"| Product["Product queries"]
-  Outcomes -->|"usage statistics"| Product
+  App["Application"] -->|"traces"| Relay
+  Sentry -->|"rules (steps 3 and 4)"| Relay
+  Relay -->|"kept spans with their sample rate (steps 1, 2, and 5)"| Spans[("Snuba:<br/>span storage")]
+  Relay -->|"outcomes (step 6)"| Outcomes[("Snuba:<br/>outcome storage")]
+  Spans -->|"measured traffic (step 4)"| Sentry
+  Spans -->|"extrapolated numbers (step 5)"| Product["Charts and search"]
+  Outcomes -->|"usage statistics (step 6)"| Product
 ```
 
-Three services do the work:
+- **Sentry** writes the rules and adjusts them.
+- **Relay** applies the rules, keeps or drops each trace, and writes the outcomes.
+- **Snuba** stores the kept spans and the outcomes, and it extrapolates in queries.
 
-- **Sentry** writes the sampling rules. It starts with a target sample rate for the organization and adds biases, which increase or decrease the rate for some traces.
-- **Relay** applies the rules. It calculates one sample rate for each trace, and it keeps or drops the full trace. Each Relay makes the same decision for the same trace and reports the result as an outcome.
-- **Snuba** stores the kept spans with their sample rates, and it also stores the outcomes. In a query, Snuba gives each span a weight that comes from its sample rate.
-
-Sentry then reads the stored volumes and adjusts the rules. This loop is the reason for the word "dynamic", because the rules that Relay applies now come from traffic that Sentry measured minutes ago.
-
-## One Example From Start to End
+## One Example With Numbers
 
 The other pages use the same numbers.
 
 Sentry receives 1,000 traces from an application. To keep the numbers small, each trace has one span.
 
-| Step | Event | Remaining spans |
+| Where | Event | Spans |
 | --- | --- | --- |
-| Relay | The rules give these traces a sample rate of 0.1. | 100 |
-| Storage | Each stored span has its sample rate. One span represents `1 / 0.1 = 10` spans. | 100 |
-| Query | `count()` adds the weights: `100 × 10`. | 1,000 |
+| Relay | The rules give these traces a sample rate of 0.1, so Relay keeps one in ten. | 100 |
+| Snuba | Each stored span records the rate 0.1, so it counts as `1 / 0.1 = 10` spans. | 100 |
+| A chart | The chart shows `100 × 10` spans. | 1,000 |
 
-Relay also reports these outcomes: 1,000 spans accepted in total, 100 spans stored, and 900 spans dropped by Dynamic Sampling.
+The outcomes show 1,000 accepted spans, 100 stored spans, and 900 spans that Dynamic Sampling dropped.
 
 ## Where to Read Next
 
-The pages follow the data. You can read each page independently of the others.
+Read the pages in this sequence if the system is new to you. Each page starts with a short summary, and the detail that most readers do not need is in blocks that you can open.
 
 <PageGrid />

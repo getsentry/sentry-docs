@@ -19,7 +19,20 @@ Read the source of each service that the topic includes. Then answer these quest
 
 If you cannot write a one-sentence answer to question 1, you do not understand the system. Continue to read.
 
-## Step 2: Arrange the Layers
+## Step 2: Write for a Reader Who Does Not Know the System
+
+Assume that the reader knows software but not this system, its services, or its words.
+
+- Start the index page with the problem that the system solves, in the words of a user.
+- Give a short table of the words that the reader needs, before you use them.
+- Build the system one problem at a time. Start with the simplest version that can work. Then show a problem of that version, and add the part that solves it.
+- Introduce each part with the problem that it solves. Do not introduce a part with its name or its implementation.
+- Start each page with one paragraph that says what the page explains and gives the answer in short.
+- Give a small example with numbers for each idea that has numbers.
+- Explain each term at its first use on each page, in one clause.
+- Put the detail that only a developer of the system needs in a `Detail for Developers` section at the end, in `<Expandable>` blocks.
+
+## Step 3: Arrange the Layers
 
 | Layer | Content | The reader can stop here and know |
 | --- | --- | --- |
@@ -40,7 +53,7 @@ Rules for the layers:
 - When a page has more than six sections, divide it into child pages, one for each stage.
 - Put optional detail in an `<Expandable>` to keep the primary path short.
 
-## Step 3: Draw One Diagram for Each Layer
+## Step 4: Draw One Diagram for Each Layer
 
 Use Mermaid code blocks. The docs site shows them in light mode and dark mode, and a reviewer can see their changes in a diff.
 
@@ -52,7 +65,7 @@ Use Mermaid code blocks. The docs site shows them in light mode and dark mode, a
 - Use `sequenceDiagram` for a transfer in time. Use `flowchart` for a pipeline or a decision.
 - Follow one example with real numbers through the system. Use the same example on each page.
 
-## Step 4: Keep Design and Code Apart
+## Step 5: Keep Design and Code Apart
 
 The code contains the values. The doc gives the reasons.
 
@@ -68,7 +81,7 @@ The code contains the values. The doc gives the reasons.
 - Do not copy a list from the code. The copy becomes incorrect at the next commit, and no one sees it.
 - Give a number only when the number is the design decision. Then name the option or the constant that contains it.
 
-## Step 5: Write in Simplified Technical English
+## Step 6: Write in Simplified Technical English
 
 Write the text to the rules of ASD-STE100, Simplified Technical English. A layered structure does not help if the sentences are hard to read.
 
@@ -81,11 +94,13 @@ Write the text to the rules of ASD-STE100, Simplified Technical English. A layer
 - Use a maximum of three words in a noun cluster.
 - Use a vertical list for a set of conditions or items.
 
-## Step 6: Examine Each Layer
+## Step 7: Examine Each Layer
 
 Read the doc one time for each layer, and stop at the end of that layer.
 
 - [ ] Does the first sentence alone tell a new reader the function of the system?
+- [ ] Can a reader who does not know the services understand the index page without a different page?
+- [ ] Does each part appear after the problem that it solves?
 - [ ] Does the overview diagram alone show the full path?
 - [ ] Can the reader understand each section without a later section?
 - [ ] Does each term have only one name?
@@ -102,4 +117,6 @@ Read the doc one time for each layer, and stop at the end of that layer.
 | The sections follow the repository structure. | Arrange them by the data flow. |
 | The page contains a copy of a list of constants or glob patterns. | Write one sentence about the purpose of the list, and give its path. |
 | The page tells the history of migrations and old names. | Describe the current system. Refer to an old path only if a reader can still find it in use. |
+| The text is correct and short, but it uses words that it did not explain. | Add the words table, and explain each term at its first use. |
+| The page describes the parts before the reader knows the problem. | Start with the problem. Add one part for each problem. |
 | An early layer is so simple that it is false. | Keep the simple statement true. Omit the detail. |

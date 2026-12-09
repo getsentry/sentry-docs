@@ -1,43 +1,57 @@
 ---
 title: The Life of a Span
 description: >-
-  The steps through which a span goes on its way into Sentry. The position of
-  Dynamic Sampling between inbound filters and quotas.
+  Follow one span from the application to storage. See where Sentry can drop
+  it and why Dynamic Sampling is different from the other steps.
 sidebar_order: 1
 og_image: /og-images/application-architecture-dynamic-sampling-the-big-picture.png
 ---
 
-Three steps in Relay can drop a span before Sentry stores it. Dynamic Sampling is one of them, and it is the only step that keeps the dropped span in the total.
+This page follows one span from the application to storage. A span goes through Relay before Sentry stores it, and three steps in Relay can drop it. Dynamic Sampling is one of the three, and it is the only one that still counts the dropped span.
+
+## The Three Steps That Can Drop a Span
 
 ```mermaid
 flowchart LR
-  SDK -->|"1,000 spans"| DS
+  App["Application"] -->|"1,000 spans"| DS
   subgraph Relay
     direction LR
-    DS["Dynamic Sampling"] --> F["Inbound filters"] --> Q["Quotas"] --> T["Total"]
+    DS["Dynamic Sampling"] --> F["Inbound filters"] --> Q["Quotas"]
   end
-  T -->|"100 kept spans"| Store[("Span storage")]
-  T -->|"outcomes"| Out[("Outcome storage")]
+  Q -->|"100 kept spans"| Store[("Span storage")]
 ```
 
-| Step | Cause of the drop | Is the dropped span in the total? |
-| --- | --- | --- |
-| Inbound filters | Project settings, such as browser filters or release filters | No |
-| Quotas | The spend limits and abuse limits of the organization | No |
-| Dynamic Sampling | The rules in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) | **Yes** |
+| Step | What it is | Why it drops a span | Does Sentry still count the span? |
+| --- | --- | --- | --- |
+| Dynamic Sampling | The rules in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) | Sentry stores only a share of the traces. | **Yes** |
+| Inbound filters | Settings of a project that reject unwanted data | The user does not want this data, for example data from old browsers. | No |
+| Quotas | Limits on the quantity of data that an organization can send | The organization is above its limit. | No |
+
+Inbound filters and quotas drop data that must not be in Sentry at all. Dynamic Sampling is different. It drops a span only to decrease the stored volume, and the span is still a part of what the application did.
 
 ## Total and Stored
 
-Sentry counts each span that Relay accepts, and Dynamic Sampling has no effect on this number, which is the **total**. The spans that Dynamic Sampling keeps are the **stored** spans, which also have the name indexed spans.
+Because of this difference, Sentry keeps two numbers for spans:
 
-This division has two purposes:
+- The **total** is the number of spans that Sentry accepted. Dynamic Sampling does not change it.
+- The **stored** number is the number of spans that Dynamic Sampling kept. Another name for these spans is **indexed** spans.
 
-- Usage follows the total, so a change of the sample rate does not change the usage of an organization.
-- Search, trace views, and aggregates use the stored spans. Each stored span has its sample rate, and a query uses it to estimate the total. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
+In the example, Sentry receives 1,000 spans. The total is 1,000, and the stored number is 100.
 
-In the example, Sentry receives 1,000 spans. The total is 1,000, and Sentry stores 100.
+The two numbers have different uses:
 
-## The Sequence of Steps in Relay
+- The total shows the usage of an organization. A change of the sample rate does not change it.
+- Search, trace views, and charts use the stored spans. Each stored span has its sample rate, and a query uses it to estimate the total. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
+
+## Data That Dynamic Sampling Does Not Change
+
+- **Errors**: Relay does not drop errors. It only records on each error if Sentry kept the trace, so the product knows if the full trace is available.
+- **Quotas**: A quota makes a decision for each item and ignores the trace. If one project in a trace is above its quota, its spans are missing from the trace.
+- **Profiles**: The profile of a dropped transaction stays and becomes a standalone profile with its own quota.
+
+## Detail for Developers
+
+<Expandable title="The sequence of the steps is different for spans and for transactions">
 
 Relay has two pipelines: one for spans that an SDK sends directly, and one for spans that arrive in a transaction event. The steps are the same, but their sequence is different.
 
@@ -48,18 +62,18 @@ Relay has two pipelines: one for spans that an SDK sends directly, and one for s
 | 3 | Quotas | Quotas |
 | 4 | Add to the total, then store the remaining spans | Add to the total, then store the remaining spans |
 
+The pipelines are in `relay-server/src/processing/spans/` and `relay-server/src/processing/transactions/` in [Relay](https://github.com/getsentry/relay).
+
+</Expandable>
+
+<Expandable title="The moment at which Relay adds a span to the total">
+
 Relay adds a span to the total at one of three moments:
 
 - Dynamic Sampling drops the span.
 - A quota for stored data rejects the span.
 - Relay sends the span to storage.
 
-An inbound filter or a total quota rejects a span before these moments, so such a span is not in the total.
+An inbound filter or a quota for the total rejects a span before these moments, so such a span is not in the total.
 
-The pipelines are in `relay-server/src/processing/spans/` and `relay-server/src/processing/transactions/` in [Relay](https://github.com/getsentry/relay).
-
-## Data That Dynamic Sampling Does Not Change
-
-- **Errors**: Relay does not drop errors. It only records on each error if Sentry kept the trace, so the product knows if the full trace is available.
-- **Quotas**: A quota makes a decision for each item and ignores the trace. If one project in a trace is above its quota, its spans are missing from the trace.
-- **Profiles**: The profile of a dropped transaction stays and becomes a standalone profile with its own quota.
+</Expandable>
