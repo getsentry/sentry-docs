@@ -1,31 +1,31 @@
 ---
 title: Storage and Extrapolation
 description: >-
-  Each stored span keeps its sample rates. Queries use these rates to report
+  Each stored span keeps its sample rate. Queries use this rate to report
   numbers for the full volume.
 sidebar_order: 5
 og_image: /og-images/application-architecture-dynamic-sampling-extrapolation.png
 ---
 
-Each stored span has the sample rates that the SDK and Relay applied to it. A query gives each span a weight from these rates. Thus, an aggregate of 100 stored spans can describe the 1,000 spans that the application made. This is extrapolation.
+Each stored span has the sample rate that Relay applied to it, and a query gives each span a weight from this rate. Thus, an aggregate of 100 stored spans can describe the 1,000 spans that Sentry received. This is extrapolation.
 
 ```mermaid
 flowchart LR
-  R["Relay<br/>client rate 0.5<br/>server rate 0.2"] -->|"span + two rates"| I["Snuba ingestion<br/>combined rate 0.1"]
+  R["Relay<br/>sample rate 0.1"] -->|"span + sample rate"| I["Snuba ingestion"]
   I --> T[("Span storage<br/>one row for each span")]
   T --> Q["Query<br/>weight = 1 / 0.1 = 10"]
   Q --> A["count() = 100 × 10 = 1,000"]
 ```
 
-## Each Span Has Its Own Rates
+## Each Span Has Its Own Rate
 
-Snuba stores two rates on each span: the client sample rate that the SDK reported and the server sample rate that Relay applied. Snuba also stores their product. A rate that is missing or invalid has the value 1, so the span represents only itself.
+Snuba stores on each span the sample rate that Relay applied. A rate that is missing or invalid has the value 1, so the span represents only itself.
 
-The rates must be on the row, because two spans in the same project and the same minute can have different rates. Biases apply to each trace, and the rules change at intervals of some minutes. A table of rates for each project cannot give these values at a later time.
+The rate must be on the row, because two spans in the same project and the same minute can have different rates. Biases apply to each trace, and the rules change at intervals of some minutes. A table of rates for each project cannot give these values at a later time.
 
 ## How Aggregates Use the Weight
 
-The weight of a span is `1 / (client rate × server rate)`.
+The weight of a span is `1 / sample rate`.
 
 | Aggregate | With extrapolation |
 | --- | --- |
@@ -45,18 +45,9 @@ Extrapolation has three results:
 
 The change to each aggregate is in `snuba/web/rpc/common/aggregation.py` in [Snuba](https://github.com/getsentry/snuba).
 
-## Extrapolation Modes
+## Stored Numbers Without Extrapolation
 
-A query selects the rates for which it corrects:
-
-| Mode | Weight from | Result |
-| --- | --- | --- |
-| Sample weighted (default) | The two rates | The volume that the application made |
-| Server only | The server rate | The volume that arrived at Sentry |
-| Client only | The client rate | The stored spans with a correction for client sampling only |
-| None | 1 | The stored spans |
-
-The balancing loop in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) uses "server only" and "none" together. "Server only" gives the volume that arrived, and "none" gives the stored volume. The stored volume divided by the arrived volume is the rate that the organization got. In the example, this is `100 / 500 = 0.2`.
+A query can also set extrapolation to off, and it then counts only the stored spans. The balancing loop in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) uses the two numbers together. The extrapolated number is the volume that arrived, and the number without extrapolation is the stored volume. The stored volume divided by the arrived volume is the rate that the organization got. In the example, this is `100 / 1,000 = 0.1`.
 
 ## Confidence
 
@@ -87,6 +78,6 @@ A product decision is necessary for each feature: extrapolated numbers or stored
 
 ## How to Make Sure That It Operates Correctly
 
-- **Is the organization at its target rate?** Compare the number of stored spans with the "server only" number for the same time range. `/organizations/{org}/sampling/effective-sample-rate/` gives this ratio.
+- **Is the organization at its target rate?** Compare the number of stored spans with the extrapolated number for the same time range. `/organizations/{org}/sampling/effective-sample-rate/` gives this ratio.
 - **Which rules drop data?** Read the `Sampled:` reasons in [Outcomes](/application-architecture/dynamic-sampling/outcomes/).
-- **Do the extrapolated totals agree with the sent data?** Compare a "server only" `count()` with the `accepted` outcomes of the total category. The two numbers come from independent paths, and they are almost equal unless a quota for stored data dropped spans.
+- **Do the extrapolated totals agree with the sent data?** Compare an extrapolated `count()` with the `accepted` outcomes of the total category. The two numbers come from independent paths, and they are almost equal unless a quota for stored data dropped spans.

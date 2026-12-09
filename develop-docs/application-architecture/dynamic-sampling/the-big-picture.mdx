@@ -2,16 +2,16 @@
 title: The Life of a Span
 description: >-
   The steps through which a span goes on its way into Sentry. The position of
-  Dynamic Sampling between client sampling, inbound filters, and quotas.
+  Dynamic Sampling between inbound filters and quotas.
 sidebar_order: 1
 og_image: /og-images/application-architecture-dynamic-sampling-the-big-picture.png
 ---
 
-Four steps can drop a span before Sentry stores it. Dynamic Sampling is one of them, and it is the only step that keeps the dropped span in the total.
+Three steps in Relay can drop a span before Sentry stores it. Dynamic Sampling is one of them, and it is the only step that keeps the dropped span in the total.
 
 ```mermaid
 flowchart LR
-  SDK["SDK<br/>client sampling"] -->|"500 spans"| DS
+  SDK -->|"1,000 spans"| DS
   subgraph Relay
     direction LR
     DS["Dynamic Sampling"] --> F["Inbound filters"] --> Q["Quotas"] --> T["Total"]
@@ -22,7 +22,6 @@ flowchart LR
 
 | Step | Cause of the drop | Is the dropped span in the total? |
 | --- | --- | --- |
-| Client sampling | The `tracesSampleRate` or the sampler in the SDK | No. Sentry does not receive the span. The SDK reports its rate. |
 | Inbound filters | Project settings, such as browser filters or release filters | No |
 | Quotas | The spend limits and abuse limits of the organization | No |
 | Dynamic Sampling | The rules in [Rules and Biases](/application-architecture/dynamic-sampling/biases/) | **Yes** |
@@ -34,15 +33,9 @@ Sentry counts each span that Relay accepts, and Dynamic Sampling has no effect o
 This division has two purposes:
 
 - Usage follows the total, so a change of the sample rate does not change the usage of an organization.
-- Search, trace views, and aggregates use the stored spans. Each stored span has its sample rates, and a query uses them to estimate the total. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
+- Search, trace views, and aggregates use the stored spans. Each stored span has its sample rate, and a query uses it to estimate the total. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
 
-In the example, the SDK sends 500 spans. The total is 500, and Sentry stores 100.
-
-## Client Sampling Comes First
-
-The client sample rate controls the quantity of data that leaves the application. Dynamic Sampling controls the share of the received data that Sentry stores. The effective rate is the product of the two rates, and Relay does not increase its rate to compensate for a low client rate.
-
-A client sample rate below 1 decreases the accuracy. The server cannot correct this, because no rule can keep a trace that the SDK dropped. A high client sample rate with Dynamic Sampling gives better data than a low client sample rate alone.
+In the example, Sentry receives 1,000 spans. The total is 1,000, and Sentry stores 100.
 
 ## The Sequence of Steps in Relay
 

@@ -26,7 +26,7 @@ Three services do the work:
 
 - **Sentry** writes the sampling rules. It starts with a target sample rate for the organization and adds biases, which increase or decrease the rate for some traces.
 - **Relay** applies the rules. It calculates one sample rate for each trace, and it keeps or drops the full trace. Each Relay makes the same decision for the same trace and reports the result as an outcome.
-- **Snuba** stores the kept spans with their sample rates, and it also stores the outcomes. In a query, Snuba gives each span a weight that comes from its sample rates.
+- **Snuba** stores the kept spans with their sample rates, and it also stores the outcomes. In a query, Snuba gives each span a weight that comes from its sample rate.
 
 Sentry then reads the stored volumes and adjusts the rules. This loop is the reason for the word "dynamic", because the rules that Relay applies now come from traffic that Sentry measured minutes ago.
 
@@ -34,16 +34,15 @@ Sentry then reads the stored volumes and adjusts the rules. This loop is the rea
 
 The other pages use the same numbers.
 
-An application starts 1,000 traces. To keep the numbers small, each trace has one span.
+Sentry receives 1,000 traces from an application. To keep the numbers small, each trace has one span.
 
 | Step | Event | Remaining spans |
 | --- | --- | --- |
-| SDK | The SDK applies a client sample rate of 0.5. | 500 |
-| Relay | The rules give these traces a server sample rate of 0.2. | 100 |
-| Storage | Each stored span has the two rates. One span represents `1 / (0.5 × 0.2) = 10` spans. | 100 |
+| Relay | The rules give these traces a sample rate of 0.1. | 100 |
+| Storage | Each stored span has its sample rate. One span represents `1 / 0.1 = 10` spans. | 100 |
 | Query | `count()` adds the weights: `100 × 10`. | 1,000 |
 
-Relay also reports these outcomes: 500 spans accepted in total, 100 spans stored, and 400 spans dropped by Dynamic Sampling.
+Relay also reports these outcomes: 1,000 spans accepted in total, 100 spans stored, and 900 spans dropped by Dynamic Sampling.
 
 ## Where to Read Next
 
