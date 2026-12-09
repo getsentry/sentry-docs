@@ -2,12 +2,15 @@
 title: Data Collection
 description: Configuration for what data SDKs collect by default, including technical context, PII, and sensitive data.
 spec_id: sdk/foundations/client/data-collection
-spec_version: 0.19.0
+spec_version: 0.20.0
 spec_status: candidate
 spec_depends_on:
   - id: sdk/foundations/client
     version: ">=1.0.0"
 spec_changelog:
+  - version: 0.20.0
+    date: 2026-12-07
+    summary: Require SDKs to list new options in their changelog. Allow SDKs to export a helper type that makes every option required, including the fields of nested options.
   - version: 0.19.0
     date: 2026-11-19
     summary: Gate URL fragments behind `urlQueryParams`. SDKs drop the fragment when the option is off and filter `key=value` pairs in it like query params.
@@ -162,6 +165,44 @@ The three sensitivity levels determine whether data is collected by default:
 - **Sensitive Data**: SDKs **MUST** never send sensitive values through automatic instrumentation. Values for keys matching the denylist **MUST** be replaced with `"[Filtered]"`; key names are always retained. Users can use `beforeSend` (or equivalent) to remove or redact keys if needed. See [Sensitive Denylist](#sensitive-denylist).
 
 SDK documentation **MUST** document the default value and behavior of each `dataCollection` option.
+
+</SpecSection>
+
+<SpecSection id="new-options" status="candidate" since="0.20.0">
+
+### New Options
+
+By default, `dataCollection` collects everything, including options that an SDK adds later.
+
+Users have two ways to notice a new option:
+
+- **Changelog:** The SDK changelog **MUST** list each new option.
+- **Helper type:** If the language supports it, the SDK **MAY** export a type that makes every option required at every nesting level (a recursive, or "deep", required type). With this type, the build fails when an SDK upgrade adds an option or a nested field. The doc comment of the type and the user documentation **MUST** state that an upgrade can break the build.
+
+<Expandable title="TypeScript example for the helper type">
+
+```typescript
+// SDK
+type DeepRequired<T> = T extends object ? { [K in keyof T]-?: DeepRequired<T[K]> } : T;
+
+/**
+ * Makes every `dataCollection` option required, at every nesting level.
+ * An SDK upgrade that adds an option breaks your build.
+ */
+export type ExhaustiveDataCollection = DeepRequired<DataCollection>;
+
+// User
+init({
+  dsn: "...",
+  dataCollection: {
+    userInfo: false,
+    genAI: { inputs: false, outputs: false },
+    // ...and every other option
+  } satisfies ExhaustiveDataCollection,
+});
+```
+
+</Expandable>
 
 </SpecSection>
 
