@@ -77,49 +77,49 @@ function Params({params, depth = 0}: {params: APIParameter[]; depth?: number}) {
               {!!param.required && <div className="required">REQUIRED</div>}
             </dt>
 
-            {(!!param.description || !!param.children?.length) && (
-              <dd>
-                {param.schema?.enum && (
-                  <Fragment>
-                    <b>choices</b>:
-                    <ul>
-                      <code>
-                        {param.schema?.enum.map(e => {
-                          return <li key={e}>{e}</li>;
-                        })}
-                      </code>
-                    </ul>
-                  </Fragment>
-                )}
-                {param.schema?.items?.enum && (
-                  <Fragment>
-                    <b>choices</b>:
-                    <ul>
-                      <code>
-                        {param.schema?.items?.enum.map(e => {
-                          return <li key={e}>{e}</li>;
-                        })}
-                      </code>
-                    </ul>
-                  </Fragment>
-                )}
-                {param.description && (
-                  <ParamDescription
-                    description={param.description}
-                    collapsible={depth > 0}
-                  />
-                )}
-                {!!param.children?.length && (
-                  <details className="api-param-children">
-                    <summary>
-                      Show {param.children.length}{' '}
-                      {param.children.length === 1 ? 'property' : 'properties'}
-                    </summary>
-                    <Params params={param.children} depth={depth + 1} />
-                  </details>
-                )}
-              </dd>
-            )}
+            {/* Always emit a <dd>, even an empty one: the markdown export turns a run of
+                <dt>s with no <dd> between them into one list item with a nested list. */}
+            <dd>
+              {param.schema?.enum && (
+                <Fragment>
+                  <b>choices</b>:
+                  <ul>
+                    <code>
+                      {param.schema?.enum.map(e => {
+                        return <li key={e}>{e}</li>;
+                      })}
+                    </code>
+                  </ul>
+                </Fragment>
+              )}
+              {param.schema?.items?.enum && (
+                <Fragment>
+                  <b>choices</b>:
+                  <ul>
+                    <code>
+                      {param.schema?.items?.enum.map(e => {
+                        return <li key={e}>{e}</li>;
+                      })}
+                    </code>
+                  </ul>
+                </Fragment>
+              )}
+              {param.description && (
+                <ParamDescription
+                  description={param.description}
+                  collapsible={depth > 0}
+                />
+              )}
+              {!!param.children?.length && (
+                <details className="api-param-children">
+                  <summary>
+                    Show {param.children.length}{' '}
+                    {param.children.length === 1 ? 'property' : 'properties'}
+                  </summary>
+                  <Params params={param.children} depth={depth + 1} />
+                </details>
+              )}
+            </dd>
           </Fragment>
         );
       })}
