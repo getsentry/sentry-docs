@@ -105,7 +105,7 @@ SentryAndroid.init(context) { options ->
 
 ![ANR Thread Dump](./img/app-not-respond-thread-dump.png)
 
-## Non-Fatal ANRs
+## Non-fatal ANRs
 
 <Alert>
 
@@ -176,7 +176,7 @@ SentryAndroid.init(context, options -> {
 
 The SDK starts to measure a hang when the main thread has been blocked for 300 ms, and it measures a hang for a maximum of 8 seconds. Thus, a threshold below 300 ms works like 300 ms, and a threshold above 8,000 ms never reports a hang.
 
-### What a Non-Fatal ANR Event Contains
+### What a Non-fatal ANR Event Contains
 
 - An `ApplicationNotResponding` exception with the mechanism `NonFatalANR`. The exception is marked as handled.
 - The culprit stack trace: during the hang, the SDK samples the main thread stack about every 66 ms, and uses the stack that it saw most often. If no stack samples are available, the exception has the value "Non-fatal ANR" and no stack trace.
@@ -195,7 +195,7 @@ To find non-fatal ANR issues, search your issue stream for:
 mechanism:NonFatalANR
 ```
 
-### Fatal and Non-Fatal ANRs
+### Fatal and Non-fatal ANRs
 
 A hang can become a fatal ANR after the SDK has already reported it as a non-fatal ANR. To prevent duplicate events, the SDK does not send a fatal ANR event on the next app start if all of these conditions are true:
 
@@ -211,7 +211,7 @@ When the SDK does not send the fatal ANR event, the ANR shows up as a non-fatal 
 
 </Alert>
 
-### Filtering Non-Fatal ANRs
+### Filtering Non-fatal ANRs
 
 To drop or change non-fatal ANR events, use `beforeSend`. This example drops non-fatal ANRs from debug builds:
 
@@ -249,7 +249,7 @@ SentryAndroid.init(context, options -> {
 
 To report only longer hangs, use the [threshold](#threshold) instead of `beforeSend`.
 
-If you drop a non-fatal ANR event, the SDK still reports a fatal ANR for the same hang. See [Fatal and Non-Fatal ANRs](#fatal-and-non-fatal-anrs).
+If you drop a non-fatal ANR event, the SDK still reports a fatal ANR for the same hang. See [fatal and non-fatal ANRs](#fatal-and-non-fatal-anrs).
 
 ### Limitations
 
@@ -302,6 +302,7 @@ SentryAndroid.init(context, options -> {
     options.setAnrProfilingSampleRate(1.0);
 });
 ```
+
 ANR profiling and [non-fatal ANRs](#non-fatal-anrs) use the same main thread sampling, so you can enable both. If both features select the same hang, the SDK samples the main thread only one time.
 
 Once enabled, ANR events will include a profile section on the issue details page, showing a flame graph of the main thread activity at the time of the ANR:
@@ -372,7 +373,7 @@ ANR rate is the percentage of unique users who have experienced an ANR during th
 
 <Alert level="info">
 
-Since there's two implementations for ANR detection, Sentry calculates the ANR Rate depending on the implementation. On Android 11 and above Sentry only accounts for **Fatal ANRs** - ANRs that lead to your app being terminated, either by the user or the OS. On Android 10 and below both Fatal and Non-Fatal ANRs contribute to the ANR Rate calculation.
+Since there's two implementations for ANR detection, Sentry calculates the ANR Rate depending on the implementation. On Android 11 and above Sentry only accounts for **fatal ANRs** - ANRs that lead to your app being terminated, either by the user or the OS. On Android 10 and below both fatal and non-fatal ANRs contribute to the ANR Rate calculation.
 
 [Non-fatal ANR](#non-fatal-anrs) events do not count toward the ANR rate. If the SDK does not send a fatal ANR event because it already reported the hang as a non-fatal ANR, the fatal ANR still counts, because the session ends as an ANR.
 
