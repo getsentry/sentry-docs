@@ -461,7 +461,12 @@ describe('reporting page views to Profound', () => {
     {
       path = '/platforms/apple/cocoa/',
       env = {VERCEL_ENV: 'production', PROFOUND_LOG_TOKEN: 'test-token'},
-    }: {env?: Record<string, string>; path?: string} = {}
+      headers = {},
+    }: {
+      env?: Record<string, string>;
+      headers?: Record<string, string>;
+      path?: string;
+    } = {}
   ) {
     const {middleware} = await importMiddleware({});
     for (const [key, value] of Object.entries(env)) {
@@ -478,6 +483,7 @@ describe('reporting page views to Profound', () => {
           'x-real-ip': '203.0.113.7',
           // Docs has no proxy, so this comes from the client and must be ignored.
           'x-sentry-connecting-ip': '8.8.8.8',
+          ...headers,
         },
       }),
       {waitUntil} as unknown as NextFetchEvent
@@ -527,6 +533,12 @@ describe('reporting page views to Profound', () => {
     expect(entries).toEqual([expect.objectContaining({path, status_code: 200})]);
   });
 
+  it('reports a versioned guide page', async () => {
+    const path = '/platforms/javascript/guides/sveltekit/manual-setup__v10.7.0/';
+    const {entries} = await visit(CHROME, {path});
+    expect(entries).toEqual([expect.objectContaining({path})]);
+  });
+
   it('reports a redirected page with the redirect status', async () => {
     const {entries} = await visit(CHROME, {path: '/product/sentry-basics/sampling/'});
     expect(entries).toEqual([
@@ -540,6 +552,13 @@ describe('reporting page views to Profound', () => {
   it.each([
     ['a data file', CHATGPT_USER, {path: '/_platforms/javascript.json'}],
     ['robots.txt', CHATGPT_USER, {path: '/robots.txt'}],
+    // Next.js deletes the router headers before middleware, so a router
+    // prefetch of a link on screen arrives as a plain browser fetch().
+    [
+      'a router prefetch',
+      CHROME,
+      {headers: {'Sec-Fetch-Dest': 'empty', 'Sec-Fetch-Mode': 'cors'}},
+    ],
     [
       'a preview deployment',
       CHROME,
