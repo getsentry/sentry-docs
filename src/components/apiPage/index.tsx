@@ -110,7 +110,13 @@ function Params({params, depth = 0}: {params: APIParameter[]; depth?: number}) {
                   />
                 )}
                 {!!param.children?.length && (
-                  <Params params={param.children} depth={depth + 1} />
+                  <details className="api-param-children">
+                    <summary>
+                      Show {param.children.length}{' '}
+                      {param.children.length === 1 ? 'property' : 'properties'}
+                    </summary>
+                    <Params params={param.children} depth={depth + 1} />
+                  </details>
                 )}
               </dd>
             )}
