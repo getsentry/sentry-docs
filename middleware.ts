@@ -1,7 +1,5 @@
 import {
-  type Agent,
   decideFormat,
-  DEFAULT_AGENTS,
   isPageRequest,
   markdownHeaders,
   profoundEntry,
@@ -19,24 +17,6 @@ import {
 } from 'sentry-docs/lib/trafficClassification';
 
 const CANONICAL_HOST = new URL(DOCS_ORIGIN).hostname;
-
-// The shared agent list, plus the broad names docs has always served Markdown
-// to, so coding agents (Cursor, Codex, Copilot...) whose user agent only names
-// the tool keep getting Markdown. Shared entries come first and win, so a
-// browser agent such as OAI-Operator still gets HTML.
-const MARKDOWN_AGENTS: readonly Agent[] = [
-  ...DEFAULT_AGENTS,
-  {token: 'claude', provider: 'Anthropic', kind: 'user-fetcher'},
-  {token: 'anthropic', provider: 'Anthropic', kind: 'user-fetcher'},
-  {token: 'chatgpt', provider: 'OpenAI', kind: 'user-fetcher'},
-  {token: 'openai', provider: 'OpenAI', kind: 'user-fetcher'},
-  {token: 'perplexity', provider: 'Perplexity', kind: 'user-fetcher'},
-  {token: 'cohere', provider: 'Cohere', kind: 'user-fetcher'},
-  {token: 'gemini', provider: 'Google', kind: 'user-fetcher'},
-  {token: 'cursor', provider: 'Cursor', kind: 'user-fetcher'},
-  {token: 'codex', provider: 'OpenAI', kind: 'user-fetcher'},
-  {token: 'copilot', provider: 'GitHub', kind: 'user-fetcher'},
-];
 
 // llms.txt covers every page on the site (llmstxt.org link relation).
 const LLMS_TXT_LINK = `<${DOCS_ORIGIN}/llms.txt>; rel="describedby"`;
@@ -353,7 +333,7 @@ const handleAIClientRedirect = (
 
   // Determine if this will be served as markdown
   const forceMarkdown = url.searchParams.get('format') === 'md';
-  const decision = decideFormat(request, {agents: MARKDOWN_AGENTS});
+  const decision = decideFormat(request);
   const clientWantsMarkdown = decision.format === 'markdown';
   const willServeMarkdown =
     (clientWantsMarkdown || forceMarkdown) && !url.pathname.endsWith('.md');
