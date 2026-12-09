@@ -1,0 +1,164 @@
+---
+title: Android
+h1_title: Qt for Android
+sidebar_order: 100
+description: "Learn how to use Sentry in a Qt for Android app."
+---
+
+To use Sentry in a Qt for Android app, add the [Sentry Android SDK](/platforms/android/) to it. By default, it captures Java exceptions, native crashes in your C++ code and in Qt, ANRs, and sessions.
+
+How much more setup you need depends on your app:
+
+- To capture errors with minimal setup, [add the Android SDK](#add-the-android-sdk). Your C++ code doesn't change.
+- To send native crashes right away instead of on the next app start, [use out-of-process crash handling](#out-of-process-crash-handling).
+- To configure the SDK in code, [initialize it from Java](#initialize-from-java).
+- To call Sentry from your C++ code, [link the Native SDK](#call-the-native-sdk-api) to use its C API.
+
+These instructions are for Qt 6 projects that build with CMake.
+
+## Add the Android SDK
+
+Qt generates the Gradle project of your app from templates. To add the Android SDK, copy `AndroidManifest.xml` and `build.gradle` from `src/android/templates` of your Qt for Android installation into a directory of your project, such as `android`. In Qt Creator, you can click **Create Templates** in the **Build Android APK** step of the build settings instead.
+
+Point your target to the directory with [`QT_ANDROID_PACKAGE_SOURCE_DIR`](https://doc.qt.io/qt-6/cmake-target-property-qt-android-package-source-dir.html):
+
+```cmake {filename:CMakeLists.txt}
+set_target_properties(app PROPERTIES
+    QT_ANDROID_PACKAGE_SOURCE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/android)
+```
+
+Add the Android SDK to the dependencies in `build.gradle`:
+
+```groovy {filename:android/build.gradle}
+dependencies {
+    // ...
+    implementation 'io.sentry:sentry-android:{{@inject packages.version('sentry.java.android', '8.67.0') }}'
+}
+```
+
+Set your DSN in `AndroidManifest.xml`:
+
+```xml {filename:android/AndroidManifest.xml}
+<application>
+  <meta-data android:name="io.sentry.dsn" android:value="___PUBLIC_DSN___" />
+</application>
+```
+
+The SDK initializes itself when your app starts, before Qt loads your C++ code. For more options, see [Configuration via AndroidManifest.xml](/platforms/android/manual-setup/#configuration-via-androidmanifestxml).
+
+## Out-of-Process Crash Handling
+
+By default, the Android SDK handles a native crash inside the crashing process and sends it the next time the app starts. With out-of-process crash handling, a crash service in a separate process captures the crash and sends it right away. Out-of-process crash handling is experimental.
+
+To enable it, add `sentry-android-ndk-outproc` and exclude `sentry-native-ndk`, which the `sentry-android` bundle includes:
+
+```groovy {filename:android/build.gradle}
+dependencies {
+    // ...
+    implementation 'io.sentry:sentry-android:{{@inject packages.version('sentry.java.android', '8.67.0') }}'
+    implementation 'io.sentry:sentry-android-ndk-outproc:{{@inject packages.version('sentry.java.android', '8.67.0') }}'
+}
+
+configurations.configureEach {
+    exclude group: 'io.sentry', module: 'sentry-native-ndk'
+}
+```
+
+If you [link the Native SDK](#call-the-native-sdk-api), download `sentry-native-ndk-outproc` instead of `sentry-native-ndk`. For more details, see [Out-of-Process Crash Handling](/platforms/android/configuration/using-ndk/#out-of-process-crash-handling) in the Android SDK docs.
+
+## Initialize From Java
+
+To configure the SDK in code, initialize it in your own `Application` class. Qt builds Java sources from the `src` directory next to your templates:
+
+```java {filename:android/src/com/example/app/MyApplication.java}
+package com.example.app;
+
+import io.sentry.android.core.SentryAndroid;
+import org.qtproject.qt.android.bindings.QtApplication;
+
+public class MyApplication extends QtApplication {
+    @Override
+    public void onCreate() {
+        super.onCreate();
+
+        SentryAndroid.init(this, options -> {
+            options.setDsn("___PUBLIC_DSN___");
+        });
+    }
+}
+```
+
+In `AndroidManifest.xml`, replace `QtApplication` with your class and disable the automatic initialization:
+
+```xml {filename:android/AndroidManifest.xml}
+<application android:name="com.example.app.MyApplication">
+  <meta-data android:name="io.sentry.auto-init" android:value="false" />
+</application>
+```
+
+For more options, see [Configuration via SentryOptions](/platforms/android/manual-setup/#configuration-via-sentryoptions).
+
+## Call the Native SDK API
+
+To use the same C API as on desktop platforms, link your target to the Native SDK. The Android SDK contains it as the prebuilt `sentry-native-ndk` package. Qt runs CMake before Gradle, so download the package in CMake and link your target to `libsentry.so` from it:
+
+```cmake {filename:CMakeLists.txt}
+include(FetchContent)
+
+# The version MUST match with the version the Sentry Android SDK is using.
+# See https://github.com/getsentry/sentry-java/blob/{{@inject packages.version('sentry.java.android', '8.67.0') }}/gradle/libs.versions.toml
+set(SENTRY_NDK_VERSION <version>)
+
+FetchContent_Declare(sentry-native-ndk
+    URL https://repo1.maven.org/maven2/io/sentry/sentry-native-ndk/${SENTRY_NDK_VERSION}/sentry-native-ndk-${SENTRY_NDK_VERSION}.aar
+    DOWNLOAD_NAME sentry-native-ndk.zip)
+FetchContent_MakeAvailable(sentry-native-ndk)
+
+set(SENTRY_PREFAB ${sentry-native-ndk_SOURCE_DIR}/prefab/modules/sentry)
+target_include_directories(app PRIVATE ${SENTRY_PREFAB}/include)
+target_link_libraries(app PRIVATE
+    ${SENTRY_PREFAB}/libs/android.${ANDROID_ABI}/libsentry.so)
+```
+
+Link the library file directly, not through an imported target. Qt packages the libraries of imported targets into the APK, which adds a second copy of `libsentry.so` next to the one from the Android SDK.
+
+If you use [out-of-process crash handling](#out-of-process-crash-handling), download `sentry-native-ndk-outproc` instead of `sentry-native-ndk`.
+
+The Android SDK initializes the Native SDK. Don't call `sentry_init()` or `sentry_close()` on Android. If your app also targets desktop platforms, skip these calls with `#ifndef Q_OS_ANDROID`.
+
+Then call the C API from your C++ code:
+
+```cpp
+#include <sentry.h>
+
+sentry_capture_event(sentry_value_new_message_event(
+  /*   level */ SENTRY_LEVEL_INFO,
+  /*  logger */ "custom",
+  /* message */ "It works!"
+));
+```
+
+You can also call the Java API of the Android SDK from C++ through Qt's [`QJniObject`](https://doc.qt.io/qt-6/qjniobject.html), without linking the Native SDK:
+
+```cpp
+#include <QJniObject>
+
+QJniObject::callStaticObjectMethod(
+    "io/sentry/Sentry", "captureMessage",
+    "(Ljava/lang/String;)Lio/sentry/protocol/SentryId;",
+    QJniObject::fromString("It works!").object<jstring>());
+```
+
+## Verify
+
+To verify native crash reporting, crash your app with `sentry_crash()`:
+
+```cpp
+#include <sentry.h>
+
+sentry_crash();
+```
+
+By default, the Android SDK sends native crashes the next time the app starts. With [out-of-process crash handling](#out-of-process-crash-handling), it sends them right away.
+
+To see symbolicated stack traces, upload the debug information files of your app's native library from the CMake build directory. See [Uploading Debug Information Files](/platforms/android/data-management/debug-files/upload/).
