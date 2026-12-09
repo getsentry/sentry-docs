@@ -234,8 +234,9 @@ function documentedParameters(
 
 type SchemaObject = {[key: string]: any};
 
-// Deep enough for dashboard widget queries (body -> widgets -> queries -> fields)
-// while stopping runaway recursion on self-referencing schemas.
+// Deep enough for dashboard widget queries (body -> widgets -> queries -> fields).
+// The spec is fully dereferenced JSON, so it can't contain cycles; the cap only
+// keeps very deep schemas from nesting the page without bound.
 const MAX_NESTED_DEPTH = 4;
 
 // drf-spectacular wraps a nested serializer in a single-branch `allOf` so it can
