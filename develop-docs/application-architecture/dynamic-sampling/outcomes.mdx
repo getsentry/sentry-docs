@@ -6,7 +6,7 @@ description: >-
 sidebar_order: 4
 ---
 
-An outcome records the result for an item of data: accepted, filtered, or rate limited. It also has a reason and a quantity. Outcomes are the audit log of ingestion. They show the quantity that an organization sent, the quantity that Sentry stored, and the rule that dropped the remainder.
+An outcome records the result for an item of data (accepted, filtered, or rate limited) with a reason and a quantity. Outcomes are the audit log of ingestion. They show the quantity that an organization sent, the quantity that Sentry stored, and the rule that dropped the remainder.
 
 ## Two Categories for Each Span
 
@@ -34,7 +34,7 @@ flowchart LR
 | An inbound filter drops it. | `filtered` | `filtered` |
 | A quota for the total drops it. | `rate_limited` | `rate_limited` |
 
-Dynamic Sampling is the only frequent cause of a difference between the two categories. This difference is the signal. The total category shows that the SDK sent the span. The indexed category shows that Sentry did not store it.
+Dynamic Sampling is the only frequent cause of a difference between the two categories. This difference is the signal. The total category shows that the SDK sent the span, and the indexed category shows that Sentry did not store it.
 
 Transactions and profiles use the same pattern with their own pairs of categories.
 
@@ -52,16 +52,16 @@ No outcome shows the 500 spans that client sampling dropped, because Sentry did 
 
 ## The Reason Identifies the Rule
 
-When Dynamic Sampling drops a span, the reason is `Sampled:` and then the IDs of the applied rules. `Sampled:1000` shows that only the base rate applied. More IDs show that biases also applied.
+When Dynamic Sampling drops a span, the reason is `Sampled:` and then the IDs of the applied rules. `Sampled:1000` shows that only the base rate applied, and more IDs show that biases also applied.
 
 Relay puts rule IDs into groups before it writes them. A project can have many rules for transactions or releases, and each such group has one ID in the reason. Thus, the number of different reasons stays small, and Sentry can store them and show them in a chart.
 
 ## Who Emits Each Outcome
 
-No one service sees the full life of a span. Thus, three sources emit outcomes:
+No one service sees the full life of a span, so three sources emit outcomes:
 
 - **The Relay that drops a span** emits the `filtered` outcome or the `rate_limited` outcome. A Relay at the edge sends the outcome upstream with its other data.
-- **The processing Relay** emits `accepted` for the total category. This is the last step of its pipeline. See [The Life of a Span](/application-architecture/dynamic-sampling/the-big-picture/).
+- **The processing Relay** emits `accepted` for the total category as the last step of its pipeline. See [The Life of a Span](/application-architecture/dynamic-sampling/the-big-picture/).
 - **Snuba** emits `accepted` for the indexed category when it reads the span for storage.
 
 Relay adds outcomes together for each project and time interval before it sends them. If a project drops a million spans in a minute, Relay sends only a small number of outcome messages.
@@ -70,7 +70,7 @@ Relay adds outcomes together for each project and time interval before it sends 
 
 Snuba stores outcomes as counters with a small set of dimensions: organization, project, key, category, outcome, reason, and time. Snuba makes one summary for each hour and one for each day. It keeps the initial rows for a short time and the summaries for much longer.
 
-Outcomes are small. Thus, Snuba also uses them to estimate the size of a span query before the query starts.
+Outcomes are small, so Snuba also uses them to estimate the size of a span query before the query starts.
 
 The usage statistics API, `/organizations/{org}/stats_v2/`, reads the summaries. Group the results by category, outcome, and reason to answer these questions:
 

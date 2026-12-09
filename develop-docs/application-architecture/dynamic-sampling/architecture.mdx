@@ -7,15 +7,15 @@ sidebar_order: 3
 og_image: /og-images/application-architecture-dynamic-sampling-architecture.png
 ---
 
-Relay makes one decision for each trace, not for each span. Each span of a trace gets the same decision. The project of the span and the Relay that receives it have no effect.
+Relay makes one decision for each trace, not for each span. Each span of a trace gets the same decision, and the project of the span and the Relay that receives it have no effect.
 
-Two design decisions make this possible. The rules come from the project that started the trace. The random number comes from the trace ID.
+Two design decisions make this possible: the rules come from the project that started the trace, and the random number comes from the trace ID.
 
 ## The Trace Has Its Own Context
 
-A trace frequently goes through more than one service. Each service sends its spans to its own Sentry project. If each project applies its own rules to its own spans, most stored traces are incomplete.
+A trace frequently goes through more than one service, and each service sends its spans to its own Sentry project. If each project applies its own rules to its own spans, most stored traces are incomplete.
 
-Thus, the SDK that starts a trace creates a [Dynamic Sampling Context](/sdk/foundations/trace-propagation/dynamic-sampling-context/) (DSC). The SDK sends the DSC with the trace headers to each downstream service. The DSC contains these items:
+Thus, the SDK that starts a trace creates a [Dynamic Sampling Context](/sdk/foundations/trace-propagation/dynamic-sampling-context/) (DSC) and sends it with the trace headers to each downstream service. The DSC contains these items:
 
 - The trace ID.
 - The key of the project that started the trace.
@@ -35,11 +35,11 @@ sequenceDiagram
   R->>R: Same rate, same number, same decision
 ```
 
-One result is not obvious. The settings of project B do not control the number of stored spans of project B. The project at the start of the trace controls it.
+One result is not obvious: the settings of project B do not control the number of stored spans of project B. The project at the start of the trace controls it.
 
 ## Which Rules Apply
 
-Relay loads two project configs for a span. One is the config of the project of the span. The other is the config of the project in the DSC, which is the root project.
+Relay loads two project configs for a span: the config of its own project and the config of the root project, which the DSC names.
 
 | Rule type | Source | Compared with | Purpose |
 | --- | --- | --- | --- |
@@ -49,11 +49,11 @@ Relay loads two project configs for a span. One is the config of the project of 
 
 Relay evaluates project rules before trace rules in one evaluation. Thus, a lower limit from the project of the span combines with the rate of the root project. Rule conditions can use only DSC fields, because all spans of a trace have only these fields in common.
 
-Dynamic Sampling operates in one organization. If the DSC contains a project of a different organization, Relay ignores that project. The project of the span then becomes the root project.
+Dynamic Sampling operates in one organization. If the DSC contains a project of a different organization, Relay ignores that project and uses the project of the span as the root project.
 
 ## A Decision That Each Relay Repeats
 
-The rules give a sample rate between 0 and 1. Relay then compares a random number with the rate. Relay uses the trace ID as the seed of its random number generator. Thus, a trace always gets the same number.
+The rules give a sample rate between 0 and 1, and Relay then compares a random number with it. Relay uses the trace ID as the seed of its random number generator, so a trace always gets the same number.
 
 ```mermaid
 flowchart LR
@@ -65,9 +65,9 @@ flowchart LR
   Cmp -->|no| Drop(["Drop"])
 ```
 
-No Relay stores a decision, and no Relay asks a different Relay. Thus, each Relay in a chain can apply Dynamic Sampling without coordination. This includes the Relays at the edge and the Relays in the processing layer. When an edge Relay keeps a span, the next Relay evaluates the span again and gets the same result.
+No Relay stores a decision, and no Relay asks a different Relay, so each Relay in a chain can apply Dynamic Sampling without coordination. This includes the Relays at the edge and the Relays in the processing layer. When an edge Relay keeps a span, the next Relay evaluates the span again and gets the same result.
 
-This guarantee has a limit. It applies only when each Relay gets the same rate for the trace. Two spans of a trace can get different rates in these conditions:
+This guarantee has a limit: it applies only when each Relay gets the same rate for the trace. Two spans of a trace can get different rates in these conditions:
 
 - A project rule increases the rate for one project.
 - A config changes between two envelopes of a long trace.
@@ -76,13 +76,13 @@ Sentry then stores only a part of the trace.
 
 ## The Result Stays With the Span
 
-Relay writes the applied sample rate on each span that it keeps. It also writes the client sample rate from the DSC. Storage and queries use these two numbers. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
+Relay writes the applied sample rate and the client sample rate from the DSC on each span that it keeps. Storage and queries use these two numbers. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
 
 Relay also copies the DSC fields to the span. The balancing loop groups the stored spans by root project and root transaction, and it uses these fields to do so.
 
 ## When Relay Cannot Make a Decision
 
-Relay keeps the data when it cannot make a decision. Unnecessary stored data has a cost. But Sentry cannot get dropped data back.
+Relay keeps the data when it cannot make a decision. Unnecessary stored data has a cost, but Sentry cannot get dropped data back.
 
 | Condition | Result |
 | --- | --- |
@@ -92,7 +92,7 @@ Relay keeps the data when it cannot make a decision. Unnecessary stored data has
 | A transaction has no DSC, or the root project is unknown. | Relay builds a DSC from the transaction. The project of the transaction becomes the root project. |
 | A span has no DSC. | Relay rejects the span as invalid. Spans from OpenTelemetry integrations are an exception, and Relay keeps all of them. |
 
-The last row is the exception to the rule. A span without a DSC shows that the SDK did not obey the protocol. Relay rejects the span to make the error visible.
+The last row is the exception to the rule. A span without a DSC shows that the SDK did not obey the protocol, and Relay rejects the span to make the error visible.
 
 ## Where to Find the Code
 

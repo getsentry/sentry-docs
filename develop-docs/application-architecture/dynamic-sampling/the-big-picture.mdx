@@ -7,7 +7,7 @@ sidebar_order: 1
 og_image: /og-images/application-architecture-dynamic-sampling-the-big-picture.png
 ---
 
-Four steps can drop a span before Sentry stores it. Dynamic Sampling is one of them. It is the only step that keeps the dropped span in the total.
+Four steps can drop a span before Sentry stores it. Dynamic Sampling is one of them, and it is the only step that keeps the dropped span in the total.
 
 ```mermaid
 flowchart LR
@@ -29,24 +29,24 @@ flowchart LR
 
 ## Total and Stored
 
-Sentry counts each span that Relay accepts. Dynamic Sampling has no effect on this number, which is the **total**. The spans that Dynamic Sampling keeps are the **stored** spans. Another name for them is indexed spans.
+Sentry counts each span that Relay accepts, and Dynamic Sampling has no effect on this number, which is the **total**. The spans that Dynamic Sampling keeps are the **stored** spans, which also have the name indexed spans.
 
 This division has two purposes:
 
-- Usage follows the total. Thus, a change of the sample rate does not change the usage of an organization.
+- Usage follows the total, so a change of the sample rate does not change the usage of an organization.
 - Search, trace views, and aggregates use the stored spans. Each stored span has its sample rates, and a query uses them to estimate the total. See [Storage and Extrapolation](/application-architecture/dynamic-sampling/extrapolation/).
 
 In the example, the SDK sends 500 spans. The total is 500, and Sentry stores 100.
 
 ## Client Sampling Comes First
 
-The client sample rate controls the quantity of data that leaves the application. Dynamic Sampling controls the share of the received data that Sentry stores. The effective rate is the product of the two rates. Relay does not increase its rate to compensate for a low client rate.
+The client sample rate controls the quantity of data that leaves the application. Dynamic Sampling controls the share of the received data that Sentry stores. The effective rate is the product of the two rates, and Relay does not increase its rate to compensate for a low client rate.
 
-A client sample rate below 1 decreases the accuracy, and the server cannot correct this. No rule can keep a trace that the SDK dropped. A high client sample rate with Dynamic Sampling gives better data than a low client sample rate alone.
+A client sample rate below 1 decreases the accuracy. The server cannot correct this, because no rule can keep a trace that the SDK dropped. A high client sample rate with Dynamic Sampling gives better data than a low client sample rate alone.
 
 ## The Sequence of Steps in Relay
 
-Relay has two pipelines. One is for spans that an SDK sends directly. The other is for spans that arrive in a transaction event. The steps are the same, but their sequence is different.
+Relay has two pipelines: one for spans that an SDK sends directly, and one for spans that arrive in a transaction event. The steps are the same, but their sequence is different.
 
 | | Spans | Transactions |
 | --- | --- | --- |
@@ -61,12 +61,12 @@ Relay adds a span to the total at one of three moments:
 - A quota for stored data rejects the span.
 - Relay sends the span to storage.
 
-An inbound filter or a total quota rejects a span before these moments. Such a span is not in the total.
+An inbound filter or a total quota rejects a span before these moments, so such a span is not in the total.
 
 The pipelines are in `relay-server/src/processing/spans/` and `relay-server/src/processing/transactions/` in [Relay](https://github.com/getsentry/relay).
 
 ## Data That Dynamic Sampling Does Not Change
 
-- **Errors**: Relay does not drop errors. It only records on each error if Sentry kept the trace. The product then knows if the full trace is available.
+- **Errors**: Relay does not drop errors. It only records on each error if Sentry kept the trace, so the product knows if the full trace is available.
 - **Quotas**: A quota makes a decision for each item and ignores the trace. If one project in a trace is above its quota, its spans are missing from the trace.
-- **Profiles**: The profile of a dropped transaction stays. It becomes a standalone profile with its own quota.
+- **Profiles**: The profile of a dropped transaction stays and becomes a standalone profile with its own quota.

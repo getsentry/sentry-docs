@@ -7,7 +7,7 @@ sidebar_order: 50
 og_image: /og-images/application-architecture-dynamic-sampling.png
 ---
 
-Dynamic Sampling selects on the server the traces that Sentry stores. Sentry stores a large share of the traces that are rare or important. It stores a small share of the traces that repeat. Each stored span records the number of spans that it represents, so charts and totals show the full volume.
+Dynamic Sampling selects on the server the traces that Sentry stores. Sentry stores a large share of the traces that are rare or important, and a small share of the traces that repeat. Each stored span records the number of spans that it represents, so charts and totals show the full volume.
 
 ## The System in One Picture
 
@@ -24,11 +24,11 @@ flowchart LR
 
 Three services do the work:
 
-- **Sentry** writes the sampling rules. It starts with a target sample rate for the organization. Then it adds biases, which increase or decrease the rate for some traces.
-- **Relay** applies the rules. It calculates one sample rate for each trace, and it keeps or drops the full trace. Each Relay makes the same decision for the same trace. Relay reports the result as an outcome.
-- **Snuba** stores the kept spans with their sample rates. It also stores the outcomes. In a query, Snuba gives each span a weight that comes from its sample rates.
+- **Sentry** writes the sampling rules. It starts with a target sample rate for the organization and adds biases, which increase or decrease the rate for some traces.
+- **Relay** applies the rules. It calculates one sample rate for each trace, and it keeps or drops the full trace. Each Relay makes the same decision for the same trace and reports the result as an outcome.
+- **Snuba** stores the kept spans with their sample rates, and it also stores the outcomes. In a query, Snuba gives each span a weight that comes from its sample rates.
 
-Sentry then reads the stored volumes and adjusts the rules. This loop is the reason for the word "dynamic". The rules that Relay applies now come from the traffic that Sentry measured some minutes ago.
+Sentry then reads the stored volumes and adjusts the rules. This loop is the reason for the word "dynamic", because the rules that Relay applies now come from traffic that Sentry measured minutes ago.
 
 ## One Example From Start to End
 
