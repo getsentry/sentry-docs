@@ -420,7 +420,7 @@ describe('content negotiation on page URLs', () => {
       'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
       {'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate'},
     ],
-  ])('serves Markdown to %s when it asks for HTML', async (userAgent, secFetch) => {
+  ])('serves HTML to %s when it asks for HTML', async (userAgent, secFetch) => {
     const {middleware} = await importMiddleware({});
     const res = middleware(
       pageRequest({
@@ -429,57 +429,84 @@ describe('content negotiation on page URLs', () => {
         ...secFetch,
       })
     );
-    expect(res.headers.get('x-middleware-rewrite')).toContain('.md');
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('serves Markdown for ?format=md even when the client asks for HTML', async () => {
+    const {middleware} = await importMiddleware({});
+    const req = new NextRequest(
+      new URL('/platforms/apple/cocoa/?format=md', 'http://localhost:3000'),
+      {headers: {Accept: 'text/html,application/xhtml+xml,*/*;q=0.8'}}
+    );
+    const res = middleware(req);
+    expect(res.headers.get('x-middleware-rewrite')).toContain(
+      '/platforms/apple/cocoa.md'
+    );
   });
 
   it.each([
+    // Agents docs adds to the shared list
     'Mozilla/5.0 (compatible; Devin/1.0; +https://devin.ai)',
-    'MistralAI-User/1.0 (+https://docs.mistral.ai/robots)',
-    'Mozilla/5.0 (compatible; Google-NotebookLM)',
     'opencode/1.0.0',
-    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+    'Mozilla/5.0 (compatible; Google-Gemini-CLI/0.1)',
+    'kagi-fetcher/1.0',
+    // Agents from the shared list
+    'MistralAI-User/1.0 (+https://docs.mistral.ai/robots)',
     'Claude-User (claude-code/2.0.0; +https://support.anthropic.com/)',
     'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
-    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)',
-  ])('serves Markdown to an agent in MARKDOWN_AGENTS: %s', async userAgent => {
+  ])(
+    'serves Markdown to a known agent that names neither format: %s',
+    async userAgent => {
+      const {middleware} = await importMiddleware({});
+      const res = middleware(pageRequest({'User-Agent': userAgent, Accept: '*/*'}));
+      expect(res.headers.get('x-middleware-rewrite')).toContain('.md');
+    }
+  );
+
+  it('serves HTML to an added agent that asks for HTML', async () => {
     const {middleware} = await importMiddleware({});
-    const res = middleware(pageRequest({'User-Agent': userAgent, Accept: 'text/html'}));
-    expect(res.headers.get('x-middleware-rewrite')).toContain('.md');
+    const res = middleware(
+      pageRequest({
+        'User-Agent': 'Mozilla/5.0 (compatible; Devin/1.0; +https://devin.ai)',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      })
+    );
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
   });
 
   it.each([
-    // Crawlers from the ai-robots-txt list that aren't opted in
-    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Amazonbot/0.1)',
+    // A crawler from the ai-robots-txt list that isn't added
     'Mozilla/5.0 (Linux; Android 7.0;) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)',
     // Traditional search and link-preview bots
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15 (Applebot/0.1)',
     'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
     'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
-    // Browser-driving agents need the HTML page to navigate
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 ChatGPT Agent',
-    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36 NovaAct',
-    // VS Code, which upstream lists as `Code`
+    // VS Code, which ai-robots-txt lists as `Code`
     'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.95.0 Chrome/128.0 Electron/32.2.1 Safari/537.36',
-    // Token matching: a name inside a longer word doesn't count
-    'Mozilla/5.0 (compatible; Devinci/2.0)',
-  ])('serves HTML to a user agent not in MARKDOWN_AGENTS: %s', async userAgent => {
+    // The Cursor desktop app's built-in browser
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Cursor/3.32.4 Chrome/138.0.7204.251 Electron/37.7.0 Safari/537.36',
+  ])('serves HTML to a user agent that is not a known agent: %s', async userAgent => {
     const {middleware} = await importMiddleware({});
     const res = middleware(pageRequest({'User-Agent': userAgent, Accept: '*/*'}));
     expect(res.headers.get('x-middleware-rewrite')).toBeNull();
   });
 
   it.each([
-    [{'User-Agent': 'Claude-User/1.0', Accept: '*/*'}, 'user_agent', 'claude-user'],
-    [{'User-Agent': 'Devin/1.0', Accept: '*/*'}, 'user_agent', 'devin'],
-    [{'User-Agent': 'curl/8.7.1', Accept: 'text/markdown'}, 'accept_header', undefined],
-  ])('counts a Markdown response: %o', async (headers, detectionMethod, agent) => {
+    [
+      {'User-Agent': 'Claude-User/1.0', Accept: '*/*'},
+      {detection_method: 'agent', agent: 'claude-user', agent_kind: 'user-fetcher'},
+    ],
+    [
+      {'User-Agent': 'Devin/1.0', Accept: '*/*'},
+      {detection_method: 'agent', agent: 'devin', agent_kind: 'user-fetcher'},
+    ],
+    [{'User-Agent': 'curl/8.7.1', Accept: 'text/markdown'}, {detection_method: 'accept'}],
+  ])('counts a Markdown response: %o', async (headers, attributes) => {
     const {middleware} = await importMiddleware({});
     const Sentry = await import('@sentry/nextjs');
     const count = vi.spyOn(Sentry.metrics, 'count');
     middleware(pageRequest(headers));
-    expect(count).toHaveBeenCalledWith('docs.markdown.served', 1, {
-      attributes: {detection_method: detectionMethod, ...(agent && {agent})},
-    });
+    expect(count).toHaveBeenCalledWith('docs.markdown.served', 1, {attributes});
     count.mockRestore();
   });
 
@@ -495,12 +522,14 @@ describe('content negotiation on page URLs', () => {
   });
 });
 
-describe('reporting AI agent visits to Profound', () => {
+describe('reporting page views to Profound', () => {
   afterEach(() => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
   });
 
+  const CHROME =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
   const CHATGPT_USER =
     'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot';
 
@@ -509,7 +538,12 @@ describe('reporting AI agent visits to Profound', () => {
     {
       path = '/platforms/apple/cocoa/',
       env = {VERCEL_ENV: 'production', PROFOUND_LOG_TOKEN: 'test-token'},
-    }: {env?: Record<string, string>; path?: string} = {}
+      headers = {},
+    }: {
+      env?: Record<string, string>;
+      headers?: Record<string, string>;
+      path?: string;
+    } = {}
   ) {
     const {middleware} = await importMiddleware({});
     for (const [key, value] of Object.entries(env)) {
@@ -520,15 +554,24 @@ describe('reporting AI agent visits to Profound', () => {
     const waitUntil = vi.fn();
     middleware(
       new NextRequest(`https://docs.sentry.io${path}`, {
-        headers: {'User-Agent': userAgent, 'x-real-ip': '203.0.113.7'},
+        headers: {
+          'User-Agent': userAgent,
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'x-real-ip': '203.0.113.7',
+          // Docs has no proxy, so this comes from the client and must be ignored.
+          'x-sentry-connecting-ip': '8.8.8.8',
+          ...headers,
+        },
       }),
       {waitUntil} as unknown as NextFetchEvent
     );
-    return {fetchMock, waitUntil};
+    await Promise.all(waitUntil.mock.calls.map(([promise]) => promise));
+    const entries = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body)[0]);
+    return {fetchMock, waitUntil, entries};
   }
 
-  it('reports an AI agent visit as background work', async () => {
-    const {fetchMock, waitUntil} = await visit(CHATGPT_USER);
+  it('reports a person reading a page as background work', async () => {
+    const {fetchMock, waitUntil} = await visit(CHROME);
 
     expect(waitUntil).toHaveBeenCalledOnce();
     const [url, init] = fetchMock.mock.calls[0];
@@ -542,51 +585,66 @@ describe('reporting AI agent visits to Profound', () => {
         path: '/platforms/apple/cocoa/',
         status_code: 200,
         ip: '203.0.113.7',
-        user_agent: CHATGPT_USER,
+        user_agent: CHROME,
       },
     ]);
   });
 
   it.each([
+    ['an AI agent that gets HTML', CHATGPT_USER, '/platforms/apple/cocoa/'],
     ['an API reference page', CHATGPT_USER, '/api/auth/'],
     ['a direct .md URL', CHATGPT_USER, '/platforms/apple/cocoa.md'],
     ['llms.txt', CHATGPT_USER, '/llms.txt'],
     [
-      'an AI crawler that gets HTML',
-      'Mozilla/5.0 (Linux; Android 5.0) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; Bytespider; spider-feedback@bytedance.com)',
-      '/platforms/apple/cocoa/',
-    ],
-  ])('reports %s', async (_name, userAgent, path) => {
-    const {fetchMock} = await visit(userAgent, {path});
-    expect(JSON.parse(fetchMock.mock.calls[0][1].body)[0].path).toBe(path);
-  });
-
-  it.each([
-    [
-      'a person in Chrome',
-      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-      {},
-    ],
-    [
       'the Claude desktop app',
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/1.5.0 Chrome/131.0.0.0 Electron/33.0.0 Safari/537.36',
-      {},
+      '/platforms/apple/cocoa/',
     ],
     [
       'Googlebot',
       'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
-      {},
+      '/platforms/apple/cocoa/',
     ],
+  ])('reports %s', async (_name, userAgent, path) => {
+    const {entries} = await visit(userAgent, {path});
+    expect(entries).toEqual([expect.objectContaining({path, status_code: 200})]);
+  });
+
+  it('reports a versioned guide page', async () => {
+    // Versioned pages have no trailing slash.
+    const path = '/platforms/javascript/guides/aws-lambda/install/npm__v9.x';
+    const {entries} = await visit(CHROME, {path});
+    expect(entries).toEqual([expect.objectContaining({path})]);
+  });
+
+  it('reports a redirected page with the redirect status', async () => {
+    const {entries} = await visit(CHROME, {path: '/product/sentry-basics/sampling/'});
+    expect(entries).toEqual([
+      expect.objectContaining({
+        path: '/product/sentry-basics/sampling/',
+        status_code: 301,
+      }),
+    ]);
+  });
+
+  it.each([
     ['a data file', CHATGPT_USER, {path: '/_platforms/javascript.json'}],
     ['robots.txt', CHATGPT_USER, {path: '/robots.txt'}],
+    // Next.js deletes the router headers before middleware, so a router
+    // prefetch of a link on screen arrives as a plain browser fetch().
+    [
+      'a router prefetch',
+      CHROME,
+      {headers: {'Sec-Fetch-Dest': 'empty', 'Sec-Fetch-Mode': 'cors'}},
+    ],
     [
       'a preview deployment',
-      CHATGPT_USER,
+      CHROME,
       {env: {VERCEL_ENV: 'preview', PROFOUND_LOG_TOKEN: 'test-token'}},
     ],
     [
       'a deployment without a token',
-      CHATGPT_USER,
+      CHROME,
       {env: {VERCEL_ENV: 'production', PROFOUND_LOG_TOKEN: ''}},
     ],
   ])('reports nothing for %s', async (_name, userAgent, options) => {

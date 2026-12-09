@@ -32,6 +32,8 @@ async function resolveApiDocs(): Promise<ApiDocs> {
 }
 
 export type APIParameter = {
+  /** Fields of an object parameter, or of the objects in an array parameter. */
+  children?: APIParameter[];
   description?: string;
   experimental: boolean;
   name: string;
@@ -190,7 +192,7 @@ async function apiCategoriesUncached(): Promise<APICategory[]> {
         queryParameters: documentedParameters(operation.parameters, 'query'),
         requestBodyContent: {example: operation.requestBody?.example},
         bodyContentType: operation.requestBody?.contentType,
-        bodyParameters: getBodyParameters(operation),
+        bodyParameters: toBodyParameters(operation.requestBody?.schema),
         // An operation without requirements has no Scopes section.
         security: operation.security.length ? operation.security : undefined,
         responses: operation.responses.map(
@@ -230,10 +232,28 @@ function documentedParameters(
     }));
 }
 
-function getBodyParameters(operation: ApiDocsOperation): APIParameter[] {
-  const schema = operation.requestBody?.schema as
-    | {properties?: {[name: string]: any}; required?: string[]}
-    | undefined;
+type SchemaObject = {[key: string]: any};
+
+// Deep enough for dashboard widget queries (body -> widgets -> queries -> fields).
+// The spec is fully dereferenced JSON, so it can't contain cycles; the cap only
+// keeps very deep schemas from nesting the page without bound.
+const MAX_NESTED_DEPTH = 4;
+
+// drf-spectacular wraps a nested serializer in a single-branch `allOf` so it can
+// set `nullable` or a description next to it.
+function unwrapSchema(schema: SchemaObject | undefined): SchemaObject | undefined {
+  if (schema?.allOf?.length !== 1) {
+    return schema;
+  }
+  const {allOf, ...rest} = schema;
+  return {...allOf[0], ...rest};
+}
+
+/** The documented fields of a request body schema, including nested object fields. */
+export function toBodyParameters(
+  schema: SchemaObject | undefined,
+  depth = 0
+): APIParameter[] {
   const properties = schema?.properties;
   if (!properties) {
     return [];
@@ -241,8 +261,14 @@ function getBodyParameters(operation: ApiDocsOperation): APIParameter[] {
 
   const required: string[] = schema?.required || [];
 
-  return Object.entries(properties).map(([name, props]: [string, any]) =>
-    toDocumentedParameter({
+  return Object.entries(properties).map(([name, rawProps]: [string, SchemaObject]) => {
+    const props = unwrapSchema(rawProps) ?? {};
+    const items = unwrapSchema(props.items);
+    const children =
+      depth < MAX_NESTED_DEPTH
+        ? toBodyParameters(props.type === 'array' ? items : props, depth + 1)
+        : [];
+    return toDocumentedParameter({
       name,
       description: props.description,
       required: required.includes(name),
@@ -250,8 +276,9 @@ function getBodyParameters(operation: ApiDocsOperation): APIParameter[] {
       schema: {
         type: props.type,
         format: '',
-        items: props.items,
+        items: items && {type: items.type, enum: items.enum},
       },
-    })
-  );
+      ...(children.length ? {children} : {}),
+    });
+  });
 }

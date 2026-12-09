@@ -7,8 +7,8 @@
  *
  * Nothing reads the snapshot at runtime. It exists so the weekly sync PR shows
  * which names were added upstream, for a reviewer to decide whether any belong
- * in MARKDOWN_AGENTS in src/lib/trafficClassification.ts. The list is opt-in:
- * a new upstream name never changes routing on its own.
+ * in DOCS_AGENTS in src/lib/markdownAgents.ts. A new upstream name never
+ * changes routing on its own.
  *
  * Usage: node scripts/sync-ai-agents.mjs
  */

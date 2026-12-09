@@ -1,11 +1,6 @@
 /**
  * Shared traffic classification types and patterns.
- * Used by middleware (for classification, Profound reporting, and Markdown
- * routing) and tracesSampler (for metrics).
- *
- * Classification and Markdown routing use separate lists: AI_AGENT_PATTERN and
- * OTHER_AI_BOT_PATTERN describe who is visiting, MARKDOWN_AGENTS decides who
- * gets Markdown.
+ * Used by middleware (for classification) and tracesSampler (for metrics).
  */
 
 /**
@@ -14,98 +9,11 @@
 export type TrafficType = 'ai_agent' | 'bot' | 'user' | 'unknown';
 
 /**
- * AI agents and crawlers classified as `ai_agent` traffic: tagged by name in
- * the `docs.request.classified` metric, traced at 100%, and reported to
- * Profound. Classification only: it doesn't decide who gets Markdown (see
- * MARKDOWN_AGENTS), and it matches substrings, so it also covers training and
- * search crawlers such as GPTBot and PerplexityBot.
+ * AI agents we want to track for docs/markdown consumption visibility.
+ * These fetch markdown content and we need performance data on serving to agentic tools.
  */
 export const AI_AGENT_PATTERN =
   /claude|anthropic|gptbot|chatgpt|openai|cursor|codex|copilot|perplexity|cohere|gemini/i;
-
-/**
- * AI crawlers and assistants that AI_AGENT_PATTERN doesn't cover, from the list
- * sentry.io and the changelog use. Only used to report their visits to
- * Profound; they're classified as `bot` or `user` traffic. Whether one gets
- * Markdown is up to MARKDOWN_AGENTS.
- */
-export const OTHER_AI_BOT_PATTERN =
-  /bytespider|ccbot|applebot-extended|meta-external(?:agent|fetcher)|facebookbot|youbot|diffbot|ai2bot|amazonbot|amzn-user|mistralai-user|deepseek|duckassistbot|google-(?:agent|notebooklm|cloudvertexbot|extended)|openclaw/i;
-
-/**
- * Agents that get Markdown for page URLs. Opt-in: each
- * name is chosen by hand from the ai-robots-txt list (see
- * src/data/ai-robots-txt.json and scripts/sync-ai-agents.mjs), which lists bots
- * site owners may want to block, not clients that want Markdown.
- *
- * Add clients whose reader is a model: assistants answering a prompt, coding
- * agents, notebook sources, and AI crawlers that feed training or AI search.
- * Leave out agents that drive a browser (Operator, ChatGPT Agent,
- * GoogleAgent-Mariner), which need the HTML to navigate, and traditional search
- * and link-preview bots (Applebot, facebookexternalhit), which should see what
- * browsers see.
- */
-const MARKDOWN_AGENTS = [
-  // Assistants that fetch a page in response to a user's prompt
-  'Amzn-User',
-  'ChatGPT-User',
-  // Claude Code's WebFetch sends this too
-  'Claude-User',
-  'cohere-ai',
-  'ExaUser',
-  'Gemini-Deep-Research',
-  'GoogleAgent-URLContext',
-  'kagi-fetcher',
-  'Kimi-User',
-  'Liner-User',
-  'Meta-ExternalFetcher',
-  'MistralAI-User',
-  'Perplexity-User',
-  'PhindBot',
-  'Shap-User',
-  'TongyiBot',
-  'YiyanBot',
-  // Pages a user adds as a notebook source (also matches Google-NotebookLM)
-  'Google-GeminiNotebook',
-  'NotebookLM',
-  // Coding agents
-  'Claude-Code',
-  'Codex',
-  'Copilot',
-  'Cursor',
-  'Devin',
-  'Google-Gemini-CLI',
-  'opencode',
-  'qodercli',
-  // AI crawlers for training and AI search
-  'anthropic-ai',
-  'Claude-SearchBot',
-  'ClaudeBot',
-  'cohere-training-data-crawler',
-  'GPTBot',
-  'PerplexityBot',
-];
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-/**
- * MARKDOWN_AGENTS matched as whole tokens, so `Devin` doesn't match `Devinci`
- * and `Claude-User` doesn't match `ClaudeBot`.
- */
-export const MARKDOWN_AGENT_PATTERN = new RegExp(
-  `(?<![a-z0-9])(?:${MARKDOWN_AGENTS.map(escapeRegExp).join('|')})(?![a-z0-9])`,
-  'i'
-);
-
-/**
- * Whether a user agent should get Markdown for a page URL, whatever its
- * Accept header says.
- */
-export function isMarkdownAgent(userAgentString: string): boolean {
-  return MARKDOWN_AGENT_PATTERN.test(userAgentString);
-}
 
 /**
  * Bots/crawlers to filter out (SEO crawlers, social media, testing tools, monitors).
