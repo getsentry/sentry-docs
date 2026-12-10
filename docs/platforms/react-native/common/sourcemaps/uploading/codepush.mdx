@@ -81,9 +81,9 @@ If you are using Hermes make sure `jq` is installed on your system. If it's not,
 
 ## Upload Source Maps
 
-Upload the bundle and its source map for your CodePush release by setting up your environment variables and running the `sourcemaps upload` command.
+Upload the bundle and its source map for your CodePush release by setting up your environment variables and running the `sourcemap upload` command of [Sentry CLI](https://cli.sentry.dev/).
 
-Before running the upload command, make sure to set up your environment variables.
+Before running the upload command, export your environment variables. Sentry CLI doesn't read `.env` files.
 
 ```bash {tabTitle:Environment Variables}
 export SENTRY_ORG=___ORG_SLUG___
@@ -91,9 +91,9 @@ export SENTRY_PROJECT=___PROJECT_SLUG___
 export SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 ```
 
-For Debug ID uploads, upload the CodePush bundle and its matching source map together using the `sourcemaps upload` command. Uploading only the source map can leave bundle frames unsymbolicated.
+For Debug ID uploads, upload the CodePush bundle and its matching source map together using the `sourcemap upload` command. Uploading only the source map can leave bundle frames unsymbolicated.
 
-Set the paths to the bundle and matching source map generated for this release. Adjust both paths if you use a custom bundle name or source map output path.
+Sentry CLI only pairs a bundle with a source map in the same directory, so copy the source map next to the bundle first. Set the bundle name and directory generated for this release, and adjust the source map path if you use a custom output path.
 
 ```bash {tabTitle:Sentry CLI}
 # iOS: main.jsbundle, Android: index.android.bundle
@@ -101,18 +101,21 @@ BUNDLE_NAME=main.jsbundle
 # CodePush Standalone: ./build, AppCenter: ./build/CodePush
 BUNDLE_DIR=./build
 
-npx @sentry/cli sourcemaps upload \
-  --debug-id-reference \
+cp "./sourcemaps/${BUNDLE_NAME}.map" "${BUNDLE_DIR}/${BUNDLE_NAME}.map"
+
+npx sentry@^4.7.0 sourcemap upload \
+  --ext .bundle,.jsbundle \
   --strip-prefix /path/to/project/root \
-  --bundle "${BUNDLE_DIR}/${BUNDLE_NAME}" \
-  --bundle-sourcemap "./sourcemaps/${BUNDLE_NAME}.map"
+  "${BUNDLE_DIR}"
 ```
+
+Use Sentry CLI 4.7.0 or later if your app uses Hermes. It uploads the Hermes bytecode bundle as a file with a size of 0 bytes, which is expected and doesn't affect source map resolution. Earlier 4.x versions upload the bytecode itself, and Sentry can't symbolicate Hermes frames with it.
 
 ## Notes
 
 ### Optional Release and Dist
 
-To associate the uploaded artifacts with the CodePush release, use the `--release` and `--dist` options, which are parameters of the sentry-cli command. Make sure that events reported by the SDK have the same `release` and `dist` values. You can follow the default schema `${BUNDLE}@${VERSION}+${BUILD}` for `release` and `${BUILD}` for `dist` or set the values manually in `Sentry.init`. This is optional when uploading artifacts with Debug IDs.
+To associate the uploaded artifacts with the CodePush release, use the `--release` and `--dist` options, which are parameters of the `sourcemap upload` command. Make sure that events reported by the SDK have the same `release` and `dist` values. You can follow the default schema `${BUNDLE}@${VERSION}+${BUILD}` for `release` and `${BUILD}` for `dist` or set the values manually in `Sentry.init`. This is optional when uploading artifacts with Debug IDs.
 
 ### Using `codePush.getUpdateMetadata`
 

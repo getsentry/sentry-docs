@@ -1,6 +1,6 @@
 ---
-title: Spotlight
-description: "Forward Sentry events to Spotlight for local debugging during development."
+title: Sentry Local (Spotlight)
+description: "Forward Sentry events to Sentry Local (Spotlight) for debugging during development."
 sidebar_order: 110
 ---
 
@@ -8,7 +8,7 @@ _(Available in version 6.0.0 and above)_
 
 _Import name: `Sentry.spotlightIntegration`_
 
-The `spotlightIntegration` forwards Sentry events to [Spotlight](https://spotlightjs.com/), a local debugging tool that lets you inspect errors, traces, and other Sentry data during development.
+The `spotlightIntegration` forwards Sentry events to Sentry Local (Spotlight), so you can inspect errors, traces, and other Sentry data during development. It sends them to [`sentry local`](https://cli.sentry.dev/commands/local/), a local server from Sentry CLI that prints events in your terminal and shows them in the [Sentry Local](https://local.sentry.dev) viewer.
 
 <Alert level="info" title="Note">
 
@@ -18,7 +18,11 @@ When using the `spotlight` option in `Sentry.init()`, the integration is only ad
 
 ## Setup
 
-Enable Spotlight by passing `spotlight: true` in your `Sentry.init()` options (recommended — this ensures it is only active in development):
+<Include name="sentry-local-serve.mdx" />
+
+`sentry local serve` listens on port `8969`, which matches the integration's default URL. Add `--open` to open the Sentry Local viewer in your browser.
+
+Then enable the integration by passing `spotlight: true` in your `Sentry.init()` options (recommended — this ensures it is only active in development):
 
 ```javascript
 import * as Sentry from "@sentry/react-native";
@@ -29,7 +33,7 @@ Sentry.init({
 });
 ```
 
-By default, the integration connects to a Spotlight Sidecar at `http://localhost:8969/stream`. If your Sidecar runs at a different URL, pass it directly:
+By default, the integration sends events to `http://localhost:8969/stream`. If your local server runs at a different URL, pass it directly:
 
 ```javascript
 Sentry.init({
@@ -38,8 +42,10 @@ Sentry.init({
 });
 ```
 
-The integration auto-detects the dev server hostname when available, so it works with devices and emulators connected to your development machine.
+The integration auto-detects the dev server hostname when available, so it works with emulators and simulators. On a physical device, it sends events to your machine's network address, so start the server with `sentry local serve --host 0.0.0.0`.
+
+Don't add `--session` to `sentry local serve`. The integration sends events to `/stream` on port `8969`, which a session server refuses. A session server also rejects requests from the Android emulator, which sends them to `10.0.2.2`.
 
 ## How It Works
 
-When enabled, the integration intercepts envelopes before they are sent to Sentry and forwards them to the Spotlight Sidecar via HTTP. Events are still sent to Sentry as normal — Spotlight receives a copy for local inspection.
+When enabled, the integration intercepts envelopes before they are sent to Sentry and forwards them to the local server via HTTP. Events are still sent to Sentry as normal — the local server receives a copy for local inspection.

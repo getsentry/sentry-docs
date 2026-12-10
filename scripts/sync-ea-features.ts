@@ -3,7 +3,7 @@
  *
  * This script:
  * 1. Clones/fetches sentry-options-automator repo
- * 2. Parses flagpole.yaml to extract EA features
+ * 2. Parses the Flagpole feature flags file to extract EA features
  * 3. Compares against our mapping file (src/data/ea-features.json)
  * 4. Optionally updates the mapping file with new features
  * 5. Optionally regenerates the MDX documentation page
@@ -22,10 +22,12 @@ import yaml from 'js-yaml';
 import path from 'path';
 
 const REPO_URL = 'https://github.com/getsentry/sentry-options-automator.git';
-const FLAGPOLE_PATH = 'options/default/flagpole.yaml';
+const FLAGPOLE_PATH = 'option-values/getsentry-features/default/values.yaml';
 const EA_FEATURES_PATH = 'src/data/ea-features.json';
 const EA_DOCS_PATH = 'docs/organization/early-adopter-features/index.mdx';
 const TEMP_DIR = '/tmp/sentry-options-automator-sync';
+const AUTO_GENERATED_MARKER =
+  '{/* AUTO-GENERATED CONTENT BELOW - DO NOT EDIT MANUALLY */}';
 
 interface Segment {
   conditions?: Array<{
@@ -294,7 +296,11 @@ function removeOldFeatures(mapping: EAFeaturesJson, removedFeatures: string[]): 
   }
 }
 
-function generateMDX(mapping: EAFeaturesJson, activeFeatures: string[]): string {
+function generateMDX(
+  mapping: EAFeaturesJson,
+  activeFeatures: string[],
+  existingContent: string
+): string {
   const activeSet = new Set(activeFeatures);
 
   // Group features by category (only active features with docs)
@@ -331,26 +337,15 @@ function generateMDX(mapping: EAFeaturesJson, activeFeatures: string[]): string 
     byCategory[category].sort((a, b) => a.displayName.localeCompare(b.displayName));
   }
 
-  // Build MDX content
+  // Keep everything above the marker as written; regenerate only the list below it
+  const markerIndex = existingContent.indexOf(AUTO_GENERATED_MARKER);
+  if (markerIndex === -1) {
+    throw new Error(`${AUTO_GENERATED_MARKER} not found in ${EA_DOCS_PATH}`);
+  }
+  const manualContent = existingContent.slice(0, markerIndex);
+
   const lines: string[] = [
-    '---',
-    'title: Early Adopter Features',
-    'sidebar_order: 60',
-    'description: Learn which features are currently in the early adopter phase.',
-    'og_image: /og-images/organization-early-adopter-features.png',
-    '---',
-    '',
-    "If you're interested in being an Early Adopter, you can turn your organization's Early Adopter status on/off in **Settings > General Settings**. This will affect all users in your organization and can be turned back off just as easily.",
-    '',
-    '![The Early Adopter toggle enabled in settings.](./img/early-adopter-toggle.png)',
-    '',
-    'This page lists the features that you\'ll have access to when you opt-in as "Early Adopter". Note that features are sometimes released to early adopters in waves, so you may not see a feature immediately upon enabling the "Early Adopter" setting.',
-    '',
-    'Limitations:',
-    '',
-    '- This list does not include new features that aren\'t controlled by the "Early Adopter" setting, such as alphas, closed betas, or limited availability features that require manual opt-in.',
-    '',
-    '{/* AUTO-GENERATED CONTENT BELOW - DO NOT EDIT MANUALLY */}',
+    AUTO_GENERATED_MARKER,
     '{/* Run: pnpm ts-node scripts/sync-ea-features.ts --update */}',
     '',
     '## Current Early Adopter Features',
@@ -386,7 +381,11 @@ function generateMDX(mapping: EAFeaturesJson, activeFeatures: string[]): string 
     console.warn(`   Add these to CATEGORY_ORDER in scripts/sync-ea-features.ts\n`);
   }
 
-  return lines.join('\n');
+  return manualContent + lines.join('\n');
+}
+
+function loadMDX(): string {
+  return fs.readFileSync(path.join(process.cwd(), EA_DOCS_PATH), 'utf-8');
 }
 
 function saveMDX(content: string): void {
@@ -403,13 +402,13 @@ function main(): void {
     // Step 1: Clone/fetch repo
     cloneOrFetchRepo();
 
-    // Step 2: Parse flagpole.yaml
-    console.log('Parsing flagpole.yaml...');
+    // Step 2: Parse the Flagpole feature flags file
+    console.log(`Parsing ${FLAGPOLE_PATH}...`);
     const flagpoleData = parseFlagpoleYaml();
 
     // Step 3: Extract EA features
     const allEAFeatures = extractEAFeatures(flagpoleData);
-    console.log(`Found ${allEAFeatures.length} total EA features in flagpole.yaml`);
+    console.log(`Found ${allEAFeatures.length} total EA features in ${FLAGPOLE_PATH}`);
 
     // Step 4: Load mapping file
     const mapping = loadMappingFile();
@@ -496,7 +495,7 @@ function main(): void {
       // This ensures metadata changes (docsUrl, displayName, category) are reflected
       // even when no features are added/removed. Git will detect if there are actual changes.
       console.log('\nRegenerating MDX documentation page...');
-      const mdxContent = generateMDX(mapping, visibleFeatures);
+      const mdxContent = generateMDX(mapping, visibleFeatures, loadMDX());
       saveMDX(mdxContent);
 
       if (mappingUpdated) {

@@ -16,6 +16,11 @@ export interface DocNode {
   missing: boolean;
   path: string;
   slug: string;
+  /**
+   * ISO date of the last commit that changed this page's source file. Set when
+   * the doc tree is generated at build time; absent in development.
+   */
+  lastModified?: string;
   parent?: DocNode;
   sourcePath?: string;
 }
