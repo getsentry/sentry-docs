@@ -1,0 +1,42 @@
+---
+title: Annotations
+sidebar_order: 20
+description: >-
+  Annotations mark points in time when an external event could change the shape
+  of your data, so you can see what might explain a move in a chart.
+---
+
+An annotation marks a point in time when an external event could change the shape of your data. It's drawn on time series charts and returned by the API, so both people and agents can see what might explain a move in the data.
+
+An "external event" is anything that isn't a telemetry event: a feature flag flip, an inbound filter change, an infrastructure change, an SDK update, or a third-party or Sentry outage. When you're looking at a dip or spike and asking "what happened here?", an annotation points you at a likely cause without leaving the chart.
+
+## What an Annotation Is Not
+
+- **Not a user comment.** An annotation is about the data, not a conversation. It should be relevant to everyone looking at the chart, not a note to one teammate.
+- **Not a cause.** An annotation marks that something happened near a point in time. It doesn't claim that event explains the change. Deciding whether it does is left to you, or to an agent investigating. An annotation is an input to an investigation, not the conclusion.
+
+## Where Annotations Come From
+
+Annotations are created by producers, not drawn by hand. Today Sentry records them for:
+
+- **Feature flag changes** — when a flag is flipped.
+- **Inbound filter changes** — when a project's inbound filters change, which can shift how much data is accepted or dropped.
+
+Each annotation has a scope. A global annotation shows on every time series. A dataset annotation shows only on charts for that dataset — for example, an inbound filter change that affects spans shows only on span charts.
+
+## Viewing Annotations
+
+Annotations appear as markers on time series charts in Dashboards, alongside the release markers you may already use. Hover a marker to see what the event was and when it happened.
+
+You can also read annotations from the command line with the `--annotations` flag:
+
+```bash
+sentry explore my-org/ --dataset errors -F "count()" --time-series 1d --period 30d --annotations
+```
+
+This returns the annotations in the selected time range next to the chart data, so an agent can factor them into its answer the same way a person reading the chart would.
+
+## Related
+
+- [Stats](/product/stats/) — where to see accepted, filtered, and dropped data volumes.
+- [Inbound Filters](/concepts/data-management/filtering/) — the filter changes that produce annotations.
