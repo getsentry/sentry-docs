@@ -366,8 +366,19 @@ function normalizeRelativePath(filePath) {
   return filePath.replace(/\\/g, '/');
 }
 
+/** Absolute custom canonicals are kept; everything else stays on this site. */
+function canonicalPageUrl(nodePath, customCanonicalTag) {
+  if (
+    typeof customCanonicalTag === 'string' &&
+    /^https?:\/\//i.test(customCanonicalTag)
+  ) {
+    return customCanonicalTag;
+  }
+  return `${DOCS_ORIGIN}/${nodePath}/`;
+}
+
 /**
- * Walks the doctree to build a map of relativePath → {title, description, url}
+ * Walks the doctree to build a map of relativePath → {title, description, url, lastUpdated}
  * for YAML frontmatter generation.
  */
 function buildFrontmatterMap(docTree) {
@@ -382,7 +393,8 @@ function buildFrontmatterMap(docTree) {
       map.set(relativePath, {
         title: getTitle(node),
         description: node.frontmatter?.description || '',
-        url: `${DOCS_ORIGIN}/${node.path}/`,
+        url: canonicalPageUrl(node.path, node.frontmatter?.customCanonicalTag),
+        lastUpdated: node.lastModified,
       });
     }
     if (node.children) {
@@ -401,11 +413,15 @@ function buildFrontmatterMap(docTree) {
   return map;
 }
 
+// Appended to every page export so an agent that doesn't find its answer on
+// this page can pick the next one to read.
+const DISCOVERY_FOOTER = `\n\n---\n\nFind other pages: [Sitemap](${DOCS_ORIGIN}/sitemap.md) lists every page with a one-line summary, and [llms.txt](${DOCS_ORIGIN}/llms.txt) gives an overview with guidance for agents.\n`;
+
 /**
  * Formats a YAML frontmatter block for a markdown file.
  * Only includes fields that have non-empty values.
  */
-function formatYamlFrontmatter({title, description, url}) {
+function formatYamlFrontmatter({title, description, url, lastUpdated}) {
   let yaml = '---\n';
   if (title) {
     yaml += `title: ${JSON.stringify(title.replace(/\r?\n/g, ' '))}\n`;
@@ -415,6 +431,9 @@ function formatYamlFrontmatter({title, description, url}) {
   }
   if (url) {
     yaml += `url: ${url}\n`;
+  }
+  if (lastUpdated) {
+    yaml += `last_updated: ${lastUpdated}\n`;
   }
   yaml += '---\n\n';
   return yaml;
@@ -728,6 +747,8 @@ async function createWork() {
           title: fm.title || '',
           description: fm.description || '',
           url: `${DOCS_ORIGIN}/${urlPath}${urlPath ? '/' : ''}`,
+          // The override replaces the page's rendering, not its source file.
+          lastUpdated: frontmatterMap.get(relativePath)?.lastUpdated,
         };
       } else {
         taskFrontmatter = frontmatterMap.get(relativePath) || null;
@@ -901,7 +922,11 @@ async function createWork() {
       : buildFallbackChildSection(parentPath, children);
 
     if (childSection) {
-      const updatedContent = existingContent + childSection;
+      // Insert the listing before the discovery footer so the footer stays last.
+      const body = existingContent.endsWith(DISCOVERY_FOOTER)
+        ? existingContent.slice(0, -DISCOVERY_FOOTER.length)
+        : existingContent;
+      const updatedContent = `${body}\n${childSection.trimEnd()}${DISCOVERY_FOOTER}`;
       await writeFile(parentFile, updatedContent, {encoding: 'utf8'});
       updatedCount++;
       if (hasR2) {
@@ -1101,10 +1126,15 @@ async function genMDFromHTML(source, {cacheDir, noCache, usedCacheFiles}) {
           comment() {},
         },
         handlers: {
-          // HACK: Extract the canonical URL during parsing
+          // HACK: Extract the canonical URL during parsing. Off-site canonicals
+          // stay out of baseUrl so relative docs links still rewrite against
+          // this site.
           link: (_state, node) => {
             if (node.properties.rel.includes('canonical') && node.properties.href) {
-              baseUrl = node.properties.href;
+              const href = String(node.properties.href);
+              if (href.startsWith(`${DOCS_ORIGIN}/`)) {
+                baseUrl = href;
+              }
             }
           },
           // Remove buttons as they usually get confusing in markdown, especially since we use them as tab headers
@@ -1198,9 +1228,10 @@ async function processTaskList({id, tasks, cacheDir, noCache, usedCacheFiles}) {
         applyKeywordDefaults(data),
         frontmatter?.url
       );
-      const output = frontmatter
-        ? formatYamlFrontmatter(frontmatter) + resolved
-        : resolved;
+      const output =
+        (frontmatter ? formatYamlFrontmatter(frontmatter) : '') +
+        resolved.trimEnd() +
+        DISCOVERY_FOOTER;
       await writeFile(targetPath, output, {encoding: 'utf8'});
 
       if (r2Hash !== null && s3Client) {

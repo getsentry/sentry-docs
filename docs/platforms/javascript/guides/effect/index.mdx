@@ -16,7 +16,7 @@ Please reach out on [GitHub](https://github.com/getsentry/sentry-javascript/issu
 
 This guide will show you how to integrate Sentry into your [Effect](https://effect.website/) project using the `@sentry/effect` SDK.
 
-`@sentry/effect` supports **Effect v3** and **Effect v4**. The integration automatically detects which version you have installed, but the `Tracer` and `Logger` layer APIs differ between major versions. Make sure to follow the correct code snippets for your version below.
+`@sentry/effect` supports **Effect v3** and **Effect v4**. The SDK detects which version you have installed, and the setup is the same for both.
 
 <PlatformContent includePath="getting-started-prerequisites" />
 
@@ -42,39 +42,31 @@ pnpm add @sentry/effect
 
 ## Configure
 
-**Error Monitoring** starts working as soon as you provide `Sentry.effectLayer()`. **Logs** and **Application Metrics** need no extra SDK configuration. To forward Effect-native logs and metrics, use the Sentry Effect logger and metrics layers shown in this guide. You'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
+**Error Monitoring** starts working as soon as you provide `Sentry.layer()`. **Logs** and **Application Metrics** need no extra SDK configuration. To forward Effect-native logs and metrics, add the Sentry logger and metrics layers shown in this guide. You'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
 This guide also enables **Tracing**.
 
 <Include name="quick-start-features-expandable" />
 
-The SDK provides an `effectLayer` that initializes Sentry. You can compose it with additional Effect layers to enable tracing, logging, and metrics. The `effectLayer`, `SentryEffectTracer`, `SentryEffectLogger`, and `SentryEffectMetricsLayer` exports are the same for Effect v3 and v4. The only difference between versions is how you compose layers for tracing and logging, which is covered in the snippets below.
+<AvailableSince version="11.18.0" />
 
-### Effect v3
+The SDK provides a `layer` that initializes Sentry. Merge it with the Sentry layers for the features you want. The setup is the same for Effect v3 and v4:
 
-<AvailableSince version="10.44.0" />
-
-- Node: Provide `SentryLive` before launching your HTTP layer (for example, with `NodeRuntime`).
-- Browser: Provide `SentryLive` to your app layer.
-
-In both cases, use `Layer.setTracer` to configure tracing and `Logger.replace` to configure logging.
-
-The snippets also turn on:
-
-- Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink> and the Effect tracer layer
-- Logs: via `SentryEffectLogger`
-- Application Metrics: via `SentryEffectMetricsLayer`
+- `Sentry.layerTracer`: Records Effect spans as Sentry spans. Also set <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>.
+- `Sentry.layerLogger`: Forwards Effect logs to Sentry. It adds the Sentry logger to your existing loggers, so Effect still logs to the console.
+- `Sentry.layerMetrics`: Forwards Effect metrics to Sentry.
 
 Don't need a feature? Remove its layer and options from the snippet.
 
+On the server, provide `SentryLayer` before you launch your HTTP layer (for example, with `NodeRuntime`). In the browser, provide `SentryLayer` to your app layer.
+
 ```typescript {tabTitle: Server} {filename: main.ts}
 import * as Sentry from "@sentry/effect";
 import { NodeRuntime } from "@effect/platform-node";
-import * as Logger from "effect/Logger";
 import * as Layer from "effect/Layer";
-import { HttpLive } from "./Http.js";
+import { HttpLayer } from "./Http.js";
 
-const SentryLive = Layer.mergeAll(
-  Sentry.effectLayer({
+const SentryLayer = Layer.mergeAll(
+  Sentry.layer({
     dsn: "___PUBLIC_DSN___",
     // Enables Tracing.
     // Set to 1.0 to capture 100% of spans for tracing.
@@ -83,93 +75,26 @@ const SentryLive = Layer.mergeAll(
   }),
 
   // Enable Effect tracing
-  Layer.setTracer(Sentry.SentryEffectTracer),
+  Sentry.layerTracer,
 
   // Forward Effect logs to Sentry
-  Logger.replace(Logger.defaultLogger, Sentry.SentryEffectLogger),
+  Sentry.layerLogger,
 
   // Forward Effect metrics to Sentry
-  Sentry.SentryEffectMetricsLayer
+  Sentry.layerMetrics
 );
 
-const MainLive = HttpLive.pipe(Layer.provide(SentryLive));
+const MainLayer = HttpLayer.pipe(Layer.provide(SentryLayer));
 
-MainLive.pipe(Layer.launch, NodeRuntime.runMain);
+MainLayer.pipe(Layer.launch, NodeRuntime.runMain);
 ```
 
 ```typescript {tabTitle: Client} {filename: main.ts}
 import * as Sentry from "@sentry/effect";
-import { Logger } from "effect";
-import { Layer } from "effect";
-
-const SentryLive = Layer.mergeAll(
-  Sentry.effectLayer({
-    dsn: "___PUBLIC_DSN___",
-    // Enables Tracing.
-    // Set to 1.0 to capture 100% of spans for tracing.
-    // We recommend reducing this value in production.
-    tracesSampleRate: 1.0,
-    integrations: [Sentry.browserTracingIntegration()],
-  }),
-
-  // Enable Effect tracing for the browser
-  Layer.setTracer(Sentry.SentryEffectTracer),
-
-  // Forward Effect logs to Sentry
-  Logger.replace(Logger.defaultLogger, Sentry.SentryEffectLogger)
-);
-
-const MainLive = YourAppLayer.pipe(Layer.provide(SentryLive));
-```
-
-### Effect v4
-
-<AvailableSince version="10.50.0" />
-
-Effect v4 changes how you install the default `Tracer` and `Logger` services. Use `Layer.succeed(Tracer.Tracer, …)` plus `Logger.layer([…])`.
-
-With SDK version 10.75.0 or higher, `effectLayer` also registers a Sentry `ErrorReporter`. Sentry then captures the failures that Effect reports, for example a route handler of Effect's HTTP server that fails. Learn more in <PlatformLink to="/usage/#effect-v4">Capturing Errors</PlatformLink>.
-
-```typescript {tabTitle: Server} {filename: main.ts}
-import * as Sentry from "@sentry/effect";
-import { NodeRuntime } from "@effect/platform-node";
-import * as Logger from "effect/Logger";
 import * as Layer from "effect/Layer";
-import * as Tracer from "effect/Tracer";
-import { HttpLive } from "./Http.js";
 
-const SentryLive = Layer.mergeAll(
-  Sentry.effectLayer({
-    dsn: "___PUBLIC_DSN___",
-    // Enables Tracing.
-    // Set to 1.0 to capture 100% of spans for tracing.
-    // We recommend reducing this value in production.
-    tracesSampleRate: 1.0,
-  }),
-
-  // Enable Effect tracing
-  Layer.succeed(Tracer.Tracer, Sentry.SentryEffectTracer),
-
-  // Forward Effect logs to Sentry
-  Logger.layer([Sentry.SentryEffectLogger]),
-
-  // Forward Effect metrics to Sentry
-  Sentry.SentryEffectMetricsLayer
-);
-
-const MainLive = HttpLive.pipe(Layer.provide(SentryLive));
-
-MainLive.pipe(Layer.launch, NodeRuntime.runMain);
-```
-
-```typescript {tabTitle: Client} {filename: main.ts}
-import * as Sentry from "@sentry/effect";
-import * as Logger from "effect/Logger";
-import * as Layer from "effect/Layer";
-import * as Tracer from "effect/Tracer";
-
-const SentryLive = Layer.mergeAll(
-  Sentry.effectLayer({
+const SentryLayer = Layer.mergeAll(
+  Sentry.layer({
     dsn: "___PUBLIC_DSN___",
     // Enables Tracing.
     // Set to 1.0 to capture 100% of spans for tracing.
@@ -179,14 +104,44 @@ const SentryLive = Layer.mergeAll(
   }),
 
   // Enable Effect tracing
-  Layer.succeed(Tracer.Tracer, Sentry.SentryEffectTracer),
+  Sentry.layerTracer,
 
   // Forward Effect logs to Sentry
-  Logger.layer([Sentry.SentryEffectLogger])
+  Sentry.layerLogger
 );
 
-const MainLive = YourAppLayer.pipe(Layer.provide(SentryLive));
+const MainLayer = YourAppLayer.pipe(Layer.provide(SentryLayer));
 ```
+
+On Effect v4, `Sentry.layer` also registers a Sentry `ErrorReporter`. Sentry then captures the failures that Effect reports, for example a route handler of Effect's HTTP server that fails. Learn more in <PlatformLink to="/usage/#effect-v4">Capturing Errors</PlatformLink>.
+
+<Alert level="warning" title="Using another logger layer on Effect v4?">
+
+On Effect v4, `Layer.mergeAll` keeps only one of two layers that add a logger, for example `Sentry.layerLogger` and `OtlpLogger.layer`. Stack them with `Layer.provideMerge` instead:
+
+```typescript
+const LoggerLayer = Sentry.layerLogger.pipe(
+  Layer.provideMerge(OtlpLoggerLayer)
+);
+```
+
+</Alert>
+
+<Expandable title="Are you using an SDK version older than 11.18.0?">
+
+SDK versions before 11.18.0 use different export names, and you add the tracer and logger with Effect's own APIs. Effect v3 is supported from version 10.44.0 and Effect v4 from version 10.50.0. When you upgrade to 11.18.0 or higher, replace the old names:
+
+| Old                                                                                                                      | New                        |
+| ------------------------------------------------------------------------------------------------------------------------ | -------------------------- |
+| `Sentry.effectLayer`                                                                                                     | `Sentry.layer`             |
+| `Layer.setTracer(Sentry.SentryEffectTracer)` (v3), `Layer.succeed(Tracer.Tracer, Sentry.SentryEffectTracer)` (v4)        | `Sentry.layerTracer`       |
+| `Logger.replace(Logger.defaultLogger, Sentry.SentryEffectLogger)` (v3), `Logger.layer([Sentry.SentryEffectLogger])` (v4) | `Sentry.layerLogger`       |
+| `Sentry.SentryEffectMetricsLayer`                                                                                        | `Sentry.layerMetrics`      |
+| `Sentry.SentryEffectExternalSpanLayer`                                                                                   | `Sentry.layerExternalSpan` |
+
+The old logger setup replaced Effect's console logger. `Sentry.layerLogger` keeps it, so Effect logs to the console and to Sentry.
+
+</Expandable>
 
 ### Add Readable Stack Traces With Source Maps
 
@@ -198,7 +153,7 @@ const MainLive = YourAppLayer.pipe(Layer.provide(SentryLive));
 
 ## Send Logs
 
-The Effect logger layer forwards `Effect.log` messages to Sentry. The v3 and v4 layer setup is included in the configuration snippets above.
+`Sentry.layerLogger` forwards `Effect.log` messages to Sentry. It's included in the configuration snippets above.
 
 See <PlatformLink to="/logs/">Set Up Logs</PlatformLink> for logging methods and message formatting.
 
@@ -221,14 +176,14 @@ const program = Effect.gen(function* () {
 
 Let's test your setup and confirm that Sentry is working correctly and sending data to your Sentry project.
 
-Run an Effect that fails using the layer that includes `Sentry.effectLayer()`:
+Run an Effect that fails using the layer that includes `Sentry.layer()`:
 
 ```typescript
 import { Effect } from "effect";
 
 const program = Effect.fail(new Error("Sentry Test Error"));
 
-// Run with your layer that includes Sentry.effectLayer().
+// Run with your layer that includes Sentry.layer().
 ```
 
 ### View Captured Data in Sentry
@@ -242,7 +197,9 @@ Now, head over to your project on [Sentry.io](https://sentry.io/) to view the co
 At this point, you should have integrated Sentry into your Effect application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to monitor your AI systems
+- <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to
+  follow agent runs from system prompt to final output, capturing every model
+  call, tool execution, and handoff as a span
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">
 

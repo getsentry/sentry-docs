@@ -5,7 +5,6 @@ import {Arcade} from './components/arcade';
 import {AvailableSince} from './components/availableSince';
 import {Break} from './components/break';
 import {Card} from './components/card';
-import {CliChecksumTable} from './components/cliChecksumTable';
 import {CodeBlock} from './components/codeBlock';
 import {CodeTabs} from './components/codeTabs';
 import {CommunitySupportedPlatforms} from './components/communitySupportedPlatforms';
@@ -47,6 +46,7 @@ import {PlatformCategorySection} from './components/platformCategorySection';
 import {PlatformFilter} from './components/platformFilter';
 import {PlatformGrid} from './components/platformGrid';
 import {PlatformIdentifier} from './components/platformIdentifier';
+import {PlatformIntegrationList} from './components/platformIntegrationList';
 import {PlatformLink} from './components/platformLink';
 import {PlatformLinkWithLogo} from './components/platformLinkWithLogo';
 import {PlatformOrGuideName} from './components/platformOrGuideName';
@@ -81,7 +81,6 @@ export function mdxComponents(
     AvailableSince,
     Break,
     Card,
-    CliChecksumTable,
     CommunitySupportedPlatforms,
     ContentSeparator,
     ConventionAttributes,
@@ -118,6 +117,7 @@ export function mdxComponents(
     PiiFields,
     PlatformGrid,
     PlatformIdentifier,
+    PlatformIntegrationList,
     PlatformLink,
     PlatformLinkWithLogo,
     PlatformSection,

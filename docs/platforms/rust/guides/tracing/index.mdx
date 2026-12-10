@@ -39,6 +39,7 @@ use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::prelude::*;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Initialize Sentry
     let _guard = sentry::init(
         sentry::ClientOptions::new()
             .dsn("___PUBLIC_DSN___")
@@ -60,7 +61,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .enable_all()
         .build()?
         .block_on(async {
-            // Bind async work to the current Sentry Hub.
+            // Futures should be bound to a Hub
+            // Learn more at https://docs.rs/sentry-core/latest/sentry_core/#parallelism-concurrency-and-async
             fail().bind_hub(sentry::Hub::current()).await;
         });
 
@@ -69,9 +71,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
 #[tracing::instrument] // Capture a root span (transaction) around this function.
 async fn fail() {
-    tracing::info!("Doing work"); // Capture a log.
-    let _span = tracing::info_span!("Child span").entered(); // Capture a child span.
-    tracing::error!("Everything is on fire!"); // Capture a log linked to the child span.
+    tracing::info!("Doing work"); // Captured as a log
+    let _span = tracing::info_span!("Child span").entered(); // Captures a child span
+    tracing::error!("Everything is on fire!"); // Captured as a log, linked to the child span
 }
 ```
 
