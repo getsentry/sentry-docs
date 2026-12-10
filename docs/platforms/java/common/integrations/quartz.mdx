@@ -82,14 +82,14 @@ Setting a global job listener using a `SchedulerFactoryBeanCustomizer` in Spring
 
 ## Monitor Config
 
-From Sentry Java SDK version `8.64.0`, `SentryJobListener` can send a monitor config derived from the job's trigger with each check-in, so Sentry creates the monitor (or updates its schedule) from your code.
+`SentryJobListener` sends a monitor config derived from the job's trigger with each check-in by default, so Sentry creates the monitor (or updates its schedule) from your code.
 
-To turn it on for a job, set `SentryJobListener.SENTRY_UPSERT_MONITOR_CONFIG_KEY` to the string `"true"` in the job data map, next to the monitor slug. Like the slug, it also works in the trigger's job data map:
+To turn it off for a job, set `SentryJobListener.SENTRY_UPSERT_MONITOR_CONFIG_KEY` to the string `"false"` in the job data map, next to the monitor slug. Like the slug, it also works in the trigger's job data map:
 
 ```java
 Map<String, Object> jobData = new HashMap<>();
 jobData.put(SentryJobListener.SENTRY_SLUG_KEY, "<monitor-slug>");
-jobData.put(SentryJobListener.SENTRY_UPSERT_MONITOR_CONFIG_KEY, "true");
+jobData.put(SentryJobListener.SENTRY_UPSERT_MONITOR_CONFIG_KEY, "false");
 
 JobDetailFactoryBean jobDetailFactory = new JobDetailFactoryBean();
 jobDetailFactory.setJobDataAsMap(jobData);
@@ -113,6 +113,6 @@ For these, create the monitor in Sentry first.
 
 <Alert>
 
-When you turn this on for a monitor you created in Sentry, it takes its schedule and time zone from the trigger.
+A monitor you created in Sentry takes its schedule and time zone from the trigger, overwriting the ones set in Sentry. To keep managing them in Sentry, set `SENTRY_UPSERT_MONITOR_CONFIG_KEY` to `"false"` for that job.
 
 </Alert>
