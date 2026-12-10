@@ -1,14 +1,18 @@
+import {
+  decideFormat,
+  isPageRequest,
+  markdownHeaders,
+  profoundEntry,
+  sendToProfound,
+} from '@sentry/agent-markdown';
 import * as Sentry from '@sentry/nextjs';
 import type {NextFetchEvent, NextRequest} from 'next/server';
 import {NextResponse, userAgent} from 'next/server';
 import {canonicalPath, markdownExportPath} from 'sentry-docs/canonical';
 import {DOCS_ORIGIN, isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
-import {formatPreference, shouldServeMarkdown} from 'sentry-docs/lib/contentNegotiation';
-import {reportToProfound} from 'sentry-docs/lib/profound';
 import {
   AI_AGENT_PATTERN,
   matchPattern,
-  OTHER_AI_BOT_PATTERN,
   type TrafficType,
 } from 'sentry-docs/lib/trafficClassification';
 
@@ -67,17 +71,36 @@ export function middleware(request: NextRequest, event?: NextFetchEvent) {
 
   annotateMiddlewareSpan(request, classification, response);
 
-  const isAIVisitor =
-    classification.trafficType === 'ai_agent' ||
-    OTHER_AI_BOT_PATTERN.test(request.headers.get('user-agent') ?? '');
-  if (isAIVisitor && !isBrowserRequest(request)) {
-    const report = reportToProfound(request, response.status);
-    if (report) {
-      event?.waitUntil(report);
-    }
-  }
+  reportToProfound(request, response, event);
 
   return response;
+}
+
+/**
+ * Reports every page view, people and agents alike, to Profound Agent Analytics,
+ * which classifies the visitor itself. Docs' own code is Profound's only source
+ * for docs; a Vercel log drain to Profound would count each visit twice.
+ *
+ * Production only, so previews don't count. A redirect the middleware issues is
+ * reported with its status; anything else as 200, because the page isn't
+ * rendered yet. The report runs after the response.
+ */
+function reportToProfound(
+  request: NextRequest,
+  response: NextResponse,
+  event: NextFetchEvent | undefined
+): void {
+  const token = process.env.PROFOUND_LOG_TOKEN;
+  if (!token || process.env.VERCEL_ENV !== 'production' || !isPageRequest(request)) {
+    return;
+  }
+
+  // Docs has no proxy in front, so X-Sentry-Connecting-IP would come from the
+  // client. Vercel sets X-Real-IP to the address it saw.
+  const ip = request.headers.get('x-real-ip') ?? '';
+  event?.waitUntil(
+    sendToProfound([profoundEntry(request, {status: response.status, ip})], {token})
+  );
 }
 
 /** Redirects page requests on noncanonical production hosts, leaving previews public. */
@@ -297,49 +320,28 @@ function mdToCanonicalPath(mdPathname: string): string {
   return canonicalPath(withoutExt);
 }
 
-/** The Claude and Cursor desktop apps (Electron) and the Gemini iOS app. */
-const IN_APP_BROWSER_PATTERN = /\b(?:Claude|Cursor)\/[\d.]+ Chrome\/|\bGeminiiOS\//;
-
-/**
- * In-app browsers name the app in their user agent (Claude, Cursor, Gemini), so
- * they match AI_AGENT_PATTERN but are people reading the normal page. Any browser
- * also marks the router's background fetch for the next page `Sec-Fetch-Dest: empty`
- * (Next.js strips the `RSC` header before middleware runs). `document` isn't enough:
- * some crawlers, such as PerplexityBot, send it on every request.
- */
-function isBrowserRequest(request: NextRequest): boolean {
-  return (
-    request.headers.get('sec-fetch-dest') === 'empty' ||
-    IN_APP_BROWSER_PATTERN.test(request.headers.get('user-agent') || '')
-  );
-}
-
 /**
  * Serves a page URL as HTML or Markdown (content negotiation), and advertises
- * the other representation on each response.
+ * the other representation on each response. `decideFormat` lets a ranked
+ * `Accept` header decide, gives a known AI agent that names neither format
+ * Markdown, and never treats an in-app browser or a page's own `fetch()`
+ * (`Sec-Fetch-Dest: empty`) as an agent.
  */
 const handleAIClientRedirect = (
   request: NextRequest,
   classification: TrafficClassification
 ) => {
-  const acceptHeader = request.headers.get('accept') || '';
   const url = request.nextUrl;
 
   // Determine if this will be served as markdown
   const forceMarkdown = url.searchParams.get('format') === 'md';
-  const clientWantsMarkdown = shouldServeMarkdown(
-    acceptHeader,
-    classification.trafficType === 'ai_agent' && !isBrowserRequest(request)
-  );
+  const decision = decideFormat(request);
+  const clientWantsMarkdown = decision.format === 'markdown';
   const willServeMarkdown =
     (clientWantsMarkdown || forceMarkdown) && !url.pathname.endsWith('.md');
 
   // Determine detection method for logging
-  const detectionMethod = !clientWantsMarkdown
-    ? 'Manual'
-    : formatPreference(acceptHeader) === 'markdown'
-      ? 'Accept header'
-      : 'User-agent';
+  const detectionMethod = clientWantsMarkdown ? decision.reason : 'Manual';
 
   // Log user agent for debugging (only for non-static assets)
   if (!url.pathname.startsWith('/_next/') && !url.pathname.includes('.')) {
@@ -403,7 +405,7 @@ const handleAIClientRedirect = (
     setMarkdownResponseHeaders(
       response,
       canonicalPath(url.pathname),
-      'Accept, User-Agent'
+      markdownHeaders(decision).Vary
     );
     return response;
   }
@@ -2196,19 +2198,15 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/learn/cli/configuration/',
-    to: '/cli/configuration/',
+    to: 'https://cli.sentry.dev/configuration/?from=sentry-docs',
   },
   {
     from: '/learn/cli/',
-    to: '/cli/',
+    to: 'https://cli.sentry.dev/?from=sentry-docs',
   },
   {
     from: '/learn/cli/releases/',
-    to: '/cli/releases/',
-  },
-  {
-    from: '/cli/metrics/',
-    to: '/cli/send-event/',
+    to: 'https://cli.sentry.dev/commands/release/?from=sentry-docs',
   },
   {
     from: '/workflow/alerts-notifications/',
@@ -3326,7 +3324,19 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/user-feedback/',
-    to: '/concepts/search/searchable-properties/user-feedback/',
+    to: '/concepts/search/searchable-properties/feedback/',
+  },
+  {
+    from: '/concepts/search/searchable-properties/user-feedback/',
+    to: '/concepts/search/searchable-properties/feedback/',
+  },
+  {
+    from: '/product/user-feedback/',
+    to: '/product/feedback/',
+  },
+  {
+    from: '/product/user-feedback/setup/',
+    to: '/product/feedback/setup/',
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/events/',

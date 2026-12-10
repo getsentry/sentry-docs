@@ -6,22 +6,57 @@ plugins {
 }
 ```
 
-The plugin does the following:
+<Expandable title="What does the plugin do?">
 
 - Automatically installs the Sentry KMP dependency to `commonMain`.
 - Installs the Sentry Cocoa dependency for Apple targets with Swift Package Manager (SwiftPM), using Kotlin's official SwiftPM import on Kotlin 2.4 and newer, or the [spm4Kmp](https://github.com/frankois944/spm4Kmp) plugin if you've applied it.
 - If you added Sentry Cocoa to your Xcode project yourself, set the Apple provider to `NONE` to avoid installing it twice. The plugin then links your existing framework. Learn more in [Install the Sentry Cocoa SDK Yourself](/platforms/kotlin/guides/kotlin-multiplatform/configuration/gradle/#install-the-sentry-cocoa-sdk-yourself).
 
-<Alert>
+</Expandable>
+
+<Expandable title="Can't or prefer not to use the Gradle plugin?">
+To install the SDK without the Gradle plugin, add the following to your `build.gradle.kts` file in your shared module. For Apple targets, this installs the Sentry Cocoa SDK with Kotlin's official [SwiftPM import](https://kotlinlang.org/docs/multiplatform/multiplatform-spm-import.html), which requires Kotlin 2.4 or newer:
+
+```kotlin {filename:shared/build.gradle.kts}
+plugins {
+  kotlin("multiplatform")
+  // .. your other plugins
+}
+
+kotlin {
+  androidTarget()
+  iosArm64()
+  iosSimulatorArm64()
+
+  sourceSets {
+    commonMain.dependencies {
+      implementation("io.sentry:sentry-kotlin-multiplatform:{{@inject packages.version('sentry.kotlin.kmp', '0.28.0') }}")
+    }
+  }
+
+  swiftPMDependencies {
+    swiftPackage(
+      url = url("https://github.com/getsentry/sentry-cocoa.git"),
+      // Use the exact version from the Cocoa SDK version compatibility table.
+      version = exact("9.29.2"),
+      products = listOf(product("Sentry")),
+    )
+    // Only if you target macOS or tvOS. Use a higher version if your app needs it.
+    macosMinimumDeploymentTarget.set("12.0")
+    tvosMinimumDeploymentTarget.set("15.0")
+  }
+}
+```
+
+Make sure the Sentry Cocoa SDK version matches the one listed for your Kotlin Multiplatform SDK version in the [version compatibility table](https://github.com/getsentry/sentry-kotlin-multiplatform?tab=readme-ov-file#cocoa-sdk-version-compatibility-table).
+</Expandable>
 
 If you use Kotlin's official SwiftPM import, run Kotlin's one-time [Xcode linkage package setup](https://kotlinlang.org/docs/multiplatform/multiplatform-spm-import.html#run-the-swiftpm-integration-task) so Xcode links Sentry Cocoa into your app.
 
 If you use spm4Kmp, apply the Sentry Gradle plugin before spm4Kmp in the `plugins` block.
 
-</Alert>
-
 <Alert level="warning">
 
-Starting with version `0.28.0`, the SDK requires iOS 15, tvOS 15, macOS 12, or watchOS 9 or newer, and no longer supports installing Sentry Cocoa with CocoaPods. Learn more in the <PlatformLink to="/configuration/gradle/#migrate-from-cocoapods">CocoaPods migration guide</PlatformLink>.
+Starting with version `0.28.0`, the SDK no longer supports installing Sentry Cocoa with CocoaPods. Learn more in the <PlatformLink to="/configuration/gradle/#migrate-from-cocoapods">CocoaPods migration guide</PlatformLink>.
 
 </Alert>
