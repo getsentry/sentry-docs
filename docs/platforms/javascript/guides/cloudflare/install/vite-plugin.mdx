@@ -20,7 +20,10 @@ options, and the details that matter once it's running.
 
 The plugin reads your project config to find the entry point, Durable Objects, workflows, and Agents SDK classes:
 
-- **`cloudflare.config.ts`**: If you use the Cloudflare CLI (`cf`) and the Cloudflare Vite plugin 2.0, the plugin reads `cloudflare.config.ts` at the Vite root, with the same mode that Vite builds in. It wraps the `entrypoint`, and the Durable Objects, Workflows, and named entrypoints declared in `exports`. This needs `@sentry/cloudflare` version `11.25.0` or above.
+- **`cloudflare.config.ts`**: When this file exists at the Vite root, as in a project that uses the Cloudflare CLI (`cf`) and the Cloudflare Vite plugin 2.0, the plugin reads it with the same mode that Vite builds in. It wraps the `entrypoint`, and the Durable Objects, Workflows, and named entrypoints declared in `exports`. This needs `@sentry/cloudflare` version `11.25.0` or above.
+  - The plugin reads only this file. It doesn't see config that you pass inline to `cloudflare()`, such as `config` or `auxiliaryWorkers`.
+  - If the plugin can't load the file, it logs a warning and skips auto-instrumentation.
+  - The plugin loads the file with `@cloudflare/config`, which the Cloudflare Vite plugin 2.0 installs. If your package manager can't resolve it, for example with Yarn Plug'n'Play, add `@cloudflare/config` to your `devDependencies`.
 - **Wrangler config**: Without a `cloudflare.config.ts`, the plugin probes `wrangler.json`, `wrangler.jsonc`, and `wrangler.toml` at the Vite root. If you set [`wranglerConfigPath`](#wranglerconfigpath), the plugin reads only that file.
 
 It wraps Agents SDK classes (`Agent`, `AIChatAgent`, `McpAgent`) with `instrumentAgentWithSentry`, which also gives them automatic conversation IDs (see <PlatformLink to="/agent-tracing/agents-sdk/">Cloudflare Agents SDK</PlatformLink>).

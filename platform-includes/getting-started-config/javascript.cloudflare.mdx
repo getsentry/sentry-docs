@@ -1,23 +1,6 @@
-Since the SDK needs access to the `AsyncLocalStorage` API, you need to set the `nodejs_compat` compatibility flag and a compatibility date of `2024-09-23` or later. We recommend the latest compatibility date, as some integrations depend on newer Cloudflare runtime features.
+Since the SDK needs access to the `AsyncLocalStorage` API, you need to set the `nodejs_compat` compatibility flag and a `compatibility_date` of `2024-09-23` or later in your `wrangler.(jsonc|toml)` configuration file. We recommend the latest compatibility date, as some integrations depend on newer Cloudflare runtime features:
 
-If you use the Cloudflare CLI (`cf`), set them in your `cloudflare.config.ts`. If you use Wrangler, set them in your `wrangler.(jsonc|toml)` configuration file:
-
-```typescript {tabTitle:cloudflare.config.ts} {filename:cloudflare.config.ts}
-import { defineConfig } from "cf/config";
-import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
-
-export default defineConfig({
-  worker: {
-    name: "my-worker",
-    entrypoint,
-    // Set this to today's date
-    compatibilityDate: "{{@inject new Date().toISOString().slice(0, 10) }}",
-    compatibilityFlags: ["nodejs_compat"],
-  },
-});
-```
-
-```jsonc {tabTitle:wrangler.jsonc} {filename:wrangler.jsonc}
+```jsonc {tabTitle:JSON} {filename:wrangler.jsonc}
 {
   // Set this to today's date
   "compatibility_date": "{{@inject new Date().toISOString().slice(0, 10) }}",
@@ -25,7 +8,7 @@ export default defineConfig({
 }
 ```
 
-```toml {tabTitle:wrangler.toml} {filename:wrangler.toml}
+```toml {tabTitle:Toml} {filename:wrangler.toml}
 # Set this to today's date
 compatibility_date = "{{@inject new Date().toISOString().slice(0, 10) }}"
 compatibility_flags = ["nodejs_compat"]
@@ -38,22 +21,9 @@ If you don't set the `release` option manually, the SDK automatically detects it
 1. The `SENTRY_RELEASE` environment variable
 2. The `CF_VERSION_METADATA.id` binding (if configured)
 
-To enable automatic release detection via Cloudflare's version metadata, add the `CF_VERSION_METADATA` binding to your configuration. This provides access to the [Cloudflare version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/).
+To enable automatic release detection via Cloudflare's version metadata, add the `CF_VERSION_METADATA` binding in your wrangler configuration. This provides access to the [Cloudflare version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/).
 
-```typescript {tabTitle:cloudflare.config.ts} {filename:cloudflare.config.ts}
-import { bindings, defineConfig } from "cf/config";
-
-export default defineConfig({
-  worker: {
-    // ...
-    env: {
-      CF_VERSION_METADATA: bindings.versionMetadata(),
-    },
-  },
-});
-```
-
-```jsonc {tabTitle:wrangler.jsonc} {filename:wrangler.jsonc}
+```jsonc {tabTitle:JSON} {filename:wrangler.jsonc}
 {
   // ...
   "version_metadata": {
@@ -62,7 +32,7 @@ export default defineConfig({
 }
 ```
 
-```toml {tabTitle:wrangler.toml} {filename:wrangler.toml}
+```toml {tabTitle:Toml} {filename:wrangler.toml}
 [version_metadata]
 binding = "CF_VERSION_METADATA"
 ```
