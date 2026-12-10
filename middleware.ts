@@ -3324,7 +3324,19 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/user-feedback/',
-    to: '/concepts/search/searchable-properties/user-feedback/',
+    to: '/concepts/search/searchable-properties/feedback/',
+  },
+  {
+    from: '/concepts/search/searchable-properties/user-feedback/',
+    to: '/concepts/search/searchable-properties/feedback/',
+  },
+  {
+    from: '/product/user-feedback/',
+    to: '/product/feedback/',
+  },
+  {
+    from: '/product/user-feedback/setup/',
+    to: '/product/feedback/setup/',
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/events/',
