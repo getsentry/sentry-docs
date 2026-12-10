@@ -67,7 +67,9 @@ Any captured error event can be customized or dropped in the `SetBeforeSend` cal
 ```csharp
 options.SetBeforeSend((@event, hint) =>
 {
-    return @event.Breadcrumbs.Any(b => b.Type == "graphql" && b?.Data?["operation_name"] == "fakeMutation")
+    return @event.Breadcrumbs.Any(b => b.Type == "graphql"
+                                       && b.Data?.TryGetValue("operation_name", out var name) == true
+                                       && name == "fakeMutation")
         ? null  // Ignore errors for fakeMutations
         : @event;
 });
@@ -79,7 +81,10 @@ options.SetBeforeSend(fun event hint ->
         event.Breadcrumbs
         |> Seq.exists (fun b ->
             b.Type = "graphql" &&
-            b.Data.["operation_name"] = "fakeMutation")
+            not (isNull b.Data) &&
+            match b.Data.TryGetValue("operation_name") with
+            | true, name -> name = "fakeMutation"
+            | _ -> false)
 
     if hasFakeMutation then
         null
