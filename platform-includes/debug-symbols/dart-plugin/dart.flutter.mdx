@@ -114,7 +114,7 @@ Since version 3.7.0, the Sentry Dart Plugin uploads these mappings for you, with
 
 R8 writes a map ID into both `mapping.txt` and your app. The plugin uploads each mapping under a UUID derived from that ID, and the SDK reports the same UUID at runtime, so every build, including each flavor, matches its own mapping.
 
-To turn the upload off, set `upload_proguard: false`.
+If a mapping upload fails, the plugin reports the failure and continues the release. To turn the upload off, set `upload_proguard: false`.
 
 <Expandable title="Using DexGuard, standalone ProGuard, or an older plugin version? Configure the Sentry Android Gradle Plugin">
 
@@ -238,7 +238,7 @@ When available, environment variable names are listed in the **Environment Varia
 | `ignore_missing`           | —                      | boolean | `false`                                       | Ignore missing commits previously used in the release                               |
 | `finalize_release`         | —                      | boolean | `true`                                        | Finalizes the release after upload. Set to `false` to finalize it later (3.5.0+)    |
 | `wait_for_processing`      | —                      | boolean | `false`                                       | Whether to wait for server-side processing of uploaded files                        |
-| `log_level`                | `SENTRY_LOG_LEVEL`     | string  | `warn`                                        | Log level for Sentry CLI: `trace`, `debug`, `info`, `warn`, `error`                 |
+| `log_level`                | `SENTRY_LOG_LEVEL`     | string  |                                               | Plugin and Sentry CLI output detail. See [Troubleshooting](#troubleshooting)        |
 | `bin_dir`                  | —                      | string  | `.dart_tool/pub/bin/sentry_dart_plugin`       | Folder where the plugin downloads the Sentry CLI binary                             |
 | `bin_path`                 | —                      | string  |                                               | Path to a Sentry CLI binary to use instead of downloading                           |
 | `sentry_cli_cdn_url`       | `SENTRYCLI_CDNURL`     | string  | `https://downloads.sentry-cdn.com/sentry-cli` | Alternative place to download Sentry CLI                                            |
@@ -308,6 +308,18 @@ When the build goes live, finalize the release with [Sentry CLI](https://cli.sen
 
 ```bash
 sentry release finalize <release> --released <timestamp>
+```
+
+</Expandable>
+
+<Expandable title="How do I get more detail when an upload fails?">
+
+By default, the plugin prints the release, the result of each upload, and the final release status. Warnings and failures go to stderr, with the cause reported by Sentry CLI.
+
+Set `log_level` to `trace`, `debug`, `info`, `warn`, or `error`. Since version 3.7.0, it also controls the plugin's own output: `info` adds configuration overrides and skipped optional steps, and `debug` adds the resolved settings with their sources and the sanitized Sentry CLI commands.
+
+```bash
+SENTRY_LOG_LEVEL=debug dart run sentry_dart_plugin
 ```
 
 </Expandable>
