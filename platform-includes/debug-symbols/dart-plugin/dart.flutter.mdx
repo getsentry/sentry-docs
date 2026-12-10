@@ -114,14 +114,26 @@ Since version 3.7.0, the Sentry Dart Plugin uploads these mappings for you, with
 
 R8 writes a map ID into both `mapping.txt` and your app. The plugin uploads each mapping under a UUID derived from that ID, and the SDK reports the same UUID at runtime, so every build, including each flavor, matches its own mapping.
 
-To turn the upload off, set `upload_proguard: false`. For the other ProGuard options, see the [Configuration Reference](#configuration-reference).
+To turn the upload off, set `upload_proguard: false`.
 
-<Expandable title="Using DexGuard, standalone ProGuard, or older SDK versions? Configure the Sentry Android Gradle Plugin">
+### Use a Fixed ProGuard UUID
+
+If you set `proguardUuid` in `SentryFlutter.init`, the SDK reports that UUID instead of the one derived from the R8 map ID. Set the plugin's `proguard_uuid` to the same value so the mapping is uploaded under it. If your build produces several mappings, for example one per flavor, also set `proguard_mapping_path` to the mapping of the build you ship.
+
+```yaml {filename:pubspec.yaml}
+sentry:
+  proguard_uuid: 4d9e5c0a-0b1e-4d6a-9f8e-3c2b1a0f9e8d
+  proguard_mapping_path: build/app/outputs/mapping/release/mapping.txt
+```
+
+This also works for mappings without an R8 map ID, such as DexGuard builds, and with Sentry Flutter SDK versions earlier than 10.8.0.
+
+<Expandable title="Using DexGuard, standalone ProGuard, or an older plugin version? Configure the Sentry Android Gradle Plugin">
 
 Use the Sentry Android Gradle Plugin instead if:
 
-- You build with DexGuard or the standalone ProGuard tool instead of R8. Their mappings have no R8 map ID, so the Dart Plugin skips them.
-- You use a Sentry Flutter SDK earlier than 10.8.0 or a Sentry Dart Plugin earlier than 3.7.0.
+- You build with DexGuard or the standalone ProGuard tool instead of R8 and don't use a [fixed ProGuard UUID](#use-a-fixed-proguard-uuid). The Dart Plugin can't match these mappings automatically, because they have no R8 map ID.
+- You use a Sentry Dart Plugin earlier than 3.7.0.
 
 The Sentry Android Gradle Plugin uploads the mapping during your Android build, so configure it before building your app. If you use it, the SDK keeps reporting its UUID, so set `upload_proguard: false` in the Dart Plugin to skip a second upload.
 
@@ -304,9 +316,10 @@ sentry release finalize <release> --released <timestamp>
 
 Check the following:
 
-- You use Sentry Flutter SDK 10.8.0+ and Sentry Dart Plugin 3.7.0+.
+- You use Sentry Dart Plugin 3.7.0+, and Sentry Flutter SDK 10.8.0+ unless you use a fixed ProGuard UUID.
 - You run the plugin after the same build you ship, so the uploaded `mapping.txt` belongs to that build.
-- The plugin output doesn't say the mapping was skipped. A mapping without `# pg_map_id` wasn't written by R8. Use the [Sentry Android Gradle Plugin](#android-proguard-and-r8-mappings) for those builds.
+- If you set `proguardUuid` in the SDK, the plugin's `proguard_uuid` has the same value. See [Use a Fixed ProGuard UUID](#use-a-fixed-proguard-uuid).
+- The plugin output doesn't say the mapping was skipped. A mapping without `# pg_map_id` wasn't written by R8, so it needs a [fixed ProGuard UUID](#use-a-fixed-proguard-uuid) or the [Sentry Android Gradle Plugin](#android-proguard-and-r8-mappings).
 
 </Expandable>
 
