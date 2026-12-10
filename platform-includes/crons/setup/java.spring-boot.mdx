@@ -66,7 +66,7 @@ void execute() {
 
 The schedule is converted like this:
 
-- `cron`: a Spring cron expression with a fixed seconds field (for example `0 0 * * * *`) is sent as a crontab schedule without the seconds. If the seconds field isn't `0`, a check-in margin of 2 minutes is sent too, since the job checks in up to 59 seconds after the minute Sentry expects. This replaces a margin set in Sentry; set a larger `options.cron` default check-in margin to keep it. Spring macros such as `@hourly` and `@daily` are supported.
+- `cron`: a Spring cron expression with a fixed seconds field (for example `0 0 * * * *`) is sent as a crontab schedule without the seconds. If the seconds field isn't `0`, the job checks in up to 59 seconds after the minute Sentry expects, so make sure the monitor's check-in margin leaves room for that. Spring macros such as `@hourly` and `@daily` are supported.
 - `fixedRate` (including `fixedRateString`, such as `"5m"` or `"PT5M"`, and `timeUnit`): sent as an interval schedule when the period is a whole number of minutes. `fixedDelay` jobs send no monitor config.
 - `zone`: sent as the monitor's timezone for cron schedules. Without `zone`, the JVM's default time zone is sent, since that's where Spring runs the job. It must be an IANA time zone ID such as `Europe/Vienna`; whole-hour offsets such as `GMT+2` are sent as `Etc/GMT-2`.
 
@@ -74,7 +74,7 @@ Placeholders such as `${app.cleanup.cron}` are resolved. No configuration is sen
 
 Sentry only updates the fields that were sent. Margins, max runtime, and thresholds configured in Sentry are kept unless you set defaults for them in `options.cron`, which are sent only with check-ins that carry a monitor configuration.
 
-A monitor that already exists gets the schedule and timezone from `@Scheduled` (the JVM's default time zone if `zone` isn't set), overwriting the ones set in Sentry. To keep managing them in Sentry, set `upsertMonitorConfig = false` on that method.
+On every check-in, the schedule and timezone from `@Scheduled` (the JVM's default time zone if `zone` isn't set) replace the ones set for the monitor in Sentry. To keep managing them in Sentry, set `upsertMonitorConfig = false` on that method.
 
 ## Heartbeat
 

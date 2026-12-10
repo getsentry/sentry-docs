@@ -90,10 +90,12 @@ sentry.trace-options-requests=true
 
 ## Crons Monitor Config Sent by Default
 
-Version 9 sends a monitor config derived from the job's schedule with check-ins by default, so Sentry creates the monitor or updates its schedule and time zone from your code. This overwrites a schedule and time zone you set in Sentry for an existing monitor. To keep managing them in Sentry, turn it off for each job:
+Version 9 sends a monitor config derived from the job's schedule with check-ins by default, so Sentry creates the monitor or updates its schedule and time zone from your code. On every check-in, the schedule and time zone from your code replace the ones set for the monitor in Sentry. To keep managing them in Sentry, turn it off for each job:
 
 - Spring `@Scheduled` methods: set `@SentryCheckIn(upsertMonitorConfig = false)`.
 - Quartz jobs: set `SentryJobListener.SENTRY_UPSERT_MONITOR_CONFIG_KEY` to `"false"` in the job or trigger data map.
+
+Crons with a fixed non-zero seconds field, such as `30 0 * * * *`, no longer get an automatic 2 minute check-in margin. These jobs check in up to 59 seconds after the minute Sentry expects. If you need more room, set the check-in margin on the monitor in Sentry, or set a default check-in margin in `options.cron` (`sentry.cron.default-checkin-margin` in Spring Boot).
 
 ## Manual Logs and Metrics
 
