@@ -1,4 +1,5 @@
-import {NextRequest} from 'next/server';
+import {unstable_doesMiddlewareMatch} from 'next/experimental/testing/server';
+import {type NextFetchEvent, NextRequest} from 'next/server';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 
 // Helper to import the middleware module fresh with given env vars.
@@ -355,6 +356,15 @@ describe('content negotiation on page URLs', () => {
     });
   }
 
+  it('serves Markdown to an AI agent on an API reference page', async () => {
+    const {middleware} = await importMiddleware({});
+    const req = new NextRequest(new URL('/api/auth/', 'http://localhost:3000'), {
+      headers: {'user-agent': 'Mozilla/5.0 (compatible; ChatGPT-User/1.0)'},
+    });
+    const res = middleware(req);
+    expect(res.headers.get('x-middleware-rewrite')).toContain('/api/auth.md');
+  });
+
   it('serves Markdown with Vary and canonical headers', async () => {
     const {middleware} = await importMiddleware({});
     const res = middleware(pageRequest({Accept: 'text/markdown, text/html, */*'}));
@@ -410,7 +420,7 @@ describe('content negotiation on page URLs', () => {
       'Mozilla/5.0 (compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)',
       {'Sec-Fetch-Dest': 'document', 'Sec-Fetch-Mode': 'navigate'},
     ],
-  ])('serves Markdown to %s when it asks for HTML', async (userAgent, secFetch) => {
+  ])('serves HTML to %s when it asks for HTML', async (userAgent, secFetch) => {
     const {middleware} = await importMiddleware({});
     const res = middleware(
       pageRequest({
@@ -419,6 +429,161 @@ describe('content negotiation on page URLs', () => {
         ...secFetch,
       })
     );
-    expect(res.headers.get('x-middleware-rewrite')).toContain('.md');
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it('serves Markdown for ?format=md even when the client asks for HTML', async () => {
+    const {middleware} = await importMiddleware({});
+    const req = new NextRequest(
+      new URL('/platforms/apple/cocoa/?format=md', 'http://localhost:3000'),
+      {headers: {Accept: 'text/html,application/xhtml+xml,*/*;q=0.8'}}
+    );
+    const res = middleware(req);
+    expect(res.headers.get('x-middleware-rewrite')).toContain(
+      '/platforms/apple/cocoa.md'
+    );
+  });
+});
+
+describe('reporting page views to Profound', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  const CHROME =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const CHATGPT_USER =
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot';
+
+  async function visit(
+    userAgent: string,
+    {
+      path = '/platforms/apple/cocoa/',
+      env = {VERCEL_ENV: 'production', PROFOUND_LOG_TOKEN: 'test-token'},
+      headers = {},
+    }: {
+      env?: Record<string, string>;
+      headers?: Record<string, string>;
+      path?: string;
+    } = {}
+  ) {
+    const {middleware} = await importMiddleware({});
+    for (const [key, value] of Object.entries(env)) {
+      vi.stubEnv(key, value);
+    }
+    const fetchMock = vi.fn().mockResolvedValue(Response.json({}));
+    vi.stubGlobal('fetch', fetchMock);
+    const waitUntil = vi.fn();
+    middleware(
+      new NextRequest(`https://docs.sentry.io${path}`, {
+        headers: {
+          'User-Agent': userAgent,
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'x-real-ip': '203.0.113.7',
+          // Docs has no proxy, so this comes from the client and must be ignored.
+          'x-sentry-connecting-ip': '8.8.8.8',
+          ...headers,
+        },
+      }),
+      {waitUntil} as unknown as NextFetchEvent
+    );
+    await Promise.all(waitUntil.mock.calls.map(([promise]) => promise));
+    const entries = fetchMock.mock.calls.map(([, init]) => JSON.parse(init.body)[0]);
+    return {fetchMock, waitUntil, entries};
+  }
+
+  it('reports a person reading a page as background work', async () => {
+    const {fetchMock, waitUntil} = await visit(CHROME);
+
+    expect(waitUntil).toHaveBeenCalledOnce();
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://artemis.api.tryprofound.com/v1/logs/custom');
+    expect(init.headers['x-api-key']).toBe('test-token');
+    expect(JSON.parse(init.body)).toEqual([
+      {
+        timestamp: expect.any(String),
+        method: 'GET',
+        host: 'docs.sentry.io',
+        path: '/platforms/apple/cocoa/',
+        status_code: 200,
+        ip: '203.0.113.7',
+        user_agent: CHROME,
+      },
+    ]);
+  });
+
+  it.each([
+    ['an AI agent that gets HTML', CHATGPT_USER, '/platforms/apple/cocoa/'],
+    ['an API reference page', CHATGPT_USER, '/api/auth/'],
+    ['a direct .md URL', CHATGPT_USER, '/platforms/apple/cocoa.md'],
+    ['llms.txt', CHATGPT_USER, '/llms.txt'],
+    [
+      'the Claude desktop app',
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Claude/1.5.0 Chrome/131.0.0.0 Electron/33.0.0 Safari/537.36',
+      '/platforms/apple/cocoa/',
+    ],
+    [
+      'Googlebot',
+      'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+      '/platforms/apple/cocoa/',
+    ],
+  ])('reports %s', async (_name, userAgent, path) => {
+    const {entries} = await visit(userAgent, {path});
+    expect(entries).toEqual([expect.objectContaining({path, status_code: 200})]);
+  });
+
+  it('reports a versioned guide page', async () => {
+    // Versioned pages have no trailing slash.
+    const path = '/platforms/javascript/guides/aws-lambda/install/npm__v9.x';
+    const {entries} = await visit(CHROME, {path});
+    expect(entries).toEqual([expect.objectContaining({path})]);
+  });
+
+  it('reports a redirected page with the redirect status', async () => {
+    const {entries} = await visit(CHROME, {path: '/product/sentry-basics/sampling/'});
+    expect(entries).toEqual([
+      expect.objectContaining({
+        path: '/product/sentry-basics/sampling/',
+        status_code: 301,
+      }),
+    ]);
+  });
+
+  it.each([
+    ['a data file', CHATGPT_USER, {path: '/_platforms/javascript.json'}],
+    ['robots.txt', CHATGPT_USER, {path: '/robots.txt'}],
+    // Next.js deletes the router headers before middleware, so a router
+    // prefetch of a link on screen arrives as a plain browser fetch().
+    [
+      'a router prefetch',
+      CHROME,
+      {headers: {'Sec-Fetch-Dest': 'empty', 'Sec-Fetch-Mode': 'cors'}},
+    ],
+    [
+      'a preview deployment',
+      CHROME,
+      {env: {VERCEL_ENV: 'preview', PROFOUND_LOG_TOKEN: 'test-token'}},
+    ],
+    [
+      'a deployment without a token',
+      CHROME,
+      {env: {VERCEL_ENV: 'production', PROFOUND_LOG_TOKEN: ''}},
+    ],
+  ])('reports nothing for %s', async (_name, userAgent, options) => {
+    const {fetchMock} = await visit(userAgent, options);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('middleware matcher', () => {
+  it.each([
+    ['/api/auth/', true],
+    ['/api/ip-ranges', false],
+  ])('%s runs the middleware: %s', async (path, expected) => {
+    const {config} = await importMiddleware({});
+    expect(
+      unstable_doesMiddlewareMatch({config, url: `https://docs.sentry.io${path}`})
+    ).toBe(expected);
   });
 });

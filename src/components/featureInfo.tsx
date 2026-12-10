@@ -124,18 +124,18 @@ const FEATURE_DATA: Record<
     ),
   },
   userFeedback: {
-    title: 'User Feedback',
-    link: '/product/user-feedback',
+    title: 'Feedback',
+    link: '/product/feedback/',
     learnMore:
       'Collect feedback directly from users when they encounter errors, allowing them to describe what happened and provide context that helps you understand and resolve issues faster.',
     findInSentry: (
       <Fragment>
         Open the{' '}
-        <ExternalLink href="https://sentry.io/orgredirect/organizations/:orgslug/feedback/">
-          <strong>User Feedback</strong>
+        <ExternalLink href="https://sentry.io/orgredirect/organizations/:orgslug/issues/feedback/">
+          <strong>Feedback</strong>
         </ExternalLink>{' '}
         page and click on individual feedback to see more details all in one view. For
-        more information, click <a href="/product/user-feedback/">here</a>.
+        more information, click <a href="/product/feedback/">here</a>.
       </Fragment>
     ),
   },
