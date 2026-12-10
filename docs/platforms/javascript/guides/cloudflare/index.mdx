@@ -52,7 +52,7 @@ Not using Vite? See the <PlatformLink to="/install/wrangler/">Wrangler setup</Pl
 
 Add the Sentry plugin to your existing `vite.config.ts`, next to `cloudflare()`. Both of its behaviors are on by default.
 
-`autoInstrumentation` wraps your Worker entry, and any Durable Object, Workflow or Agents SDK class in your wrangler config, at build time, so you don't have to call `Sentry.withSentry()` yourself. `buildTimeInstrumentation` instruments bundled dependencies such as database clients, which is the only way to trace them in the Workers runtime, where the SDK can't patch them at runtime.
+`autoInstrumentation` wraps your Worker entry, and any Durable Object, Workflow or Agents SDK class in your `cloudflare.config.ts` or wrangler config, at build time, so you don't have to call `Sentry.withSentry()` yourself. `buildTimeInstrumentation` instruments bundled dependencies such as database clients, which is the only way to trace them in the Workers runtime, where the SDK can't patch them at runtime.
 
 To see its options, which packages it instruments, and how to opt out of either behavior, see <PlatformLink to="/install/vite-plugin/">Vite Plugin</PlatformLink>.
 
@@ -69,11 +69,22 @@ To see its options, which packages it instruments, and how to opt out of either 
  });
 ```
 
-Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development.
+Run and deploy your Worker with the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`), which Cloudflare recommends. `cf dev` and `cf deploy` run the Vite build for you, so the plugin is applied:
+
+```bash
+cf dev     # local development
+cf deploy  # build and deploy
+```
+
+<Expandable title="Still using Wrangler?">
+
+If your project is configured with `wrangler.jsonc` or `wrangler.toml` instead of `cloudflare.config.ts`, use version 1 of `@cloudflare/vite-plugin`, which reads your wrangler config. Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development. To move to `cf`, run `cf migrate` in your project directory, as described in Cloudflare's [Migrate a Wrangler project](https://developers.cloudflare.com/cf/wrangler/migrate/) guide.
+
+</Expandable>
 
 <PlatformContent includePath="getting-started-worker-entry" switchable />
 
-### Wrangler Configuration
+### Cloudflare Configuration
 
 <PlatformContent
   includePath="getting-started-config"
@@ -82,7 +93,7 @@ Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrang
 
 ### Add Your Sentry Options
 
-Create an `instrument.server.ts` file next to your Worker entry, the file that `main` points at in your wrangler config. If `main` is `src/index.ts`, the file belongs at `src/instrument.server.ts`, not at the project root.
+Create an `instrument.server.ts` file next to your Worker entry, the file that `entrypoint` points at in your `cloudflare.config.ts` (or `main` in your wrangler config). If your entry is `src/index.ts`, the file belongs at `src/instrument.server.ts`, not at the project root.
 
 The name is fixed. The plugin looks for `instrument.server` with a `.ts`, `.mts`, `.js`, `.mjs` or `.cjs` extension, and passes its default export to `withSentry`. Use `defineCloudflareOptions` to get the options type-checked.
 
@@ -107,7 +118,7 @@ export default defineCloudflareOptions((env) => ({
 
 <Expandable title="Prefer to configure Sentry with bindings?">
 
-If you don't add an `instrument.server.*` file, the SDK reads its configuration from the Worker's `env` at runtime instead: `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_DEBUG`, `SENTRY_TUNNEL` and `SENTRY_TRACE_LIFECYCLE`. Set them as secrets or vars in your wrangler config.
+If you don't add an `instrument.server.*` file, the SDK reads its configuration from the Worker's `env` at runtime instead: `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_DEBUG`, `SENTRY_TUNNEL` and `SENTRY_TRACE_LIFECYCLE`. Set them as bindings in your `cloudflare.config.ts` (for example, `SENTRY_DSN: bindings.secret()`), or as secrets or vars in your wrangler config.
 
 </Expandable>
 
