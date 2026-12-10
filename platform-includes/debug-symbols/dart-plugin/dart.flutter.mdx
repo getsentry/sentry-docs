@@ -106,13 +106,24 @@ When the same value is set in multiple places, the highest priority wins in this
 
 For the full list of configuration options, see the [Configuration Reference](#configuration-reference) section.
 
-## Configure the Android Gradle Plugin
+## Android ProGuard and R8 Mappings
 
-This step is only required if R8 or ProGuard is enabled for your Android build. Without it, JVM stack traces are already readable and no mapping file upload is required.
+If R8 minifies your Android release build, which Flutter does by default, Java and Kotlin frames in your stack traces are obfuscated. Sentry needs the build's `mapping.txt` to make them readable.
 
-<Expandable title="Using R8 or ProGuard? Configure the Sentry Android Gradle Plugin">
+Since version 3.7.0, the Sentry Dart Plugin uploads these mappings for you, with no extra configuration or build step. This requires Sentry Flutter SDK 10.8.0 or newer.
 
-For Android, the Sentry Android Gradle Plugin uploads the files needed to symbolicate JVM frames. It runs automatically during your Android build, so configure it before building your app.
+R8 writes a map ID into both `mapping.txt` and your app. The plugin uploads each mapping under a UUID derived from that ID, and the SDK reports the same UUID at runtime, so every build, including each flavor, matches its own mapping.
+
+To turn the upload off, set `upload_proguard: false`. For the other ProGuard options, see the [Configuration Reference](#configuration-reference).
+
+<Expandable title="Using ProGuard, DexGuard, or older SDK versions? Configure the Sentry Android Gradle Plugin">
+
+Use the Sentry Android Gradle Plugin instead if:
+
+- You build with ProGuard or DexGuard. Their mappings have no R8 map ID, so the Dart Plugin skips them.
+- You use a Sentry Flutter SDK earlier than 10.8.0 or a Sentry Dart Plugin earlier than 3.7.0.
+
+The Sentry Android Gradle Plugin uploads the mapping during your Android build, so configure it before building your app. If you use it, the SDK keeps reporting its UUID, so set `upload_proguard: false` in the Dart Plugin to skip a second upload.
 
 After installing the [Sentry Android Gradle Plugin](/platforms/android/configuration/gradle/), configure it in your `app/build.gradle.kts` file:
 
@@ -191,32 +202,35 @@ The **Key** column refers to the option name used in:
 
 When available, environment variable names are listed in the **Environment Variable** column.
 
-| Key                        | Environment Variable | Type    | Default                                       | Description                                                                        |
-| -------------------------- | -------------------- | ------- | --------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `project`                  | `SENTRY_PROJECT`     | string  |                                               | **(Required)** Your project's name (e.g., `sentry-flutter`)                        |
-| `org`                      | `SENTRY_ORG`         | string  |                                               | **(Required)** Your organization's slug (e.g., `sentry-sdks`)                      |
-| `auth_token`               | `SENTRY_AUTH_TOKEN`  | string  |                                               | **(Required)** The Sentry auth token. Prefer the `SENTRY_AUTH_TOKEN` env variable  |
-| `upload_debug_symbols`     | —                    | boolean | `true`                                        | Enables or disables automatic upload of debug symbols                              |
-| `upload_source_maps`       | —                    | boolean | `false`                                       | Enables or disables automatic upload of source maps (Flutter Web)                  |
-| `upload_sources`           | —                    | boolean | `false`                                       | Enables or disables source code upload                                             |
-| `dart_symbol_map_path`     | —                    | string  |                                               | Path to the Dart symbol map file for readable obfuscated issue titles              |
-| `release`                  | `SENTRY_RELEASE`     | string  | `name@version` from pubspec                   | The release version for source maps                                                |
-| `dist`                     | `SENTRY_DIST`        | string  | Build number (after `+` in version)           | Custom distribution identifier                                                     |
-| `build_path`               | —                    | string  | `build`                                       | Base build directory                                                               |
-| `web_build_path`           | —                    | string  | `web`                                         | The web build folder path relative to `build_path`                                 |
-| `symbols_path`             | —                    | string  | `.`                                           | The directory containing debug symbols. This recursively searches for debug files. |
-| `url`                      | `SENTRY_URL`         | string  |                                               | The URL of your Sentry instance (for self-hosted)                                  |
-| `url_prefix`               | —                    | string  |                                               | URL prefix for JS source maps (e.g., `~/`). Required for non-root web deployments  |
-| `legacy_web_symbolication` | —                    | boolean | `false`                                       | Uses legacy symbolication for Flutter Web. See [Debug IDs](#debug-ids-flutter-web) |
-| `commits`                  | —                    | string  | `auto`                                        | Release commits integration                                                        |
-| `ignore_missing`           | —                    | boolean | `false`                                       | Ignore missing commits previously used in the release                              |
-| `finalize_release`         | —                    | boolean | `true`                                        | Finalizes the release after upload. Set to `false` to finalize it later (3.5.0+)   |
-| `wait_for_processing`      | —                    | boolean | `false`                                       | Whether to wait for server-side processing of uploaded files                       |
-| `log_level`                | `SENTRY_LOG_LEVEL`   | string  | `warn`                                        | Log level for Sentry CLI: `trace`, `debug`, `info`, `warn`, `error`                |
-| `bin_dir`                  | —                    | string  | `.dart_tool/pub/bin/sentry_dart_plugin`       | Folder where the plugin downloads the Sentry CLI binary                            |
-| `bin_path`                 | —                    | string  |                                               | Path to a Sentry CLI binary to use instead of downloading                          |
-| `sentry_cli_cdn_url`       | `SENTRYCLI_CDNURL`   | string  | `https://downloads.sentry-cdn.com/sentry-cli` | Alternative place to download Sentry CLI                                           |
-| `sentry_cli_version`       | —                    | string  |                                               | Override the Sentry CLI version to download                                        |
+| Key                        | Environment Variable   | Type    | Default                                       | Description                                                                         |
+| -------------------------- | ---------------------- | ------- | --------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `project`                  | `SENTRY_PROJECT`       | string  |                                               | **(Required)** Your project's name (e.g., `sentry-flutter`)                         |
+| `org`                      | `SENTRY_ORG`           | string  |                                               | **(Required)** Your organization's slug (e.g., `sentry-sdks`)                       |
+| `auth_token`               | `SENTRY_AUTH_TOKEN`    | string  |                                               | **(Required)** The Sentry auth token. Prefer the `SENTRY_AUTH_TOKEN` env variable   |
+| `upload_debug_symbols`     | —                      | boolean | `true`                                        | Enables or disables automatic upload of debug symbols                               |
+| `upload_source_maps`       | —                      | boolean | `false`                                       | Enables or disables automatic upload of source maps (Flutter Web)                   |
+| `upload_sources`           | —                      | boolean | `false`                                       | Enables or disables source code upload                                              |
+| `dart_symbol_map_path`     | —                      | string  |                                               | Path to the Dart symbol map file for readable obfuscated issue titles               |
+| `upload_proguard`          | —                      | boolean | `true`                                        | Uploads Android ProGuard/R8 mappings under their R8 map ID (3.7.0+)                 |
+| `proguard_mapping_path`    | —                      | string  | Every `mapping.txt` under `build_path`        | Path to one ProGuard/R8 mapping file to upload (3.7.0+)                             |
+| `proguard_uuid`            | `SENTRY_PROGUARD_UUID` | string  |                                               | Uploads the mapping under this UUID instead. Also set it as `proguardUuid` (3.7.0+) |
+| `release`                  | `SENTRY_RELEASE`       | string  | `name@version` from pubspec                   | The release version for source maps                                                 |
+| `dist`                     | `SENTRY_DIST`          | string  | Build number (after `+` in version)           | Custom distribution identifier                                                      |
+| `build_path`               | —                      | string  | `build`                                       | Base build directory                                                                |
+| `web_build_path`           | —                      | string  | `web`                                         | The web build folder path relative to `build_path`                                  |
+| `symbols_path`             | —                      | string  | `.`                                           | The directory containing debug symbols. This recursively searches for debug files.  |
+| `url`                      | `SENTRY_URL`           | string  |                                               | The URL of your Sentry instance (for self-hosted)                                   |
+| `url_prefix`               | —                      | string  |                                               | URL prefix for JS source maps (e.g., `~/`). Required for non-root web deployments   |
+| `legacy_web_symbolication` | —                      | boolean | `false`                                       | Uses legacy symbolication for Flutter Web. See [Debug IDs](#debug-ids-flutter-web)  |
+| `commits`                  | —                      | string  | `auto`                                        | Release commits integration                                                         |
+| `ignore_missing`           | —                      | boolean | `false`                                       | Ignore missing commits previously used in the release                               |
+| `finalize_release`         | —                      | boolean | `true`                                        | Finalizes the release after upload. Set to `false` to finalize it later (3.5.0+)    |
+| `wait_for_processing`      | —                      | boolean | `false`                                       | Whether to wait for server-side processing of uploaded files                        |
+| `log_level`                | `SENTRY_LOG_LEVEL`     | string  | `warn`                                        | Log level for Sentry CLI: `trace`, `debug`, `info`, `warn`, `error`                 |
+| `bin_dir`                  | —                      | string  | `.dart_tool/pub/bin/sentry_dart_plugin`       | Folder where the plugin downloads the Sentry CLI binary                             |
+| `bin_path`                 | —                      | string  |                                               | Path to a Sentry CLI binary to use instead of downloading                           |
+| `sentry_cli_cdn_url`       | `SENTRYCLI_CDNURL`     | string  | `https://downloads.sentry-cdn.com/sentry-cli` | Alternative place to download Sentry CLI                                            |
+| `sentry_cli_version`       | —                      | string  |                                               | Override the Sentry CLI version to download                                         |
 
 ## Features
 
@@ -283,6 +297,16 @@ When the build goes live, finalize the release with [Sentry CLI](https://cli.sen
 ```bash
 sentry release finalize <release> --released <timestamp>
 ```
+
+</Expandable>
+
+<Expandable title="Why are Java or Kotlin frames still obfuscated on Android?">
+
+Check the following:
+
+- You use Sentry Flutter SDK 10.8.0+ and Sentry Dart Plugin 3.7.0+.
+- You run the plugin after the same build you ship, so the uploaded `mapping.txt` belongs to that build.
+- The plugin output doesn't say the mapping was skipped. A mapping without `# pg_map_id` wasn't written by R8. Use the [Sentry Android Gradle Plugin](#android-proguard-and-r8-mappings) for those builds.
 
 </Expandable>
 
