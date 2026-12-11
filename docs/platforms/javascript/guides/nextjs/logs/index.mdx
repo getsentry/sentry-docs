@@ -11,36 +11,34 @@ sidebar_section: features
   summary="Send structured logs from your Next.js app so you can search by message and attributes."
   doneWhen="the Sentry CLI lists a log from the action you instrumented."
 >
-<QuickStartRow name="prerequisites">
-
-- A Next.js app with <PlatformLink to="/">Sentry set up</PlatformLink> and `@sentry/nextjs` 10.71.0 or later.
-- Install the [Sentry CLI](https://cli.sentry.dev/getting-started/) and sign in with `sentry auth login`.
-
-</QuickStartRow>
 <QuickStartRow name="configure">
 
-Logs are on by default in `@sentry/nextjs` 10.71.0 and later. If your 10.x config sets `enableLogs: false`, remove it from `Sentry.init()` in the runtime you want to log from.
+Logs are on once <PlatformLink to="/">Sentry is set up</PlatformLink> with `@sentry/nextjs` 10.71.0 or later. On 9.41.0 to 10.70.x, add `enableLogs: true` to `Sentry.init()` in each runtime you log from.
 
 </QuickStartRow>
 <QuickStartRow name="send">
 
-Use `Sentry.logger` for new logs. If you already use Console, Pino, Consola, or Winston, choose a [logging integration](#integrations) to send those logs.
+Use `Sentry.logger` for new logs. If you already use Console, Pino, Consola, or Winston, choose a [logging integration](#integrations) to send those logs. With a coding agent, give it the prompt instead.
 
-```typescript
+```typescript {tabTitle:Sentry.logger} {mdExpandTabs}
 import * as Sentry from "@sentry/nextjs";
 
-Sentry.logger.info("Checkout started", { cartItems: 2 });
+Sentry.logger.info("Order created", { orderId: order.id });
 ```
 
-Add the call to a code path in your app, then run the app and exercise that path. Use the actual cart size in your app.
+```text {tabTitle:Coding Agent}
+Send this app's logs to Sentry Logs. If it already logs with Console, Pino, Consola, or Winston, add the matching Sentry integration. Otherwise, add Sentry.logger calls to its key code paths. Look up the current API with `sentry docs`.
+```
+
+Add the call to a code path in your app, then run the app and exercise that path. Server code, such as route handlers and server actions, logs from the server runtime. Client components log from the browser.
 
 </QuickStartRow>
 <QuickStartRow name="verify">
 
-Replace `my-org/my-project` with your Sentry organization and project slugs. If you logged a different message, use it in the query. If the log doesn't appear yet, wait a few seconds and retry.
+Sign in with `sentry auth login` if you haven't, then replace `my-org/my-project` with your Sentry organization and project slugs. If you logged a different message, use it in the query. If the log doesn't appear yet, wait a few seconds and retry.
 
 ```bash
-sentry log list my-org/my-project --period 1h --query 'message:"Checkout started"'
+sentry log list my-org/my-project --period 1h --query 'message:"Order created"'
 ```
 
 </QuickStartRow>
@@ -57,7 +55,7 @@ Sentry Logs let you send structured log data from your Next.js application. Unli
 
 ### Enable Logging
 
-Initialize the SDK in each runtime you want to log from, then use `Sentry.logger` or a logging integration to send logs. If you're using a version that supports logs but predates `10.71.0`, set `enableLogs: true` in `Sentry.init()` for that runtime.
+Initialize the SDK in each runtime you want to log from, then use `Sentry.logger` or a logging integration to send logs.
 
 Logs work across all Next.js runtimes:
 
@@ -65,11 +63,15 @@ Logs work across all Next.js runtimes:
 - **Server** — Node.js server-side logging
 - **Edge** — Edge runtime logging
 
+On `@sentry/nextjs` 9.41.0 to 10.70.x, enable logs in each runtime's `Sentry.init()`. Version 11 removes the `enableLogs` option, so leave it out there.
+
 ```typescript {tabTitle:Client} {mdExpandTabs} {filename:instrumentation-client.ts}
 import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  // Only needed on 9.41.0 to 10.70.x
+  enableLogs: true,
 });
 ```
 
@@ -78,6 +80,8 @@ import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  // Only needed on 9.41.0 to 10.70.x
+  enableLogs: true,
 });
 ```
 
@@ -86,6 +90,8 @@ import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  // Only needed on 9.41.0 to 10.70.x
+  enableLogs: true,
 });
 ```
 
