@@ -12,7 +12,7 @@ In the end, you'll be able to automatically upload source maps whenever you're c
 
 <Alert level="warning">
 
-Before you start configuring the source maps upload, make sure that you're [generating source maps](../../.#generating-source-maps) in your Angular project.
+Before you start configuring the source maps upload, make sure that you're [generating source maps](../.././#generating-source-maps) in your Angular project.
 
   </Alert>
 
@@ -21,15 +21,15 @@ Before you start configuring the source maps upload, make sure that you're [gene
 Install the custom webpack builder for Angular and the Sentry webpack plugin:
 
 ```shell {tabTitle:npm}
-npm install @angular-builders/custom-webpack @sentry/webpack-plugin --save-dev
+npm install @angular-builders/custom-webpack @sentry/bundler-plugins --save-dev
 ```
 
 ```shell {tabTitle:yarn}
-yarn add @angular-builders/custom-webpack @sentry/webpack-plugin --dev
+yarn add @angular-builders/custom-webpack @sentry/bundler-plugins --dev
 ```
 
 ```shell {tabTitle:pnpm}
-pnpm add @angular-builders/custom-webpack @sentry/webpack-plugin --save-dev
+pnpm add @angular-builders/custom-webpack @sentry/bundler-plugins --save-dev
 ```
 
 ## Configure
@@ -97,29 +97,25 @@ SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 Register the Sentry Webpack plugin in your `webpack.config.js`:
 
 ```javascript {filename:webpack.config.js}
-const { sentryWebpackPlugin } = require("@sentry/webpack-plugin");
+const { sentryWebpackPlugin } = require("@sentry/bundler-plugins/webpack");
 
 module.exports = {
   // ... other config above ...
 
-  devtool: "hidden-source-map", // Source map generation must be turned on ("hidden-source-map", "source-map", etc.)
   plugins: [
     sentryWebpackPlugin({
       org: "___ORG_SLUG___",
       project: "___PROJECT_SLUG___",
       authToken: process.env.SENTRY_AUTH_TOKEN,
-
       sourcemaps: {
-        // As you're enabling client source maps, you probably want to delete them after they're uploaded to Sentry.
-        // Set the appropriate glob pattern for your output folder - some glob examples below:
-        filesToDeleteAfterUpload: ["./**/*.map", ".*/**/public/**/*.map", "./dist/**/client/**/*.map"]
-      }
+        delete: true,
+      },
     }),
   ],
 };
 ```
 
-Learn more about configuring the plugin in our [Sentry webpack plugin documentation](https://www.npmjs.com/package/@sentry/webpack-plugin).
+Learn more about configuring the plugin in our <PlatformLink to="/sourcemaps/uploading/bundler-plugin-options/">Sentry webpack plugin documentation</PlatformLink>.
 
 ### 3. Upload
 
@@ -137,9 +133,7 @@ We recommend running a production build to test your implementation.
 </Alert>
 
 <Alert level="warning">
-  Generating source maps **may expose them to the public**, potentially causing your
-  source code to be leaked. You can prevent this by configuring your server to
-  deny access to `.js.map` files, or by using [Sentry Webpack Plugin's
-  `sourcemaps.filesToDeleteAfterUpload`](https://www.npmjs.com/package/@sentry/webpack-plugin#sourcemapsfilestodeleteafterupload)
-  option to delete source maps after they've been uploaded to Sentry.
+
+Angular turns on the source maps, so the plugin keeps them in the build output by default. `sourcemaps.delete: true` removes them after the upload, so your users can't download them.
+
 </Alert>

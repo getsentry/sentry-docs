@@ -7,25 +7,23 @@ on:
   # Allow manual trigger
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   sync-ea-features:
     runs-on: ubuntu-latest
     name: 'Sync EA Features from Flagpole'
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
-
-      - name: Get auth token
-        id: token
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          app-id: ${{ vars.SENTRY_INTERNAL_APP_ID }}
-          private-key: ${{ secrets.SENTRY_INTERNAL_APP_PRIVATE_KEY }}
+          persist-credentials: false
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@02f6c237bd2518259fed6c71566509edfb3f2b74 # v4
+        uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
         with:
           node-version: '22'
           cache: 'pnpm'
@@ -33,9 +31,20 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Get sentry-options-automator read token
+        id: config-token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          client-id: ${{ vars.SENTRY_INTERNAL_APP_ID }}
+          private-key: ${{ secrets.SENTRY_INTERNAL_APP_PRIVATE_KEY }}
+          # owner/repositories are required to clone the private sentry-options-automator repo
+          owner: getsentry
+          repositories: sentry-options-automator
+          permission-contents: read
+
       - name: Clone sentry-options-automator
         env:
-          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.config-token.outputs.token }}
         run: |
           git clone --depth 1 https://x-access-token:${GITHUB_TOKEN}@github.com/getsentry/sentry-options-automator.git /tmp/sentry-options-automator-sync
 
@@ -69,10 +78,34 @@ jobs:
             sed -E -n '/UNDOCUMENTED EA FEATURES/,/={60}/p' sync-output.txt | grep "^   - " | sed 's/^   //' > undocumented-features.txt || true
           fi
 
+      # Created after the dependency install and sync script run, so they never see a write token.
+      - name: Get sentry-docs write token
+        if: steps.sync.outputs.has_changes == 'true'
+        id: token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          client-id: ${{ vars.SENTRY_INTERNAL_APP_ID }}
+          private-key: ${{ secrets.SENTRY_INTERNAL_APP_PRIVATE_KEY }}
+          owner: getsentry
+          repositories: sentry-docs
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Push the sync branch as the app so the PR triggers CI.
+      - name: Configure git credentials
+        if: steps.sync.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: gh auth setup-git
+
       - name: Create Pull Request
         if: steps.sync.outputs.has_changes == 'true'
         env:
           GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+          NEW_COUNT: ${{ steps.sync.outputs.new_count }}
+          REMOVED_COUNT: ${{ steps.sync.outputs.removed_count }}
+          DOCUMENTED_COUNT: ${{ steps.sync.outputs.documented_count }}
+          UNDOCUMENTED_COUNT: ${{ steps.sync.outputs.undocumented_count }}
         run: |
           git config user.email "bot@getsentry.com"
           git config user.name "getsentry-bot"
@@ -88,10 +121,10 @@ jobs:
           git commit -m "Sync Early Adopter features from Flagpole
 
           Automated sync detected changes in EA features:
-          - New features added: ${{ steps.sync.outputs.new_count }}
-          - Removed features: ${{ steps.sync.outputs.removed_count }}
-          - Documented features: ${{ steps.sync.outputs.documented_count }}
-          - Undocumented features: ${{ steps.sync.outputs.undocumented_count }}"
+          - New features added: ${NEW_COUNT}
+          - Removed features: ${REMOVED_COUNT}
+          - Documented features: ${DOCUMENTED_COUNT}
+          - Undocumented features: ${UNDOCUMENTED_COUNT}"
           
           # Push
           git push --set-upstream origin "$branch"
@@ -109,10 +142,10 @@ jobs:
 
           | Metric | Count |
           |--------|-------|
-          | New features added | ${{ steps.sync.outputs.new_count }} |
-          | Removed features | ${{ steps.sync.outputs.removed_count }} |
-          | Documented features | ${{ steps.sync.outputs.documented_count }} |
-          | Undocumented features | ${{ steps.sync.outputs.undocumented_count }} |
+          | New features added | ${NEW_COUNT} |
+          | Removed features | ${REMOVED_COUNT} |
+          | Documented features | ${DOCUMENTED_COUNT} |
+          | Undocumented features | ${UNDOCUMENTED_COUNT} |
 
           ### Undocumented EA Features
 
@@ -154,17 +187,23 @@ jobs:
         run: |
           echo "## EA Features Sync Summary" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          if [ "${{ steps.sync.outputs.has_changes }}" == "true" ]; then
+          if [ "${HAS_CHANGES}" == "true" ]; then
             echo "### Changes Detected" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "| Metric | Count |" >> $GITHUB_STEP_SUMMARY
             echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
-            echo "| New features added | ${{ steps.sync.outputs.new_count }} |" >> $GITHUB_STEP_SUMMARY
-            echo "| Removed features | ${{ steps.sync.outputs.removed_count }} |" >> $GITHUB_STEP_SUMMARY
-            echo "| Documented features | ${{ steps.sync.outputs.documented_count }} |" >> $GITHUB_STEP_SUMMARY
-            echo "| Undocumented features | ${{ steps.sync.outputs.undocumented_count }} |" >> $GITHUB_STEP_SUMMARY
+            echo "| New features added | ${NEW_COUNT} |" >> $GITHUB_STEP_SUMMARY
+            echo "| Removed features | ${REMOVED_COUNT} |" >> $GITHUB_STEP_SUMMARY
+            echo "| Documented features | ${DOCUMENTED_COUNT} |" >> $GITHUB_STEP_SUMMARY
+            echo "| Undocumented features | ${UNDOCUMENTED_COUNT} |" >> $GITHUB_STEP_SUMMARY
             echo "" >> $GITHUB_STEP_SUMMARY
             echo "A PR has been created with the changes." >> $GITHUB_STEP_SUMMARY
           else
             echo "✅ No changes detected. All EA features are in sync!" >> $GITHUB_STEP_SUMMARY
           fi
+        env:
+          HAS_CHANGES: ${{ steps.sync.outputs.has_changes }}
+          NEW_COUNT: ${{ steps.sync.outputs.new_count }}
+          REMOVED_COUNT: ${{ steps.sync.outputs.removed_count }}
+          DOCUMENTED_COUNT: ${{ steps.sync.outputs.documented_count }}
+          UNDOCUMENTED_COUNT: ${{ steps.sync.outputs.undocumented_count }}

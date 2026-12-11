@@ -1,14 +1,40 @@
 ---
 title: Set Up Tracing
 sidebar_title: Tracing
-description: "Learn how to enable tracing in your app."
+description: "See where requests, operations, and processes in your app fail or slow down."
 sidebar_order: 6
 sidebar_section: features
 ---
 
 <PlatformContent includePath="llm-rules-platform" />
 
-With [tracing](/product/dashboards/sentry-dashboards/), Sentry automatically tracks your software performance across your application services, measuring metrics like throughput and latency, and displaying the impact of errors across multiple systems.
+<PlatformSection supported={["javascript.astro", "javascript.effect", "javascript.nuxt", "javascript.react-router", "javascript.remix", "javascript.solidstart", "javascript.sveltekit", "javascript.tanstackstart-react"]}>
+
+With [tracing](/concepts/key-terms/tracing/), Sentry follows page loads and navigations in the browser, and requests, background jobs, and [agent runs](/product/agents/) on the server, so you can see where they fail or slow down.
+
+</PlatformSection>
+
+<PlatformSection notSupported={["javascript.astro", "javascript.effect", "javascript.nuxt", "javascript.react-router", "javascript.remix", "javascript.solidstart", "javascript.sveltekit", "javascript.tanstackstart-react"]}>
+
+<PlatformCategorySection supported={["server", "serverless"]}>
+
+With [tracing](/concepts/key-terms/tracing/), Sentry follows requests, background jobs, and [agent runs](/product/agents/) across services so you can see where they fail or slow down.
+
+</PlatformCategorySection>
+
+</PlatformSection>
+
+<PlatformCategorySection supported={["browser", "mobile"]} notSupported={["server", "serverless"]}>
+
+With [tracing](/concepts/key-terms/tracing/), Sentry follows page loads, navigations, and requests so you can see where they fail or slow down.
+
+</PlatformCategorySection>
+
+<PlatformCategorySection notSupported={["browser", "mobile", "server", "serverless"]}>
+
+With [tracing](/concepts/key-terms/tracing/), Sentry follows work in your app so you can see where it fails or slows down.
+
+</PlatformCategorySection>
 
 <PlatformCategorySection supported={["server", "serverless"]}>
   <Alert>
@@ -49,45 +75,25 @@ With [tracing](/product/dashboards/sentry-dashboards/), Sentry automatically tra
 
 The two options are mutually exclusive. If both are set, <PlatformIdentifier name="traces-sampler" /> will take precedence.
 
-You can find more in-depth explanations and examples about sampling configuration in [Configure Sampling](./configure-sampling).
+You can find more in-depth explanations and examples about sampling configuration in [Configure Sampling](./configure-sampling/).
 
 ## Distributed Tracing
 
 Sentry captures distributed traces consisting of transactions and spans, which measure individual services and individual operations within those services, respectively. Learn more about our model in [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/).
 
-<PlatformSection supported={["javascript.node", "javascript.aws-lambda", "javascript.azure-functions", "javascript.connect", "javascript.express", "javascript.fastify", "javascript.gcp-functions", "javascript.hapi", "javascript.hono", "javascript.koa", "javascript.nestjs", "javascript.bun", "javascript.deno", "javascript.cloudflare", "javascript.nitro", "javascript.tanstackstart-react"]}>
+<PlatformCategorySection supported={["server"]}>
 
 ## Agent Tracing
 
-If you're building with agents or LLMs, you can extend your tracing setup to capture agent workflows, model calls, tool executions, and token usage. With tracing already enabled, the SDK can automatically instrument supported AI libraries and connect agent activity to the rest of your application traces.
+If you're building with agents or LLMs, the same trace can include the agent run, so you can see the model calls, tool executions, and where the run failed or slowed down. With tracing already enabled, the SDK can automatically instrument supported AI libraries on the server and connect agent activity to the rest of your application traces.
 
 <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to get started.
 
-</PlatformSection>
-
-<PlatformSection supported={["javascript.nextjs", "javascript.nuxt", "javascript.astro", "javascript.solidstart", "javascript.sveltekit", "javascript.remix"]}>
-
-## Agent Tracing
-
-If you're building with agents or LLMs, you can extend your tracing setup to capture agent workflows, model calls, tool executions, and token usage. With tracing already enabled, the SDK can automatically instrument supported AI libraries on the server and connect agent activity to the rest of your application traces.
-
-<PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to get started.
-
-</PlatformSection>
-
-<PlatformSection supported={["javascript", "javascript.angular", "javascript.ember", "javascript.gatsby", "javascript.react", "javascript.solid", "javascript.svelte", "javascript.vue", "javascript.wasm"]}>
-
-## Agent Tracing
-
-If you're making AI or LLM calls from the browser, you can extend your tracing setup to capture model requests and token usage. With tracing already enabled, you can manually instrument AI spans and connect them to the rest of your application traces.
-
-<PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to get started.
-
-</PlatformSection>
+</PlatformCategorySection>
 
 ## Verify
 
-<PlatformSection supported={["javascript"]} notSupported={["javascript.cordova"]}>
+<PlatformSection supported={["javascript"]}>
 
 Verify that tracing is working correctly by using our <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/">automatic instrumentation</PlatformLink> or by starting and finishing a transaction using <PlatformLink to="/tracing/instrumentation/custom-instrumentation/">custom instrumentation</PlatformLink>.
 
@@ -95,14 +101,37 @@ Verify that tracing is working correctly by using our <PlatformLink to="/tracing
 
 While you're testing, set <PlatformIdentifier name="traces-sample-rate" /> to `1.0`, as that ensures that every transaction will be sent to Sentry. Once testing is complete, you may want to set a lower <PlatformIdentifier name="traces-sample-rate" /> value, or switch to using <PlatformIdentifier name="traces-sampler" /> to selectively sample and filter your transactions, based on contextual data.
 
-If you leave your sample rate at `1.0`, a transaction will be sent every time a user loads a page or navigates within your app. Depending on the amount of traffic your application gets, this may mean a lot of transactions. If you have a high-load, backend application, you may want to consider setting a lower <PlatformIdentifier name="traces-sample-rate" /> value, or switching to using <PlatformIdentifier name="traces-sampler" /> to selectively sample and filter your transactions, based on contextual data.
+<PlatformCategorySection supported={["browser", "mobile"]} notSupported={["server", "serverless"]}>
 
-<PlatformSection notSupported={["javascript.cordova"]}>
-  ## Automatic Instrumentation
+If you leave your sample rate at `1.0`, a transaction will be sent every time a user loads a page or navigates within your app. Depending on the amount of traffic your application gets, this may mean a lot of transactions. You may want to set a lower <PlatformIdentifier name="traces-sample-rate" /> value, or switch to <PlatformIdentifier name="traces-sampler" /> to sample based on the transaction and its context.
 
-See <PlatformLink to="/tracing/instrumentation/automatic-instrumentation">Automatic Instrumentation</PlatformLink> to learn about all the things that the SDK automatically instruments for you.
+</PlatformCategorySection>
+
+<PlatformSection supported={["javascript.astro", "javascript.effect", "javascript.nuxt", "javascript.react-router", "javascript.remix", "javascript.solidstart", "javascript.sveltekit", "javascript.tanstackstart-react"]}>
+
+If you leave your sample rate at `1.0`, a transaction will be sent for every page load, navigation, and request. Depending on the amount of traffic your application gets, this may mean a lot of transactions. You may want to set a lower <PlatformIdentifier name="traces-sample-rate" /> value, or switch to <PlatformIdentifier name="traces-sampler" /> to sample based on the transaction and its context.
 
 </PlatformSection>
+
+<PlatformSection notSupported={["javascript.astro", "javascript.effect", "javascript.nuxt", "javascript.react-router", "javascript.remix", "javascript.solidstart", "javascript.sveltekit", "javascript.tanstackstart-react"]}>
+
+<PlatformCategorySection supported={["server", "serverless"]}>
+
+If you leave your sample rate at `1.0`, a transaction will be sent for every request. Depending on the amount of traffic your application gets, this may mean a lot of transactions. For a high-load application, set a lower <PlatformIdentifier name="traces-sample-rate" /> value, or switch to <PlatformIdentifier name="traces-sampler" /> to sample based on the transaction and its context.
+
+</PlatformCategorySection>
+
+</PlatformSection>
+
+<PlatformCategorySection notSupported={["browser", "mobile", "server", "serverless"]}>
+
+If you leave your sample rate at `1.0`, a transaction will be sent for every traced operation. Depending on the amount of traffic your application gets, this may mean a lot of transactions. You may want to set a lower <PlatformIdentifier name="traces-sample-rate" /> value, or switch to <PlatformIdentifier name="traces-sampler" /> to sample based on the transaction and its context.
+
+</PlatformCategorySection>
+
+## Automatic Instrumentation
+
+See <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/">Automatic Instrumentation</PlatformLink> to learn about all the things that the SDK automatically instruments for you.
 
 ## Custom Instrumentation
 
@@ -112,10 +141,8 @@ You can also manually start spans to instrument specific parts of your code. Thi
   information about APIs for custom tracing instrumentation
 - <PlatformLink to="/tracing/instrumentation/">Instrumentation</PlatformLink>:
   Find information about manual instrumentation with the Sentry SDK
-- <PlatformLink to="/tracing/span-metrics/">Sending Span Metrics</PlatformLink>:
-  Learn how to capture metrics on your spans
 
-<PlatformSection notSupported={["javascript.node", "javascript.aws-lambda", "javascript.azure-functions", "javascript.connect", "javascript.elysia", "javascript.express", "javascript.fastify", "javascript.gcp-functions", "javascript.hapi", "javascript.hono", "javascript.koa", "javascript.nestjs", "javascript.nitro", "javascript.bun", "javascript.deno", "javascript.cloudflare", "javascript.cordova", "javascript.wasm"]}>
+<PlatformCategorySection notSupported={["server-only", "mobile"]}>
 
 ## Replay Linking
 
@@ -125,7 +152,7 @@ From any trace, click the replay link to jump directly to the replay and see the
 
 This bidirectional linking helps you understand not just *how long* something took, but *what impact* it had on the user's experience.
 
-</PlatformSection>
+</PlatformCategorySection>
 
 ## Disabling Tracing
 
@@ -153,8 +180,8 @@ Instead, neither `tracesSampleRate` nor `tracesSampler` should be defined in you
 
 ## Related Features
 
-- <PlatformSection notSupported={["javascript.node", "javascript.aws-lambda", "javascript.azure-functions", "javascript.connect", "javascript.elysia", "javascript.express", "javascript.fastify", "javascript.gcp-functions", "javascript.hapi", "javascript.hono", "javascript.koa", "javascript.nestjs", "javascript.nitro", "javascript.bun", "javascript.deno", "javascript.cloudflare", "javascript.cordova", "javascript.wasm"]}><PlatformLink to="/session-replay/">Session Replay</PlatformLink> — Traces appear in the Replay timeline, showing performance data alongside the user's actions.</PlatformSection>
-- <PlatformSection notSupported={["javascript.deno", "javascript.cordova"]}><PlatformLink to="/logs/">Logs</PlatformLink> — Logs emitted during a trace are automatically linked, giving you diagnostic context for each operation.</PlatformSection>
+- <PlatformCategorySection notSupported={["server-only", "mobile"]}><PlatformSection notSupported={["javascript.wasm"]}><PlatformLink to="/session-replay/">Session Replay</PlatformLink> — Traces appear in the Replay timeline, showing performance data alongside the user's actions.</PlatformSection></PlatformCategorySection>
+- <PlatformLink to="/logs/">Logs</PlatformLink> — Logs emitted during a trace are automatically linked, giving you diagnostic context for each operation.
 
 ## Tracing Next Steps
 

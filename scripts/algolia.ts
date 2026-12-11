@@ -10,7 +10,7 @@ import {createHash} from 'crypto';
 import fs from 'fs';
 import pLimit from 'p-limit';
 import {join} from 'path';
-import {isDeveloperDocs} from 'sentry-docs/isDeveloperDocs';
+import {isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
 
 import {getDevDocsFrontMatter, getDocsFrontMatter} from '../src/mdx';
 import {FrontMatter} from '../src/types';
@@ -278,13 +278,7 @@ const frameworkPopularity: Record<string, number> = {
   unity: 17,
 };
 
-const PRODUCT_DOC_PREFIXES = [
-  'product/',
-  'concepts/',
-  'cli/',
-  'get-started/',
-  'integrations/',
-];
+const PRODUCT_DOC_PREFIXES = ['product/', 'concepts/', 'get-started/', 'integrations/'];
 
 const getPopularity = (
   slug: string,

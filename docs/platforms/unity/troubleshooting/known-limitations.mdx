@@ -7,8 +7,6 @@ og_image: /og-images/platforms-unity-troubleshooting-known-limitations.png
 
 ## File System Access Permissions
 
-![A popup requesting permissions to read from the `Downloads` folder](./img/unity-file-system-access-permissions.png)
-
 Starting with macOS Mojave (10.14), directories like `Desktop`, `Documents`, and `Downloads` are considered privacy-sensitive locations and are protected by the operating system's security sandbox. When running a Unity application from one of these locations, users might encounter a popup requesting access. This occurs because the default .NET `HttpMessageHandler` attempts to resolve domain names, which requires filesystem access. Note, that disallowing access to these locations does not affect the SDK from reporting errors.
 
 ## Stack Traces
@@ -54,8 +52,6 @@ Your stack traces might contain C++ frames. This might be because:
 
 - The generated C++ code doesn't contain the `<source_info>` annotation to point back to the C# code it was generated from. This can be due to optimization or the IL2CPP compiler generating code to handle C# specific features.
 - The C++ exception might return an incorrect line number which makes Sentry miss the `<source_info>` annotation. You can try enabling uploading your source code in the debug symbol options to look at the generated C++ code.
-
-![A Sentry event with a mixed stack trace](./img/unity-cpp-stacktrace.jpg)
 
 This is also why you might end up with very high line numbers (in the several thousands) even though your C# script is very small; the line numbers relate to the generated C++ code.
 
@@ -125,7 +121,7 @@ When targeting WebGL, you have the option of setting the `PlayerSettings.WebGL.e
 
 - Setting it to `WebGLExceptionSupport.None` is not supported by the SDK.
 - For the SDK to be able provide stack traces, the support needs to be set to `WebGLExceptionSupport.FullWithStacktrace`.
-- The SDK is currently not able to provide line numbers due to the IL2CPP backend not being available.
+- The SDK turns off IL2CPP line numbers on WebGL, because Unity's WebGL build doesn't provide the API it needs.
 - **Native crash detection is not available on WebGL.** The SDK cannot determine if the browser or tab crashed, which affects session tracking:
   - Sessions with captured exceptions are marked as `Unhandled`
   - Sessions where the tab/browser closes without a clean shutdown are marked as `Abnormal`

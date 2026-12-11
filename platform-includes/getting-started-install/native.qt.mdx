@@ -1,23 +1,20 @@
-The Qt integration is part of the [`sentry-native`](https://github.com/getsentry/sentry-native/) SDK,
-which currently supports Windows, macOS, and Linux. Both Qt 5 and Qt 6 are supported.
-
 To build the SDK, download the latest sources from the [Releases page](https://github.com/getsentry/sentry-native/releases). The SDK is managed as a [CMake] project, which additionally supports several configuration options, such as the backend to use.
 
 To enable the Qt integration set the `SENTRY_INTEGRATION_QT` option to `YES`.
 
-<Alert>
+<Alert level="warning" title="Important">
 
 If the Qt libraries are not installed in one of the predefined `CMake` [system prefix paths](https://cmake.org/cmake/help/latest/variable/CMAKE_SYSTEM_PREFIX_PATH.html), where they can be found by `CMake`, you will need to set [`CMAKE_PREFIX_PATH`](https://cmake.org/cmake/help/latest/variable/CMAKE_PREFIX_PATH.html) explicitly.
 
 </Alert>
 
-For example (on macOS):
+For example:
 
 ```shell
 # Configure the cmake build into the `build` directory,
-# with crashpad, and Qt integration (on macOS).
+# with the desired backend, and Qt integration.
 cmake -B build \
-    -D SENTRY_BACKEND=crashpad \
+    -D SENTRY_BACKEND=native \
     -D SENTRY_INTEGRATION_QT=YES
 
 # Build the project
@@ -27,10 +24,10 @@ cmake --build build --parallel
 cmake --install build --prefix install
 
 # Which will result in the following (on macOS):
-exa --tree install --level 2
+eza --tree install --level 2
 install
 ├── bin
-│  └── crashpad_handler
+│  └── sentry-crash
 ├── include
 │  └── sentry.h
 └── lib
@@ -39,12 +36,12 @@ install
    └── libsentry.dylib.dSYM
 ```
 
-You can configure the Qt build for Windows analogous to the [regular build instructions](/platforms/native/#install).
+You can configure the Qt build for Windows analogous to the [regular build instructions](/platforms/native/#install). For Android, see <PlatformLink to="/configuration/android/">Qt for Android</PlatformLink>.
 
 [cmake]: https://cmake.org/cmake/help/latest/
 
-<Alert level="warning" title="Bundling crashpad_handler">
+<Alert level="warning" title="Bundling out-of-process backends">
 
-When using the _Crashpad backend_, which is the default on Windows and macOS, the `crashpad_handler` binary has to be shipped alongside the application binary. See the [Crashpad documentation](/platforms/native/configuration/backends/crashpad/) for more information.
+The out-of-process _Native_ and _Crashpad_ backends require shipping `sentry-crash` or `crashpad_handler`, respectively, alongside the application binary. See the [Native](/platforms/native/configuration/backends/native/) and [Crashpad](/platforms/native/configuration/backends/crashpad/) backend documentation for more information.
 
 </Alert>

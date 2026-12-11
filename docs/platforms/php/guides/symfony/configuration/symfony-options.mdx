@@ -37,9 +37,12 @@ sentry:
             - "Symfony\\Component\\HttpKernel\\Exception\\BadRequestHttpException"
         ignore_transactions:
             - "GET /health"
-        enable_logs: true
+        trace_ignore_status_codes:
+            - [400, 404]
+            - 429
         log_flush_threshold: 5
         before_send_log: "sentry.callback.before_send_log"
+        before_send_metric: "sentry.callback.before_send_metric"
         before_send: "sentry.callback.before_send"
         before_send_transaction: "sentry.callback.before_send_transaction"
         trace_propagation_targets:
@@ -56,6 +59,8 @@ sentry:
             - '%kernel.project_dir%'
         send_default_pii: true
         max_value_length: 1024
+        max_breadth: 50
+        send_client_reports: true
         transport: "sentry.transport"
         transport: "sentry.http_client"
         http_proxy: "proxy.example.com:8080"
@@ -129,6 +134,22 @@ If `isolate_context_by_message` is enabled, `isolate_breadcrumbs_by_message` usu
 
 `isolate_context_by_message` is available in `sentry/sentry-symfony` `5.10.0` and later.
 
+## Sample Rates from Environment Variables
+
+To set `traces_sample_rate` or `profiles_sample_rate` from an environment variable, use the `sentry_sample_rate` env var processor. Symfony's built-in `float` processor can't resolve to `null`, but `null` is the value that turns tracing or profiling off. With `sentry_sample_rate`, an empty or unset environment variable resolves to `null`:
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    options:
+        traces_sample_rate: '%env(sentry_sample_rate:SENTRY_TRACES_SAMPLE_RATE)%'
+        profiles_sample_rate: '%env(sentry_sample_rate:SENTRY_PROFILES_SAMPLE_RATE)%'
+```
+
+See <PlatformLink to="/configuration/options/#traces-sample-rate">`traces_sample_rate`</PlatformLink> and <PlatformLink to="/configuration/options/#profiles-sample-rate">`profiles_sample_rate`</PlatformLink>.
+
+The `sentry_sample_rate` env var processor is available in `sentry/sentry-symfony` `5.16.0` and later.
+
 ## `environment`
 
 The `environment` option defaults to the same environment of your Symfony application.
@@ -150,7 +171,6 @@ To flush buffered logs automatically, configure `log_flush_threshold` under `sen
 ```yaml {filename:config/packages/sentry.yaml}
 sentry:
     options:
-        enable_logs: true
         log_flush_threshold: 5
 ```
 
@@ -160,8 +180,7 @@ This option is disabled by default (`null`).
 
 ## Callables
 
-The `before_breadcrumb`, `before_send`, `before_send_transaction` and `traces_sampler` options accept a `callable`; so, you cannot provide it directly through
-a YAML file. The bundle accepts a service reference, which you can build in your DIC container like this:
+The `before_breadcrumb`, `before_send`, `before_send_log`, `before_send_metric`, `before_send_transaction`, and `traces_sampler` options accept a `callable`, so you cannot provide them directly in a YAML file. The bundle accepts a service reference, which you can build in your dependency injection container.
 
 {/* prettier-ignore */}
 ```yaml {filename:config/packages/sentry.yaml}
@@ -175,7 +194,7 @@ services:
         factory: [ '@App\Service\Sentry', 'getBeforeSend' ]
 ```
 
-The service needed for the `before_breadcrumb` option can be implemented as follows:
+The service needed for the `before_send` option can be implemented as follows:
 
 ```php {filename:src/Service/Sentry.php}
 <?php

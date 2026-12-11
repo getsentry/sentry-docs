@@ -1,23 +1,33 @@
+import {
+  decideFormat,
+  isPageRequest,
+  markdownHeaders,
+  profoundEntry,
+  sendToProfound,
+} from '@sentry/agent-markdown';
 import * as Sentry from '@sentry/nextjs';
-import type {NextRequest} from 'next/server';
+import type {NextFetchEvent, NextRequest} from 'next/server';
 import {NextResponse, userAgent} from 'next/server';
-import {canonicalPath} from 'sentry-docs/canonical';
+import {canonicalPath, markdownExportPath} from 'sentry-docs/canonical';
+import {DOCS_ORIGIN, isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
 import {
   AI_AGENT_PATTERN,
   matchPattern,
   type TrafficType,
 } from 'sentry-docs/lib/trafficClassification';
 
-// DEVELOPER_DOCS is set via next.config.ts env field (inlined at build time for edge runtime).
-// NEXT_PUBLIC_DEVELOPER_DOCS is the canonical env var; DEVELOPER_DOCS is the build-time alias.
-const isDeveloperDocs =
-  process.env.DEVELOPER_DOCS || process.env.NEXT_PUBLIC_DEVELOPER_DOCS;
+const CANONICAL_HOST = new URL(DOCS_ORIGIN).hostname;
 
-const BASE_URL = isDeveloperDocs
-  ? 'https://develop.sentry.dev'
-  : 'https://docs.sentry.io';
+// llms.txt covers every page on the site (llmstxt.org link relation).
+const LLMS_TXT_LINK = `<${DOCS_ORIGIN}/llms.txt>; rel="describedby"`;
 
-const CANONICAL_HOST = new URL(BASE_URL).hostname;
+// Markdown-only resources with no HTML page; they are their own canonical URL.
+const MARKDOWN_ONLY_PATHS = new Set(['/sitemap.md']);
+
+// sentry-for-ai-evals compares a PR's docs with the docs at its merge base, which it reads
+// from that commit's production build URL. It sends this header so the build serves its
+// own pages instead of redirecting to the canonical host.
+const EVALS_PIN_HEADER = 'x-sentry-evals-pin';
 
 // Production domains whose content should be indexable by search engines.
 // All other hostnames (Vercel preview/deployment URLs, old production deployments)
@@ -28,16 +38,17 @@ export const config = {
   // learn more: https://nextjs.org/docs/pages/building-your-application/routing/middleware#matcher
   matcher: [
     // Match all request paths except for the ones starting with:
-    // - api (API routes)
+    // - the API route handlers. Name each one: `/api/...` is also the API reference
+    //   docs, which are pages like any other.
     // - _next/static (static files)
     // - _next/image (image optimization files)
     // - favicon.ico (favicon file)
-    '/((?!api|_next/static|_next/image|favicon.ico|sentry-tunnel).*)',
+    '/((?!api/(?:ip-ranges|source-map|platform-content|aws-lambda-layers)|_next/static|_next/image|favicon.ico|sentry-tunnel).*)',
   ],
 };
 
 // This function can be marked `async` if using `await` inside
-export function middleware(request: NextRequest) {
+export function middleware(request: NextRequest, event?: NextFetchEvent) {
   const buildUrlRedirect = redirectProductionBuildUrlToCanonical(request);
   if (buildUrlRedirect) {
     return buildUrlRedirect;
@@ -60,7 +71,36 @@ export function middleware(request: NextRequest) {
 
   annotateMiddlewareSpan(request, classification, response);
 
+  reportToProfound(request, response, event);
+
   return response;
+}
+
+/**
+ * Reports every page view, people and agents alike, to Profound Agent Analytics,
+ * which classifies the visitor itself. Docs' own code is Profound's only source
+ * for docs; a Vercel log drain to Profound would count each visit twice.
+ *
+ * Production only, so previews don't count. A redirect the middleware issues is
+ * reported with its status; anything else as 200, because the page isn't
+ * rendered yet. The report runs after the response.
+ */
+function reportToProfound(
+  request: NextRequest,
+  response: NextResponse,
+  event: NextFetchEvent | undefined
+): void {
+  const token = process.env.PROFOUND_LOG_TOKEN;
+  if (!token || process.env.VERCEL_ENV !== 'production' || !isPageRequest(request)) {
+    return;
+  }
+
+  // Docs has no proxy in front, so X-Sentry-Connecting-IP would come from the
+  // client. Vercel sets X-Real-IP to the address it saw.
+  const ip = request.headers.get('x-real-ip') ?? '';
+  event?.waitUntil(
+    sendToProfound([profoundEntry(request, {status: response.status, ip})], {token})
+  );
 }
 
 /** Redirects page requests on noncanonical production hosts, leaving previews public. */
@@ -73,7 +113,10 @@ function redirectProductionBuildUrlToCanonical(
   ) {
     return null;
   }
-  if (request.nextUrl.hostname === CANONICAL_HOST) {
+  if (
+    request.nextUrl.hostname === CANONICAL_HOST ||
+    request.headers.has(EVALS_PIN_HEADER)
+  ) {
     return null;
   }
   const url = request.nextUrl.clone();
@@ -176,15 +219,6 @@ function recordClassification(
 const redirectStatusCode = process.env.NODE_ENV === 'development' ? 302 : 301;
 
 /**
- * Detects if the user agent belongs to an AI/LLM tool or development environment
- * that would benefit from markdown format.
- * Uses shared AI_AGENT_PATTERN from trafficClassification.ts.
- */
-function isAIOrDevTool(userAgentString: string): boolean {
-  return AI_AGENT_PATTERN.test(userAgentString);
-}
-
-/**
  * Traffic classification for metrics tracking.
  * Uses Next.js userAgent() for enhanced bot detection plus custom AI agent patterns.
  */
@@ -227,33 +261,6 @@ function classifyTraffic(request: NextRequest): {
     deviceType: ua.device.type || 'desktop',
     isBot: false,
   };
-}
-
-/**
- * Detects if client wants markdown via Accept header (standards-compliant).
- * Only matches explicit markdown MIME types — not text/plain, which is too broad
- * and matches clients like Axios (`Accept: application/json, text/plain, *\/\/`).
- */
-function wantsMarkdownViaAccept(acceptHeader: string): boolean {
-  return (
-    acceptHeader.includes('text/markdown') || acceptHeader.includes('text/x-markdown')
-  );
-}
-
-/**
- * Detects if client wants markdown via Accept header or user-agent
- */
-function wantsMarkdown(request: NextRequest): boolean {
-  const uaString = request.headers.get('user-agent') || '';
-  const acceptHeader = request.headers.get('accept') || '';
-
-  // Strategy 1: Accept header content negotiation (standards-compliant)
-  if (wantsMarkdownViaAccept(acceptHeader)) {
-    return true;
-  }
-
-  // Strategy 2: User-agent detection (fallback for tools that don't set Accept)
-  return isAIOrDevTool(uaString);
 }
 
 /**
@@ -314,39 +321,35 @@ function mdToCanonicalPath(mdPathname: string): string {
 }
 
 /**
- * Handles redirection to markdown versions for AI/LLM clients
+ * Serves a page URL as HTML or Markdown (content negotiation), and advertises
+ * the other representation on each response. `decideFormat` lets a ranked
+ * `Accept` header decide, gives a known AI agent that names neither format
+ * Markdown, and never treats an in-app browser or a page's own `fetch()`
+ * (`Sec-Fetch-Dest: empty`) as an agent.
  */
 const handleAIClientRedirect = (
   request: NextRequest,
   classification: TrafficClassification
 ) => {
-  const userAgentString = request.headers.get('user-agent') || '';
-  const acceptHeader = request.headers.get('accept') || '';
   const url = request.nextUrl;
 
   // Determine if this will be served as markdown
   const forceMarkdown = url.searchParams.get('format') === 'md';
-  const clientWantsMarkdown = wantsMarkdown(request);
+  const decision = decideFormat(request);
+  const clientWantsMarkdown = decision.format === 'markdown';
   const willServeMarkdown =
     (clientWantsMarkdown || forceMarkdown) && !url.pathname.endsWith('.md');
 
   // Determine detection method for logging
-  const detectionMethod = wantsMarkdownViaAccept(acceptHeader)
-    ? 'Accept header'
-    : isAIOrDevTool(userAgentString)
-      ? 'User-agent'
-      : 'Manual';
+  const detectionMethod = clientWantsMarkdown ? decision.reason : 'Manual';
 
   // Log user agent for debugging (only for non-static assets)
-  if (
-    !url.pathname.startsWith('/_next/') &&
-    !url.pathname.includes('.') &&
-    !url.pathname.startsWith('/api/')
-  ) {
+  if (!url.pathname.startsWith('/_next/') && !url.pathname.includes('.')) {
     Sentry.logger.info(`Middleware request processed: ${url.pathname}`, {
       urlPath: url.pathname,
       acceptHeader: request.headers.get('accept') || '',
       userAgent: request.headers.get('user-agent') || '',
+      secFetchDest: request.headers.get('sec-fetch-dest') || '',
       contentType: willServeMarkdown ? 'markdown' : 'html',
       detectionMethod: willServeMarkdown ? detectionMethod : null,
     });
@@ -358,17 +361,19 @@ const handleAIClientRedirect = (
   // raw markdown. AI agents don't act on this header, so LLM ingestion is unaffected.
   if (url.pathname.endsWith('.md')) {
     const response = nextWithClassification(request, classification);
-    response.headers.set(
-      'Link',
-      `<${BASE_URL}${mdToCanonicalPath(url.pathname)}>; rel="canonical"`
+    setMarkdownResponseHeaders(
+      response,
+      MARKDOWN_ONLY_PATHS.has(url.pathname)
+        ? url.pathname
+        : mdToCanonicalPath(url.pathname)
     );
     return response;
   }
 
-  // Skip API routes and static assets (should already be filtered by matcher)
-  // Pass through with classification headers
+  // Skip static assets. Pass through with classification headers.
+  // `/api/...` isn't skipped: it's the API reference docs, and the matcher
+  // already keeps the API route handlers out.
   if (
-    url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/_next/') ||
     /\.(js|json|png|jpg|jpeg|gif|ico|pdf|css|woff|woff2|ttf|map|xml|txt|zip|svg)$/i.test(
       url.pathname
@@ -379,20 +384,15 @@ const handleAIClientRedirect = (
 
   // Check for markdown request (Accept header, user-agent, or manual)
   if (clientWantsMarkdown || forceMarkdown) {
+    const newUrl = url.clone();
+    newUrl.pathname = markdownExportPath(url.pathname);
+
     // Log the rewrite for debugging
     Sentry.logger.info('Markdown rewrite triggered', {
       urlPath: url.pathname,
       detectionMethod: forceMarkdown ? 'Manual format=md' : detectionMethod,
-      targetUrl: url.pathname.replace(/\/+$/, '') + '.md',
+      targetUrl: newUrl.pathname,
     });
-
-    // Create new URL with .md extension
-    const newUrl = url.clone();
-    // Handle root path and ensure proper .md extension
-    let pathname = url.pathname === '/' ? '/index' : url.pathname;
-    // Remove all trailing slashes if present, then add .md
-    pathname = pathname.replace(/\/+$/, '') + '.md';
-    newUrl.pathname = pathname;
 
     // Clean up the format query parameter if it was used
     if (forceMarkdown) {
@@ -401,21 +401,73 @@ const handleAIClientRedirect = (
 
     // Rewrite to serve markdown inline (same URL, different content)
     // The next.config.ts rewrite rule maps *.md to /md-exports/*.md
-    return rewriteWithClassification(request, newUrl, classification);
+    const response = rewriteWithClassification(request, newUrl, classification);
+    setMarkdownResponseHeaders(
+      response,
+      canonicalPath(url.pathname),
+      markdownHeaders(decision).Vary
+    );
+    return response;
   }
 
-  // Default: pass through with traffic classification headers
-  return nextWithClassification(request, classification);
+  // Default: serve HTML, and point agents at the Markdown version and llms.txt
+  // (llmstxt.org link relations, also rendered as <link> tags in the page head).
+  // No `Vary` here: the App Router page renderer replaces it on HTML responses.
+  const response = nextWithClassification(request, classification);
+  response.headers.set(
+    'Link',
+    [
+      `<${DOCS_ORIGIN}${markdownExportPath(url.pathname)}>; rel="alternate"; type="text/markdown"`,
+      LLMS_TXT_LINK,
+    ].join(', ')
+  );
+  return response;
 };
+
+/**
+ * Headers for every Markdown response: `Vary` so caches keep the HTML and
+ * Markdown versions of a URL apart, a canonical link to the HTML page, and a
+ * link to llms.txt. A page URL's format depends on the user agent too.
+ */
+function setMarkdownResponseHeaders(
+  response: NextResponse,
+  htmlPath: string,
+  vary = 'Accept'
+): void {
+  response.headers.set('Vary', vary);
+  response.headers.set(
+    'Link',
+    [`<${DOCS_ORIGIN}${htmlPath}>; rel="canonical"`, LLMS_TXT_LINK].join(', ')
+  );
+}
 
 const handleRedirects = (request: NextRequest) => {
   const urlPath = request.nextUrl.pathname;
 
+  // Every page has a `.md` export, so a redirected page's `.md` URL redirects to the
+  // destination's `.md` export instead of falling through to the Markdown soft-404.
+  const isMarkdown = urlPath.endsWith('.md');
+  const htmlPath = isMarkdown
+    ? urlPath === '/index.md'
+      ? '/'
+      : `${urlPath.slice(0, -'.md'.length)}/`
+    : urlPath;
+
+  const redirectTo = resolveRedirect(htmlPath);
+  if (!redirectTo) {
+    return undefined;
+  }
+
+  const destination = isMarkdown ? toMarkdownDestination(redirectTo) : redirectTo;
+  return NextResponse.redirect(new URL(destination, request.url), {
+    status: redirectStatusCode,
+  });
+};
+
+const resolveRedirect = (urlPath: string): string | undefined => {
   const redirectTo = redirectMap.get(urlPath);
   if (redirectTo) {
-    return NextResponse.redirect(new URL(redirectTo, request.url), {
-      status: redirectStatusCode,
-    });
+    return redirectTo;
   }
 
   // If we don't find an exact match, we try to look for a :guide placeholder
@@ -430,20 +482,23 @@ const handleRedirects = (request: NextRequest) => {
   const pathWithPlaceholder = urlPath.replace(guideRegex, guidePlaceholder);
   const guide = match[1];
 
-  const redirectToGuide = redirectMap.get(pathWithPlaceholder);
-  if (redirectToGuide) {
-    const finalRedirectToPath = redirectToGuide.replace(
-      guidePlaceholder,
-      `/guides/${guide}/`
-    );
-
-    return NextResponse.redirect(new URL(finalRedirectToPath, request.url), {
-      status: redirectStatusCode,
-    });
-  }
-
-  return undefined;
+  return redirectMap
+    .get(pathWithPlaceholder)
+    ?.replace(guidePlaceholder, `/guides/${guide}/`);
 };
+
+/**
+ * Maps a redirect destination to its `.md` export. External URLs and
+ * destinations with a query string are returned unchanged.
+ */
+function toMarkdownDestination(destination: string): string {
+  if (/^https?:\/\//.test(destination) || destination.includes('?')) {
+    return destination;
+  }
+  const [path, hash] = destination.split('#');
+  const mdPath = markdownExportPath(path);
+  return hash === undefined ? mdPath : `${mdPath}#${hash}`;
+}
 
 type Redirect = {
   /** a string with a leading and a trailing slash */
@@ -453,6 +508,10 @@ type Redirect = {
 
 /** Note: if you want to set redirects for developer docs, set them below in `DEVELOPER_DOCS_REDIRECTS` */
 const USER_DOCS_REDIRECTS: Redirect[] = [
+  {
+    from: '/integrations/compliance/vanta-eu/',
+    to: '/integrations/compliance/vanta/',
+  },
   {
     from: '/platforms/python/http_errors/',
     to: '/platforms/python/integrations/django/http_errors/',
@@ -467,7 +526,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/platforms/javascript/guides/nuxt/install/top-level-import/',
-    to: '/platforms/javascript/guides/nuxt/install/limited-server-tracing/',
+    to: '/platforms/javascript/guides/nuxt/install/',
   },
   {
     from: '/account/early-adopter-features/discord/',
@@ -544,6 +603,10 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   {
     from: '/platforms/react-native/install/',
     to: '/platforms/react-native/manual-setup/manual-setup/',
+  },
+  {
+    from: '/platforms/unity/configuration/app-not-responding/',
+    to: '/platforms/unity/app-hangs/',
   },
   {
     from: '/platforms/unity/data-management/event-grouping/sdk-fingerprinting/',
@@ -980,6 +1043,38 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   {
     from: '/platforms/rust/guides/actix-web/profiling/',
     to: '/platforms/rust/guides/actix-web/',
+  },
+  {
+    from: '/platforms/rust/user-feedback/',
+    to: '/platforms/rust/',
+  },
+  {
+    from: '/platforms/rust/user-feedback/configuration/',
+    to: '/platforms/rust/',
+  },
+  {
+    from: '/platforms/rust/guides/actix-web/user-feedback/',
+    to: '/platforms/rust/guides/actix-web/',
+  },
+  {
+    from: '/platforms/rust/guides/actix-web/user-feedback/configuration/',
+    to: '/platforms/rust/guides/actix-web/',
+  },
+  {
+    from: '/platforms/rust/guides/axum/user-feedback/',
+    to: '/platforms/rust/guides/axum/',
+  },
+  {
+    from: '/platforms/rust/guides/axum/user-feedback/configuration/',
+    to: '/platforms/rust/guides/axum/',
+  },
+  {
+    from: '/platforms/rust/guides/tracing/user-feedback/',
+    to: '/platforms/rust/guides/tracing/',
+  },
+  {
+    from: '/platforms/rust/guides/tracing/user-feedback/configuration/',
+    to: '/platforms/rust/guides/tracing/',
   },
   {
     from: '/clients/java/modules/log4j2/',
@@ -1738,6 +1833,106 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
     to: '/platforms/javascript/guides/cordova/troubleshooting/',
   },
   {
+    from: '/platforms/javascript/guides/cordova/best-practices/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/best-practices/micro-frontends/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/best-practices/multiple-sentry-instances/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/best-practices/sentry-testkit/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/best-practices/shared-environments/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/captureconsole/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/console/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/extraerrordata/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/httpclient/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/modulemetadata/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/reportingobserver/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/rewriteframes/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/featureflags/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/graphqlclient/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/supabase/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/configuration/integrations/zodErrors/',
+    to: '/platforms/javascript/guides/cordova/configuration/integrations/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/enriching-events/attributes/',
+    to: '/platforms/javascript/guides/cordova/enriching-events/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/feature-flags/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/security-policy-reporting/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/sourcemaps/uploading/hosting-publicly/',
+    to: '/platforms/javascript/guides/cordova/sourcemaps/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/tracing/instrumentation/requests-module/',
+    to: '/platforms/javascript/guides/cordova/tracing/instrumentation/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/tracing/span-metrics/',
+    to: '/platforms/javascript/guides/cordova/tracing/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/tracing/span-metrics/examples/',
+    to: '/platforms/javascript/guides/cordova/tracing/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/user-feedback/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
+    from: '/platforms/javascript/guides/cordova/user-feedback/configuration/',
+    to: '/platforms/javascript/guides/cordova/',
+  },
+  {
     from: '/clients/cordova/ionic/',
     to: '/platforms/javascript/guides/cordova/ionic/',
   },
@@ -1915,11 +2110,11 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/clients/node/integrations/connect/',
-    to: '/platforms/javascript/guides/connect/',
+    to: '/platforms/javascript/guides/node/',
   },
   {
     from: '/platforms/node/connect/',
-    to: '/platforms/javascript/guides/connect/',
+    to: '/platforms/javascript/guides/node/',
   },
   {
     from: '/clients/node/integrations/koa/',
@@ -2003,19 +2198,15 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/learn/cli/configuration/',
-    to: '/cli/configuration/',
+    to: 'https://cli.sentry.dev/configuration/?from=sentry-docs',
   },
   {
     from: '/learn/cli/',
-    to: '/cli/',
+    to: 'https://cli.sentry.dev/?from=sentry-docs',
   },
   {
     from: '/learn/cli/releases/',
-    to: '/cli/releases/',
-  },
-  {
-    from: '/cli/metrics/',
-    to: '/cli/send-event/',
+    to: 'https://cli.sentry.dev/commands/release/?from=sentry-docs',
   },
   {
     from: '/workflow/alerts-notifications/',
@@ -3133,7 +3324,19 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/user-feedback/',
-    to: '/concepts/search/searchable-properties/user-feedback/',
+    to: '/concepts/search/searchable-properties/feedback/',
+  },
+  {
+    from: '/concepts/search/searchable-properties/user-feedback/',
+    to: '/concepts/search/searchable-properties/feedback/',
+  },
+  {
+    from: '/product/user-feedback/',
+    to: '/product/feedback/',
+  },
+  {
+    from: '/product/user-feedback/setup/',
+    to: '/product/feedback/setup/',
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/events/',
@@ -4563,10 +4766,6 @@ const DEVELOPER_DOCS_REDIRECTS: Redirect[] = [
   {
     from: '/organization/integrations/telegram-alerts-bot/',
     to: '/integrations/notification-incidents/telegram-alerts-bot/',
-  },
-  {
-    from: '/organization/integrations/vanta-eu/',
-    to: '/integrations/compliance/vanta-eu/',
   },
   {
     from: '/organization/integrations/sourcery/',

@@ -16,6 +16,9 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   # Job for PRs: check only changed files
   check-pr:
@@ -23,14 +26,15 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Get changed files
         id: changed
         run: |
-          FILES=$(git diff --name-only --diff-filter=AMR origin/${{ github.base_ref }}...HEAD -- '*.md' '*.mdx' || true)
+          FILES=$(git diff --name-only --diff-filter=AMR origin/${GITHUB_BASE_REF}...HEAD -- '*.md' '*.mdx' || true)
           if [ -z "$FILES" ]; then
             echo "files=" >> $GITHUB_OUTPUT
             echo "No markdown files changed"
@@ -52,9 +56,9 @@ jobs:
 
       - name: Check external links
         if: steps.changed.outputs.files != ''
-        uses: lycheeverse/lychee-action@8646ba30535128ac92d33dfc9133794bfdd9b411 # v2
+        uses: lycheeverse/lychee-action@8646ba30535128ac92d33dfc9133794bfdd9b411 # v2.8.0
         with:
-          args: --verbose --no-progress ${{ steps.changed.outputs.files }}
+          args: --no-progress ${{ steps.changed.outputs.files }}
           fail: true
           failIfEmpty: false
           jobSummary: true
@@ -69,7 +73,9 @@ jobs:
       issues: write
 
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Cache strategy: see lychee.toml for details
       # - Restore previous cache so successful checks are skipped
@@ -84,7 +90,7 @@ jobs:
 
       - name: Check external links
         id: lychee
-        uses: lycheeverse/lychee-action@8646ba30535128ac92d33dfc9133794bfdd9b411 # v2
+        uses: lycheeverse/lychee-action@8646ba30535128ac92d33dfc9133794bfdd9b411 # v2.8.0
         with:
           args: --verbose .
           output: ./lychee-report.md

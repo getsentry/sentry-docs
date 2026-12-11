@@ -1,0 +1,148 @@
+---
+title: App Hangs and Other Diagnostic Reports
+sidebar_title: Diagnostic Reports
+sidebar_order: 10
+description: "Capture MetricKit diagnostics, such as app hangs, CPU and disk write exceptions, as Sentry errors."
+---
+
+The <PlatformLink to="/metric-kit/">MetricKit</PlatformLink> integration captures the diagnostic reports of [MetricKit](https://developer.apple.com/documentation/metrickit), such as app hangs, CPU and disk write exceptions, or slow app launches, as Sentry error events.
+
+This integration is available in SDK version 8.14.0 and later on iOS 15 and later, macOS 12 and later, and visionOS.
+
+MetricKit controls the stack traces included in each diagnostic. Some contain only a few frames. To discard reports that aren't useful to you, filter them in <PlatformLink to="/configuration/filtering/#filtering-error-events">`beforeSend`</PlatformLink>.
+
+Identify MetricKit events by their `mechanism.type`, which is listed for each report in [Choose Diagnostic Reports](#choose-diagnostic-reports).
+
+## Enable MetricKit
+
+Enable the integration by setting the `enableMetricKit` option to `true`. It captures [HangDiagnostic](https://developer.apple.com/documentation/metrickit/hangdiagnostic), [DiskWriteExceptionDiagnostic](https://developer.apple.com/documentation/metrickit/diskwriteexceptiondiagnostic) and [CPUExceptionDiagnostic](https://developer.apple.com/documentation/metrickit/cpuexceptiondiagnostic):
+
+```swift {tabTitle:Swift} {mdExpandTabs}
+import Sentry
+
+SentrySDK.start { options in
+    options.dsn = "___PUBLIC_DSN___"
+    options.enableMetricKit = true
+}
+```
+
+```objc {tabTitle:Objective-C}
+@import Sentry;
+
+[SentrySDK startWithConfigureOptions:^(SentryOptions *options) {
+    options.dsn = @"___PUBLIC_DSN___";
+    options.enableMetricKit = YES;
+}];
+```
+
+```objc {tabTitle:Objective-C (SentryObjC)}
+#import <SentryObjC/SentryObjC.h>
+
+[SentryObjCSDK startWithConfigureOptions:^(SentryObjCOptions *options) {
+    options.dsn = @"___PUBLIC_DSN___";
+    options.enableMetricKit = YES;
+}];
+```
+
+## Hang Diagnostics
+
+MetricKit reports periods when your app is unresponsive as hang diagnostics, and the SDK captures each of them as an error event. Learn how to send their call trees as flame graph attachments and how to investigate a hang in <PlatformLink to="/responsiveness/#metrickit-hang-reports">Responsiveness</PlatformLink>.
+
+## Choose Diagnostic Reports
+
+<Alert level="warning" title="Experimental">
+
+This option is experimental and may change in future releases. It's available on Cocoa 9.32.0 and up.
+
+</Alert>
+
+Use `options.experimental.metrickit.enabledDiagnosticReports` to choose which diagnostic reports the SDK captures. A non-empty set enables the integration and captures exactly these reports, regardless of `enableMetricKit`. When the set is empty, which is the default, `enableMetricKit` decides whether the integration captures hangs, CPU exceptions and disk write exceptions.
+
+| Report                | MetricKit diagnostic                                                                                             | `mechanism.type`           | Availability                                                  |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------- |
+| `.hang`               | [HangDiagnostic](https://developer.apple.com/documentation/metrickit/hangdiagnostic)                             | `mx_hang_diagnostic`       | All                                                           |
+| `.cpuException`       | [CPUExceptionDiagnostic](https://developer.apple.com/documentation/metrickit/cpuexceptiondiagnostic)             | `mx_cpu_exception`         | All                                                           |
+| `.diskWriteException` | [DiskWriteExceptionDiagnostic](https://developer.apple.com/documentation/metrickit/diskwriteexceptiondiagnostic) | `mx_disk_write_exception`  | All                                                           |
+| `.appLaunch`          | [AppLaunchDiagnostic](https://developer.apple.com/documentation/metrickit/applaunchdiagnostic)                   | `mx_app_launch_diagnostic` | iOS 16 and later, visionOS 26 and earlier, macOS 27 and later |
+| `.crash`              | [CrashDiagnostic](https://developer.apple.com/documentation/metrickit/crashdiagnostic)                           | `MXCrashDiagnostic`        | All                                                           |
+| `.memoryException`    | [MemoryExceptionDiagnostic](https://developer.apple.com/documentation/metrickit/memoryexceptiondiagnostic)       | `mx_memory_exception`      | iOS 27 and later                                              |
+
+```swift {tabTitle:Swift}
+import Sentry
+
+SentrySDK.start { options in
+    options.dsn = "___PUBLIC_DSN___"
+    options.experimental.metrickit.enabledDiagnosticReports = [.hang, .cpuException, .diskWriteException, .appLaunch]
+}
+```
+
+```objc {tabTitle:Objective-C (SentryObjC)}
+#import <SentryObjC/SentryObjC.h>
+
+[SentryObjCSDK startWithConfigureOptions:^(SentryObjCOptions *options) {
+    options.dsn = @"___PUBLIC_DSN___";
+    options.experimental.metrickit.enabledDiagnosticReports =
+        SentryObjCMetricKitDiagnosticReportHang
+        | SentryObjCMetricKitDiagnosticReportCPUException
+        | SentryObjCMetricKitDiagnosticReportDiskWriteException
+        | SentryObjCMetricKitDiagnosticReportAppLaunch;
+}];
+```
+
+The option is available from Swift and through the <PlatformLink to="/install/swift-package-manager/#sentryobjc-objective-c">SentryObjC</PlatformLink> SDK. Objective-C apps that import `Sentry` can only use `enableMetricKit`.
+
+On iOS, macOS and visionOS 27 and later, apps built with Xcode 27 or later receive diagnostics through MetricKit's [`MetricManager`](https://developer.apple.com/documentation/metrickit/metricmanager). The SDK creates the same events as on earlier OS versions.
+
+<Alert level="warning" title="Duplicate events">
+
+MetricKit can report a crash or a termination that the SDK already reported itself. The SDK's crash handler reports crashes, which `.crash` reports as well, and its <PlatformLink to="/configuration/watchdog-terminations/">watchdog termination tracking</PlatformLink> reports out-of-memory terminations, which `.memoryException` reports as well.
+
+The SDK tries to deduplicate these events, but it can't match every MetricKit diagnostic to the event it already sent, so some crashes and terminations can show up twice in Sentry.
+
+Starting with SDK version 9.37.0, the SDK merges a `.crash` diagnostic, and a `.memoryException` diagnostic it can match, into the watchdog termination event of the same run, which <PlatformLink to="/configuration/watchdog-terminations/#add-stack-traces-with-metrickit">adds a stack trace to the watchdog termination</PlatformLink>.
+
+</Alert>
+
+## Attach the Raw Diagnostic Payload
+
+Starting with SDK version 8.29.0, enable `enableMetricKitRawPayload` to attach the original MetricKit diagnostic payload as JSON to the event. The attachment is named `MXDiagnosticPayload.json`. On iOS, macOS and visionOS 27 and later, in apps built with Xcode 27 or later, it's named `DiagnosticReport.json`.
+
+The raw payload is separate from the `flamegraph.json` attachment of <PlatformLink to="/responsiveness/#enable-flame-graph-attachments">hang reports</PlatformLink> and is not required for the flame graph viewer. Enabling both options sends both attachments and consumes additional attachment quota.
+
+```swift {tabTitle:Swift} {mdExpandTabs}
+import Sentry
+
+SentrySDK.start { options in
+    options.dsn = "___PUBLIC_DSN___"
+    options.enableMetricKit = true
+    options.enableMetricKitRawPayload = true
+}
+```
+
+```objc {tabTitle:Objective-C}
+@import Sentry;
+
+[SentrySDK startWithConfigureOptions:^(SentryOptions *options) {
+    options.dsn = @"___PUBLIC_DSN___";
+    options.enableMetricKit = YES;
+    options.enableMetricKitRawPayload = YES;
+}];
+```
+
+```objc {tabTitle:Objective-C (SentryObjC)}
+#import <SentryObjC/SentryObjC.h>
+
+[SentryObjCSDK startWithConfigureOptions:^(SentryObjCOptions *options) {
+    options.dsn = @"___PUBLIC_DSN___";
+    options.enableMetricKit = YES;
+    options.enableMetricKitRawPayload = YES;
+}];
+```
+
+## Delayed Data
+
+MetricKit reports data after it was recorded. It can deliver a diagnostic report while the app that recorded it is still running, or on a later launch, so reports can describe both the current and earlier runs of the app. Learn more in Apple's description of the [MetricKit reporting model](https://developer.apple.com/documentation/metrickit/monitoring-app-performance-with-metrickit#Understand-the-reporting-model).
+
+Diagnostic reports from an earlier run of the app carry the app and OS versions they were recorded with, instead of the versions running when MetricKit delivered them. Since Cocoa 9.31.0, the SDK doesn't apply the current scope to these events, so they don't get the breadcrumbs, user, tags, extras or attachments of the running app. Diagnostic reports recorded by the running process keep the scope data.
+
+Since Cocoa 9.35.0, events from an earlier run also report the low power mode and the TestFlight state MetricKit recorded with the diagnostic, as `device.low_power_mode` and an `app.build_type` of `test`. MetricKit reports these from iOS 17 and macOS 14.

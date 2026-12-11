@@ -25,6 +25,8 @@ Sentry.setTag("tag", "value");
 
 ## Core APIs
 
+<PlatformSection notSupported={["javascript.cloudflare"]}>
+
 <SdkApi
   name="init"
   signature="function init(options: InitOptions): Client | undefined"
@@ -33,6 +35,8 @@ Sentry.setTag("tag", "value");
   <PlatformLink to="/configuration/options/">Options</PlatformLink> for the
   options you can pass to `init`.
 </SdkApi>
+
+</PlatformSection>
 
 <SdkApi name="getClient" signature="function getClient(): Client | undefined">
   Returns the currently active client.
@@ -73,6 +77,12 @@ Sentry.setTag("tag", "value");
   Returns true if the SDK is initialized & enabled.
 </SdkApi>
 
+<SdkApi name="isInitialized" signature="function isInitialized(): boolean">
+  Returns `true` if a client is set up, for example after calling `init()`.
+  Unlike [`isEnabled`](#isEnabled), this also returns `true` when the SDK is
+  disabled with `enabled: false`.
+</SdkApi>
+
 <SdkApi
   name="close"
   signature="function close(timeout?: number): Promise<boolean>"
@@ -88,6 +98,8 @@ Sentry.setTag("tag", "value");
 Flushes all pending events and disables the SDK. Note that this does not
 remove any listeners the SDK may have set up. After a call to `close`, the current client cannot be used anymore. It's
 important to only call `close` immediately before shutting down the application.
+
+To initialize the SDK again, call `await Sentry.close()` before calling `Sentry.init()`.
 
 Alternatively, the [`flush`](#flush) method drains the event queue while keeping the
 client enabled for continued use.
@@ -134,13 +146,12 @@ Sentry.withScope((scope) => {
 });
 ```
 
-  <Expandable title='What is the difference to `beforeSend`, `beforeSendTransaction`, and `beforeSendSpan`?'>
-    `beforeSend`, `beforeSendTransaction`, and `beforeSendSpan` are guaranteed to be run last, after all other event processors, (which means they get the final version of the event right before it's sent, hence the name). Event processors added with `addEventProcessor` are run in an undetermined order, which means changes to the event may still be made after the event processor runs.
+  <Expandable title='What is the difference to `beforeSend` and `beforeSendSpan`?'>
+    `beforeSend` runs after all event processors and receives the final error or message event before it is sent. Event processors added with `addEventProcessor` run in an undetermined order, so another processor may still change the event afterward.
 
-    There can only be a single `beforeSend` / `beforeSendTransaction` / `beforeSendSpan` callback, but you can add multiple event processors via `addEventProcessor()`.
+    You can configure one `beforeSend` callback and add multiple event processors with `addEventProcessor()`.
 
-    If you're using <PlatformLink to="/tracing/streamed-spans/" fallbackPlatform="javascript">stream mode</PlatformLink>, use `beforeSendSpan`, since event processors are not applied to spans.
-
+    Event processors do not run on streamed spans. Use `beforeSendSpan` to modify each finished span before it is sent. In transaction mode, event processors also run on transaction events, followed by `beforeSendTransaction`. You can configure one `beforeSendTransaction` callback.
   </Expandable>
 </SdkApi>
 
@@ -153,7 +164,7 @@ integrations after `Sentry.init()` has been called. Note that it is
 recommended to pass integrations to `init` instead of calling this method,
 where possible.
 
-See <PlatformLink to="/configuration/integrations">Integrations</PlatformLink> for
+See <PlatformLink to="/configuration/integrations/">Integrations</PlatformLink> for
 more information on how to use integrations.
 
 </SdkApi>
@@ -174,10 +185,41 @@ Sentry.lazyLoadIntegration("replayIntegration")
 
 If you use a bundler, using e.g. `const { replayIntegration } = await import('@sentry/browser')` is recommended instead.
 
-See <PlatformLink to="/configuration/integrations">Integrations</PlatformLink> for
+See <PlatformLink to="/configuration/integrations/">Integrations</PlatformLink> for
 more information on how to use integrations.
 
 </SdkApi>
+
+<SdkApi
+  name="diagnoseSdkConnectivity"
+  signature="function diagnoseSdkConnectivity(): Promise<'no-client-active' | 'sentry-unreachable' | 'no-dsn-configured' | void>"
+  categorySupported={['browser']}
+>
+Checks why the SDK might not be sending data. It sends a test request to Sentry, or to your <PlatformLink to="/configuration/options/#tunnel">`tunnel`</PlatformLink> if you set one, and resolves to one of these values:
+
+- `'no-client-active'`: There's no active client. The SDK probably isn't initialized yet.
+- `'no-dsn-configured'`: The client has no DSN.
+- `'sentry-unreachable'`: The request failed. An ad blocker or a network problem likely blocks requests to Sentry.
+- `undefined`: No problem was found.
+
+Without a tunnel, the test request goes to a disabled Sentry project, so it doesn't create data in your organization.
+
+</SdkApi>
+
+<PlatformSection notSupported={["javascript.wasm"]}>
+
+<SdkApi
+  name="getReplay"
+  signature="function getReplay(): ReturnType<replayIntegration> | undefined"
+  categorySupported={['browser']}
+>
+  Get the Replay integration, if it has been added. Use it to access the
+  integration in a type-safe way, for example to call `start()` or `flush()`.
+  See <PlatformLink to="/session-replay/">Session Replay</PlatformLink> for more
+  information.
+</SdkApi>
+
+</PlatformSection>
 
 ## Capturing Events
 
@@ -185,8 +227,8 @@ more information on how to use integrations.
   name="captureException"
   signature={`function captureException(
   exception: unknown,
-  captureContext?: CaptureContext
-): EventId`}
+  hint?: CaptureContext | EventHint
+): string`}
   parameters={[
     {
       name: "exception",
@@ -196,7 +238,7 @@ more information on how to use integrations.
         "The exception to capture. For best results, pass an `Error` object but it accepts any kind of value.",
     },
     {
-      name: "captureContext",
+      name: "hint",
       type: {
         name: "CaptureContext",
         properties: [
@@ -232,7 +274,8 @@ more information on how to use integrations.
           { name: "fingerprint", type: "string[]" },
         ],
       },
-      description: "Optional additional data to attach to the Sentry event.",
+      description:
+        "Optional additional data to attach to the Sentry event. Pass either a `CaptureContext` (shown above) or an `EventHint`, for example `{ mechanism: { handled: false } }` or `{ attachments: [...] }`. You can't mix keys from both in one object.",
     },
   ]}
 >
@@ -247,7 +290,7 @@ name="captureMessage"
 signature={`function captureMessage(
   message: string,
   captureContext?: CaptureContext | SeverityLevel
-): EventId`}
+): string`}
 parameters={[
   {
     name: "message",
@@ -304,14 +347,28 @@ Messages show up as issues on your issue stream, with the message as the issue n
 
 </SdkApi>
 
+<SdkApi
+  name="parameterize"
+  signature="function parameterize(strings: TemplateStringsArray, ...values: unknown[]): ParameterizedString"
+>
+A tagged template function that keeps the message template and its values apart. Pass the result to [`captureMessage`](#captureMessage) or to the [`logger`](#logger) methods, and the SDK sends the template and the values separately. `Sentry.logger.fmt` is an alias of this function.
+
+```javascript
+Sentry.captureMessage(
+  Sentry.parameterize`User ${userId} failed to check out ${cartId}`
+);
+```
+
+</SdkApi>
+
 ## Enriching Telemetry
 
 <SdkApi
   name="setTag"
-  signature="function setTag(key: string, value: string): void"
+  signature="function setTag(key: string, value: Primitive): void"
   parameters={[]}
 >
-Set a tag to be sent with Sentry events.
+Set a tag to be sent with Sentry events. The value can be any primitive, such as a string, number, or boolean. Pass `undefined` to remove a tag.
 
 - Tag keys have a maximum length of 200 characters and can contain only letters (`a-zA-Z`), numbers (`0-9`), underscores (`_`), periods (`.`), colons (`:`), and dashes (`-`).
 - Tag values have a maximum length of 200 characters and they cannot contain the newline (`\n`) character.
@@ -320,7 +377,7 @@ Set a tag to be sent with Sentry events.
 
 <SdkApi
   name="setTags"
-  signature="function setTags(tags: Record<string, string>): void"
+  signature="function setTags(tags: Record<string, Primitive>): void"
   parameters={[]}
 >
   Set multiple tags to be sent with Sentry events.
@@ -346,7 +403,7 @@ Set a tag to be sent with Sentry events.
     },
   ]}
 >
-Set a single attribute. Unlike tags, attributes are applied to your logs and metrics (rather than errors).
+Set a single attribute. Unlike tags, attributes are applied to your logs and metrics (rather than errors). They also apply to spans when <PlatformLink to="/tracing/streamed-spans/" fallbackPlatform="javascript">span streaming</PlatformLink> is enabled, which is the default in SDK version 11 and later.
 
 ```javascript
 Sentry.setAttribute("is_admin", true);
@@ -394,7 +451,7 @@ There are no restrictions on context name. In the context object, all keys are a
 
 By default, Sentry SDKs normalize nested structured context data up to three levels deep.
 Any data beyond this depth will be trimmed and marked using its type instead.
-To adjust this default, use the <PlatformLink to="/configuration/options#normalize-depth">`normalizeDepth`</PlatformLink> SDK option.
+To adjust this default, use the <PlatformLink to="/configuration/options/#normalize-depth">`normalizeDepth`</PlatformLink> SDK option.
 
 Learn more about conventions for common contexts in the [contexts interface developer documentation](https://develop.sentry.dev/sdk/foundations/transport/event-payloads/contexts/).
 
@@ -473,23 +530,23 @@ Sentry.setContext("character", {
   <Expandable title="Capturing User IP-Addresses">
     <PlatformCategorySection supported={['server', 'serverless']}>
     On the server, the IP address will be inferred from the incoming HTTP request, if available.
-    This is automatically done if you have configured <PlatformLink to="/configuration/options/#dataCollection">`dataCollection: { userInfo: true }`</PlatformLink> (or the deprecated `sendDefaultPii: true`) in your SDK configuration.
+    This is automatically done if you have configured <PlatformLink to="/configuration/options/#dataCollection">`dataCollection: { userInfo: true }`</PlatformLink> in your SDK configuration.
     </PlatformCategorySection>
 
     <PlatformCategorySection supported={["browser"]}>
     On the browser, if the users' `ip_address` is set to `"{{ auto }}"`, Sentry
     will infer the IP address from the connection between your app and Sentry's
-    server. `{{auto}}` is automatically set if you have configured <PlatformLink to="/configuration/options/#dataCollection">`dataCollection: { userInfo: true }`</PlatformLink> (or the deprecated `sendDefaultPii: true`) in your SDK configuration.
+    server. `{{auto}}` is automatically set if you have configured <PlatformLink to="/configuration/options/#dataCollection">`dataCollection: { userInfo: true }`</PlatformLink> in your SDK configuration.
     </PlatformCategorySection>
 
-    To ensure your users' IP addresses are never stored in your event data, you can go to your project settings, click on "Security & Privacy", and enable "Prevent Storing of IP Addresses" or use Sentry's [server-side data scrubbing](/security-legal-pii/scrubbing/) to remove `$user.ip_address`. Adding such a rule ultimately overrules any other logic.
+    To ensure your users' IP addresses are never stored in your event data, you can go to your project settings, click on ["Security & Privacy"](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/security-and-privacy/), and enable "Prevent Storing of IP Addresses" or use Sentry's [server-side data scrubbing](/security-legal-pii/scrubbing/) to remove `$user.ip_address`. Adding such a rule ultimately overrules any other logic.
 
   </Expandable>
 
 <PlatformCategorySection supported={["server"]}>
   <Expandable title="Setting The User For the Current Request ">
     <PlatformSection notSupported={['javascript.bun', 'javascript.cloudflare', 'javascript.deno', 'javascript.effect', 'javascript.elysia', 'javascript.firebase', 'javascript.react-router', 'javascript.aws-lambda', 'javascript.azure-functions', 'javascript.gcp-functions']}>
-    `Sentry.setUser()` will set the user for the currently active request - see <PlatformLink to="/enriching-events/request-isolation">Request Isolation</PlatformLink> for more information. For example, if you want to set the user for a single request, you can do this like this:
+    `Sentry.setUser()` will set the user for the currently active request - see <PlatformLink to="/enriching-events/request-isolation/">Request Isolation</PlatformLink> for more information. For example, if you want to set the user for a single request, you can do this like this:
     </PlatformSection>
     <PlatformContent includePath="enriching-events/set-user-request" />
 
@@ -560,6 +617,40 @@ Sentry.setContext("character", {
   another state change occurs.
 </SdkApi>
 
+## Logs and Metrics
+
+<SdkApi
+  name="logger"
+  signature="const logger: { trace, debug, info, warn, error, fatal, fmt }"
+>
+Sends structured logs to Sentry. Each method takes a message and optional attributes, and sends a log with the matching level. `logger.fmt` is an alias of [`parameterize`](#parameterize).
+
+```javascript
+Sentry.logger.info("Order created", { orderId: "123" });
+```
+
+See <PlatformLink to="/logs/">Logs</PlatformLink> for setup and usage.
+
+</SdkApi>
+
+<PlatformSection notSupported={["javascript.capacitor"]}>
+
+<SdkApi
+  name="metrics"
+  signature="const metrics: { count, gauge, distribution }"
+>
+Sends application metrics to Sentry: `count` increments a counter, `gauge` sets a gauge to its current value, and `distribution` records a value in a distribution. Each method takes a name, a value, and optional options, such as `attributes`.
+
+```javascript
+Sentry.metrics.count("checkout.completed", 1);
+```
+
+See <PlatformLink to="/metrics/">Application Metrics</PlatformLink> for setup and usage.
+
+</SdkApi>
+
+</PlatformSection>
+
 ## Tracing
 
 <SdkApi
@@ -573,12 +664,14 @@ parameters={[
       name: 'StartSpanOptions',
       properties: [
         { name: "name", type: "string", required: true },
-        { name: 'attributes', type: 'Record<string, string | number | boolean | null | undefined>', description: 'Attributes to add to the span.' },
-        { name: 'startTime', type: 'number', description: 'The timestamp to use for the span start. If not provided, the current time will be used.' },
+        { name: 'attributes', type: 'Record<string, string | number | boolean | Array<string> | Array<number> | Array<boolean> | undefined>', description: 'Attributes to add to the span.' },
+        { name: 'startTime', type: 'number | Date | [number, number]', description: 'The timestamp to use for the span start, as seconds, a Date, or a [seconds, nanoseconds] tuple. If not provided, the current time will be used.' },
         { name: 'op', type: 'string', description: 'The operation name for the span. This is used to group spans in the UI' },
-        { name: 'forceTransaction', type: 'boolean', description: 'If true, the span will be forced to be sent as a transaction, even if it is not the root span. \n// Not available in stream mode. Use `parentSpan: null` instead to make this span show up as service span.' },
+        { name: 'forceTransaction', type: 'boolean', description: <>In <PlatformLink to="/configuration/options/#traceLifecycle">transaction mode</PlatformLink>, if true, the span will be forced to be sent as a transaction, even if it is not the root span.{"\n// Deprecated and will be removed in the next major version. In most cases, this option can be omitted. If you need a service span, use `parentSpan: null` instead."}</> },
         { name: 'parentSpan', type: 'Span | null', description: 'The parent span for the new span. If not provided, the current span will be used.' },
         { name: 'onlyIfParent', type: 'boolean', description: 'If true, the span will only be created if there is an active span.' },
+        { name: 'scope', type: 'Scope', description: 'If set, the span is started on a fork of this scope instead of on the current scope.' },
+        { name: 'links', type: 'SpanLink[]', description: 'Links to associate with the new span. Prefer this over `span.addLink()`, because sampling decisions can take links set here into account.' },
       ]
     },
   },
@@ -613,7 +706,7 @@ See <PlatformLink to="/tracing/instrumentation/">Tracing Instrumentation</Platfo
 
 <SdkApi
   name="startInactiveSpan"
-  signature="function startInactiveSpan<T>(options: StartSpanOptions): Span"
+  signature="function startInactiveSpan(options: StartSpanOptions): Span"
   parameters={[
   {
     name: "options",
@@ -622,12 +715,14 @@ See <PlatformLink to="/tracing/instrumentation/">Tracing Instrumentation</Platfo
       name: 'StartSpanOptions',
       properties: [
         { name: "name", type: "string", required: true },
-        { name: 'attributes', type: 'Record<string, string | number | boolean | null | undefined>', description: 'Attributes to add to the span.' },
-        { name: 'startTime', type: 'number', description: 'The timestamp to use for the span start. If not provided, the current time will be used.' },
+        { name: 'attributes', type: 'Record<string, string | number | boolean | Array<string> | Array<number> | Array<boolean> | undefined>', description: 'Attributes to add to the span.' },
+        { name: 'startTime', type: 'number | Date | [number, number]', description: 'The timestamp to use for the span start, as seconds, a Date, or a [seconds, nanoseconds] tuple. If not provided, the current time will be used.' },
         { name: 'op', type: 'string', description: 'The operation name for the span. This is used to group spans in the UI' },
-        { name: 'forceTransaction', type: 'boolean', description: 'If true, the span will be forced to be sent as a transaction, even if it is not the root span. \n// Not available in stream mode. Use `parentSpan: null` instead to make this span show up as service span.' },
+        { name: 'forceTransaction', type: 'boolean', description: <>In <PlatformLink to="/configuration/options/#traceLifecycle">transaction mode</PlatformLink>, if true, the span will be forced to be sent as a transaction, even if it is not the root span.{"\n// Deprecated and will be removed in the next major version. In most cases, this option can be omitted. If you need a service span, use `parentSpan: null` instead."}</> },
         { name: 'parentSpan', type: 'Span | null', description: 'The parent span for the new span. If not provided, the current span will be used.' },
         { name: 'onlyIfParent', type: 'boolean', description: 'If true, the span will only be created if there is an active span.' },
+        { name: 'scope', type: 'Scope', description: 'If set, the span is started on a fork of this scope instead of on the current scope.' },
+        { name: 'links', type: 'SpanLink[]', description: 'Links to associate with the new span. Prefer this over `span.addLink()`, because sampling decisions can take links set here into account.' },
       ]
     },
   }
@@ -650,7 +745,7 @@ See <PlatformLink to="/tracing/instrumentation/">Tracing Instrumentation</Platfo
 
 <SdkApi
  name="startSpanManual"
- signature="function startSpanManual<T>(options: StartSpanOptions, callback: (span: Span) => T): T"
+ signature="function startSpanManual<T>(options: StartSpanOptions, callback: (span: Span, finish: () => void) => T): T"
  parameters={[
   {
     name: "options",
@@ -659,16 +754,18 @@ See <PlatformLink to="/tracing/instrumentation/">Tracing Instrumentation</Platfo
       name: 'StartSpanOptions',
       properties: [
         { name: "name", type: "string", required: true },
-        { name: 'attributes', type: 'Record<string, string | number | boolean | null | undefined>', description: 'Attributes to add to the span.' },
-        { name: 'startTime', type: 'number', description: 'The timestamp to use for the span start. If not provided, the current time will be used.' },
+        { name: 'attributes', type: 'Record<string, string | number | boolean | Array<string> | Array<number> | Array<boolean> | undefined>', description: 'Attributes to add to the span.' },
+        { name: 'startTime', type: 'number | Date | [number, number]', description: 'The timestamp to use for the span start, as seconds, a Date, or a [seconds, nanoseconds] tuple. If not provided, the current time will be used.' },
         { name: 'op', type: 'string', description: 'The operation name for the span. This is used to group spans in the UI' },
-        { name: 'forceTransaction', type: 'boolean', description: 'If true, the span will be forced to be sent as a transaction, even if it is not the root span. \n// Not available in stream mode. Use `parentSpan: null` instead to make this span show up as service span.' },
+        { name: 'forceTransaction', type: 'boolean', description: <>In <PlatformLink to="/configuration/options/#traceLifecycle">transaction mode</PlatformLink>, if true, the span will be forced to be sent as a transaction, even if it is not the root span.{"\n// Deprecated and will be removed in the next major version. In most cases, this option can be omitted. If you need a service span, use `parentSpan: null` instead."}</> },
         { name: 'parentSpan', type: 'Span | null', description: 'The parent span for the new span. If not provided, the current span will be used.' },
         { name: 'onlyIfParent', type: 'boolean', description: 'If true, the span will only be created if there is an active span.' },
+        { name: 'scope', type: 'Scope', description: 'If set, the span is started on a fork of this scope instead of on the current scope.' },
+        { name: 'links', type: 'SpanLink[]', description: 'Links to associate with the new span. Prefer this over `span.addLink()`, because sampling decisions can take links set here into account.' },
       ]
     },
   },
-  { name: "callback", type: "(span: Span) => T", required: true },
+  { name: "callback", type: "(span: Span, finish: () => void) => T", required: true, description: "Calling `finish()` has the same effect as calling `span.end()`." },
 ]}>
   Starts a new span, that is active in the provided callback.
   This span will be a child of the currently active span, if there is one.
@@ -739,12 +836,14 @@ parameters={[
       properties: [
         {
           name: "sentryTrace",
-          type: "string",
+          type: "string | undefined",
+          required: true,
           description: "The sentry-trace header.",
         },
         {
           name: "baggage",
-          type: "string",
+          type: "string | string[] | undefined",
+          required: true,
           description: "The baggage header.",
         },
       ],
@@ -758,7 +857,8 @@ parameters={[
 ]}
 >
 Continues a trace in the provided callback. Any spans created inside of the
-callback will be linked to the trace.
+callback will be linked to the trace. Both `sentryTrace` and `baggage` must be passed, but their values can be
+`undefined`, for example when an incoming request doesn't have these headers.
 </SdkApi>
 
 <SdkApi
@@ -778,7 +878,7 @@ Start a new trace that is active in the provided callback.
 
 <SdkApi
 name="startBrowserTracingPageLoadSpan"
-signature="function startBrowserTracingPageLoadSpan(client: Client, options: StartSpanOptions): Span | undefined"
+signature="function startBrowserTracingPageLoadSpan(client: Client, options: StartSpanOptions, traceOptions?: { sentryTrace?: string; baggage?: string }): Span | undefined"
 categorySupported={["browser"]}
 >
 Start an pageload span that will be automatically ended when the page is
@@ -788,11 +888,14 @@ the `browserTracingIntegration` will automatically do that for you. However,
 if you opt-out of pageload spans, you can use this method to manually start
 such a span. Please note that this function will do nothing if
 `browserTracingIntegration` has not been enabled.
+
+By default, the pageload span continues the trace from the `sentry-trace` and `baggage` `<meta>` tags on the page.
+Pass `traceOptions` to continue a different trace instead.
 </SdkApi>
 
 <SdkApi
 name="startBrowserTracingNavigationSpan"
-signature="function startBrowserTracingNavigationSpan(client: Client, options: StartSpanOptions): Span | undefined"
+signature="function startBrowserTracingNavigationSpan(client: Client, options: StartSpanOptions, navigationOptions?: { url?: string; isRedirect?: boolean }): Span | undefined"
 categorySupported={["browser"]}
 >
 Start an navigation span that will be automatically ended when the page is
@@ -802,11 +905,14 @@ the `browserTracingIntegration` will automatically do that for you. However,
 if you opt-out of navigation spans, you can use this method to manually start
 such a span. Please note that this function will do nothing if
 `browserTracingIntegration` has not been enabled.
+
+Use `navigationOptions.url` to pass the destination URL of the navigation, and set `navigationOptions.isRedirect` to
+`true` if the navigation is a redirect.
 </SdkApi>
 
 <SdkApi
 name="reportPageLoaded"
-signature="function reportPageLoaded(): void"
+signature="function reportPageLoaded(client?: Client): void"
 categorySupported={["browser"]}
 availableSince="10.13.0"
 >
@@ -842,18 +948,15 @@ Sentry.reportPageLoaded();
 
 These utilities can be used for more advanced tracing use cases.
 
-<SdkApi name="spanToJSON" signature="function spanToJSON(span: Span): SpanJSON">
-  Convert a span to a JSON object. If you're using{" "}
-  <PlatformLink to="/tracing/streamed-spans/" fallbackPlatform="javascript">stream mode</PlatformLink>, we
-  recommend using [`spanToStreamedSpanJSON`](#spanToStreamedSpanJSON) instead.
+<SdkApi name="spanToJSON" signature="function spanToJSON(span: Span): StreamedSpanJSON">
+  Convert a span to a JSON object. If you're using {" "}
+  <PlatformLink to="/configuration/options/#traceLifecycle">`traceLifecycle: 'static'`</PlatformLink>,
+  use [`spanToStaticSpanJSON`](#spanToStaticSpanJSON) to get the `SpanJSON` format.
 </SdkApi>
 
-<SdkApi
-  name="spanToStreamedSpanJSON"
-  signature="function spanToStreamedSpanJSON(span: Span): StreamedSpanJSON"
->
-  Convert a span to a JSON object. Only available in{" "}
-  <PlatformLink to="/tracing/streamed-spans/" fallbackPlatform="javascript">stream mode</PlatformLink>.
+<SdkApi name="spanToStaticSpanJSON" signature="function spanToStaticSpanJSON(span: Span): SpanJSON">
+  Convert a span to the static `SpanJSON` format. Use this when working with transaction data in
+  transaction mode.
 </SdkApi>
 
 <SdkApi
@@ -873,9 +976,9 @@ These utilities can be used for more advanced tracing use cases.
 
 <SdkApi
   name="getActiveSpan"
-  signature="function getActiveSpan(): Span | undefined"
+  signature="function getActiveSpan(scope?: Scope): Span | undefined"
 >
-  Get the currently active span.
+  Get the currently active span. Pass a scope to get the active span of that scope instead of the current scope.
 </SdkApi>
 
 <SdkApi name="getRootSpan" signature="function getRootSpan(span: Span): Span">
@@ -891,12 +994,75 @@ These utilities can be used for more advanced tracing use cases.
 </SdkApi>
 
 <SdkApi
+  name="getSpanDescendants"
+  signature="function getSpanDescendants(span: Span): Span[]"
+>
+  Returns an array with the given span and all of its descendants.
+</SdkApi>
+
+<SdkApi
+  name="spanToTraceHeader"
+  signature="function spanToTraceHeader(span: Span): string"
+>
+  Convert a span to a `sentry-trace` header value.
+</SdkApi>
+
+<SdkApi
+  name="spanToBaggageHeader"
+  signature="function spanToBaggageHeader(span: Span): string | undefined"
+>
+  Convert a span to a `baggage` header value that contains the dynamic sampling
+  context of the span's trace.
+</SdkApi>
+
+<SdkApi
+  name="getTraceData"
+  signature="function getTraceData(options?: { span?: Span; scope?: Scope; client?: Client; propagateTraceparent?: boolean }): { 'sentry-trace'?: string; baggage?: string; traceparent?: string }"
+>
+Returns the trace propagation data of the active span, or of the current scope if there's no active span, as `sentry-trace` and `baggage` values. Use these values to propagate a trace manually, for example as headers of an outgoing request that the SDK doesn't instrument. If `propagateTraceparent` is `true`, the result also contains a W3C `traceparent` value.
+
+Returns an empty object if the SDK isn't initialized or is disabled.
+
+</SdkApi>
+
+<SdkApi
+  name="getTraceMetaTags"
+  signature="function getTraceMetaTags(traceData?: { 'sentry-trace'?: string; baggage?: string; traceparent?: string }): string"
+  categorySupported={['server', 'serverless']}
+>
+Returns the current trace data as HTML `<meta>` tags. Add them to the `<head>` of server-rendered HTML to continue the server trace in the browser. By default, it uses the result of [`getTraceData`](#getTraceData).
+
+```javascript
+function renderHtml() {
+  return `
+    <head>
+      ${Sentry.getTraceMetaTags()}
+    </head>
+  `;
+}
+```
+
+</SdkApi>
+
+<SdkApi
+  name="withStaticSpan"
+  signature="function withStaticSpan(callback: (span: SpanJSON) => SpanJSON): (span: StreamedSpanJSON) => StreamedSpanJSON"
+>
+  Wraps a <PlatformLink to="/configuration/options/#beforeSendSpan">`beforeSendSpan`</PlatformLink>{" "}
+  callback so it receives and returns the static `SpanJSON` format. Use it when
+  you set{" "}
+  <PlatformLink to="/configuration/options/#traceLifecycle">`traceLifecycle: 'static'`</PlatformLink>.
+  Without the wrapper, `beforeSendSpan` receives `StreamedSpanJSON`.
+</SdkApi>
+
+<SdkApi
   name="setConversationId"
-  signature="function setConversationId(conversationId: string | null): void"
+  signature="function setConversationId(conversationId: string | null | undefined): void"
+  availableSince="10.37.0"
 >
   Set a conversation ID that will be automatically applied to all subsequent AI spans within the current scope. This is useful for tracking multiple AI API calls that are part of the same conversation, allowing you to analyze entire conversation flows in Sentry.
 
-The conversation ID is stored on the isolation scope and automatically added as the `gen_ai.conversation.id` attribute to all AI-related spans. To unset the conversation ID, pass `null`.
+The conversation ID is stored on the isolation scope and automatically added as the `gen_ai.conversation.id` attribute to all AI-related spans. To unset the conversation ID, pass `null` or `undefined`.
 
 <Expandable title="Example">
 
@@ -915,21 +1081,33 @@ Sentry.setConversationId(null);
 
 </Expandable>
 
+<PlatformCategorySection supported={["server"]}>
+
 See <PlatformLink to="/agent-tracing/">Agent Tracing</PlatformLink> for more information on tracking AI conversations.
+
+</PlatformCategorySection>
 
 </SdkApi>
 
+<PlatformSection notSupported={["javascript.cloudflare"]}>
+
 ## Sessions
+
+<PlatformSection supported={["javascript.nextjs"]}>
+
+These APIs aren't available in the Edge runtime.
+
+</PlatformSection>
 
 Sessions allow you to track the release health of your application.
 See the <PlatformLink to="/configuration/releases/#sessions">Releases & Health</PlatformLink> page for more information.
 
-<SdkApi name="startSession" signature="function startSession(): Session">
-  Starts a new session.
+<SdkApi name="startSession" signature="function startSession(context?: SessionContext): Session">
+  Starts a new session. Optionally, pass a `SessionContext` with properties to set on the new session.
 </SdkApi>
 
 <SdkApi name="endSession" signature="function endSession(): void">
-  Ends the current session (but does not send it to Sentry).
+  Ends the current session and sends it to Sentry.
 </SdkApi>
 
 <SdkApi
@@ -940,6 +1118,8 @@ See the <PlatformLink to="/configuration/releases/#sessions">Releases & Health</
   end the session first.
 </SdkApi>
 
+</PlatformSection>
+
 ## Scopes
 
 See <PlatformLink to="/enriching-events/scopes/">Scopes</PlatformLink> for more information on how to use scopes,
@@ -947,17 +1127,21 @@ as well as for an explanation of the different types of scopes (current scope, i
 
 <SdkApi
   name="withScope"
-  signature="function withScope(callback: (scope: Scope) => void): void"
+  signature={`function withScope<T>(callback: (scope: Scope) => T): T
+function withScope<T>(scope: Scope | undefined, callback: (scope: Scope) => T): T`}
 >
-  Forks the current scope and calls the callback with the forked scope.
+  Forks the current scope and calls the callback with the forked scope. If you pass a scope as the first argument,
+  that scope is made the active scope in the callback instead. Returns the return value of the callback.
 </SdkApi>
 
 <SdkApi
   name="withIsolationScope"
-  signature="function withIsolationScope(callback: (scope: Scope) => void): void"
+  signature={`function withIsolationScope<T>(callback: (scope: Scope) => T): T
+function withIsolationScope<T>(isolationScope: Scope | undefined, callback: (scope: Scope) => T): T`}
 >
   Forks the current isolation scope and calls the callback with the forked
-  scope.
+  scope. If you pass an isolation scope as the first argument, that scope is made the active isolation scope in the
+  callback instead. Returns the return value of the callback.
 </SdkApi>
 
 <SdkApi name="getCurrentScope" signature="function getCurrentScope(): Scope">
@@ -986,7 +1170,7 @@ Note that in most cases you should not use this API, but instead use `withScope`
   .
 </SdkApi>
 
-## User Feedback
+## Feedback
 
 <SdkApi
   name="captureFeedback"
@@ -1073,6 +1257,7 @@ Note that in most cases you should not use this API, but instead use `withScope`
 <SdkApi
   name="getFeedback"
   signature="function getFeedback(): ReturnType<feedbackIntegration> | undefined"
+  categorySupported={['browser']}
 >
   Get the feedback integration, if it has been added. This can be used to access
   the feedback integration in a type-safe way.
@@ -1081,6 +1266,7 @@ Note that in most cases you should not use this API, but instead use `withScope`
 <SdkApi
   name="sendFeedback"
   signature="function sendFeedback(feedback: Feedback, hint?: Hint): Promise<string>"
+  categorySupported={['browser']}
   parameters={[
     {
       name: "feedback",
@@ -1203,6 +1389,7 @@ Note that in most cases you should not use this API, but instead use `withScope`
           { name: "timezone", type: "string" },
           { name: "failureIssueThreshold", type: "number" },
           { name: "recoveryThreshold", type: "number" },
+          { name: "isolateTrace", type: "boolean", description: "If true, start a new trace for the monitored callback instead of continuing the current trace." },
         ],
       },
     },
@@ -1213,11 +1400,11 @@ Note that in most cases you should not use this API, but instead use `withScope`
 
 <SdkApi
 name="withMonitor"
-signature={`function withMonitor(
+signature={`function withMonitor<T>(
 monitorSlug: string,
-callback: () => any,
+callback: () => T,
 monitorConfig?: MonitorConfig
-): string`}
+): T`}
 categorySupported={['server']}
 parameters={[
 {
@@ -1227,7 +1414,7 @@ parameters={[
 },
  {
   name: "callback",
-  type: '() => any',
+  type: '() => T',
   required: true,
 },
 {
@@ -1245,13 +1432,93 @@ parameters={[
       { name: "timezone", type: "string" },
       { name: "failureIssueThreshold", type: "number" },
       { name: "recoveryThreshold", type: "number" },
+      { name: "isolateTrace", type: "boolean", description: "If true, start a new trace for the monitored callback instead of continuing the current trace." },
     ],
   },
 },
 ]}
 >
-Wraps a callback with a cron monitor check in. The check in will be sent to Sentry when the callback finishes.
+Wraps a callback with a cron monitor check in. The check in will be sent to Sentry when the callback finishes. Returns the return value of the callback. If the callback returns a promise, the check in is sent when the promise settles.
 </SdkApi>
+
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.deno"]}>
+
+<SdkApi
+  name="cron"
+  signature="const cron: { instrumentNodeSchedule, instrumentCron, instrumentNodeCron }"
+  categorySupported={['server']}
+>
+Helpers that send check-ins for jobs scheduled with popular cron libraries. Use `cron.instrumentNodeSchedule` to instrument the `schedule` export of [`node-schedule`](https://www.npmjs.com/package/node-schedule).
+
+`cron.instrumentCron` and `cron.instrumentNodeCron` are deprecated. Use `cronJobIntegration` and `nodeCronIntegration` instead.
+
+See <PlatformLink to="/crons/">Crons</PlatformLink> for setup and examples.
+
+</SdkApi>
+
+</PlatformSection>
+
+## Library Instrumentation
+
+<SdkApi
+  name="trpcMiddleware"
+  signature="function trpcMiddleware(options?: { attachRpcInput?: boolean }): <T>(opts: SentryTrpcMiddlewareArguments<T>) => Promise<T>"
+  categorySupported={['server']}
+  parameters={[
+    {
+      name: "attachRpcInput",
+      type: "boolean",
+      description:
+        "Whether to include procedure inputs in reported events. If you don't set it, inputs are included when `dataCollection.httpBodies` includes `incomingRequest`.",
+    },
+  ]}
+>
+  Returns a tRPC middleware that creates spans for tRPC procedures and captures
+  their errors. Add it to your tRPC procedures with `.use()`. See{" "}
+  <PlatformLink to="/configuration/integrations/trpc/">tRPC</PlatformLink> for
+  an example.
+</SdkApi>
+
+<SdkApi
+  name="wrapMcpServerWithSentry"
+  signature="function wrapMcpServerWithSentry<S extends object>(mcpServerInstance: S, options?: McpServerWrapperOptions): S"
+  categorySupported={['server']}
+  parameters={[
+    {
+      name: "options",
+      type: {
+        name: "McpServerWrapperOptions",
+        properties: [
+          {
+            name: "recordInputs",
+            type: "boolean",
+            description:
+              "Whether to record tool and prompt input arguments. Defaults to `dataCollection.mcp.inputs`, then `dataCollection.genAI.inputs`.",
+          },
+          {
+            name: "recordOutputs",
+            type: "boolean",
+            description:
+              "Whether to record tool and prompt output results. Defaults to `dataCollection.mcp.outputs`, then `dataCollection.genAI.outputs`.",
+          },
+          {
+            name: "getOAuthClientName",
+            type: "(authInfo: { clientId: string; extra?: Record<string, unknown> } | undefined) => string | undefined",
+            description:
+              "Returns the registered OAuth client name for each incoming request. The SDK records it as `mcp.auth.client.name`. Tokens aren't recorded.",
+          },
+        ],
+      },
+    },
+  ]}
+>
+  Instruments an MCP server instance and returns the same instance. It supports
+  `@modelcontextprotocol/sdk` 1.x (from `1.9.0`) and `@modelcontextprotocol/server`
+  2.x, and you can call it before or after registering tools, resources, and
+  prompts. See <PlatformLink to="/mcp-monitoring/">MCP Monitoring</PlatformLink>{" "}
+  for setup.
+</SdkApi>
+
 </PlatformCategorySection>
 
 <PlatformSection supported={["javascript.sveltekit"]}>
@@ -1332,9 +1599,13 @@ export const GET = wrapServerRouteWithSentry(async () => {
 
 <SdkApi
   name="withServerActionInstrumentation"
-  signature={`function withServerActionInstrumentation(
+  signature={`function withServerActionInstrumentation<A extends (...args: any[]) => any>(
   serverActionName: string,
-  options?: Options,
+  callback: A
+  ): Promise<ReturnType<A>>
+function withServerActionInstrumentation<A extends (...args: any[]) => any>(
+  serverActionName: string,
+  options: Options,
   callback: A
   ): Promise<ReturnType<A>>`}
 >
@@ -1387,12 +1658,11 @@ export const GET = wrapServerRouteWithSentry(async () => {
 >
   Instrument the provided API route handler with Sentry for error and
   performance monitoring. This function wraps the handler exported from the
-  user's API page route file (which may or may not already be wrapped with
-  `withSentry`).
+  user's API page route file.
 </SdkApi>
 
 <SdkApi
-  name="wrapGetInitialPropsWithSentry "
+  name="wrapGetInitialPropsWithSentry"
   signature={`function wrapGetInitialPropsWithSentry(
   origGetInitialProps: GetInitialProps
   ): GetInitialProps`}
@@ -1402,9 +1672,9 @@ export const GET = wrapServerRouteWithSentry(async () => {
 </SdkApi>
 
 <SdkApi
-  name="wrapGetServerSidePropsWithSentry "
+  name="wrapGetServerSidePropsWithSentry"
   signature={`function wrapGetServerSidePropsWithSentry(
-  origGetInitialProps: GetInitialProps,
+  origGetServerSideProps: GetServerSideProps,
   parameterizedRoute: string
   ): GetServerSideProps`}
 >
@@ -1413,7 +1683,7 @@ export const GET = wrapServerRouteWithSentry(async () => {
 </SdkApi>
 
 <SdkApi
-  name="wrapGetStaticPropsWithSentry "
+  name="wrapGetStaticPropsWithSentry"
   signature={`function wrapGetStaticPropsWithSentry(
   origGetStaticPropsa: GetStaticProps<Props>,
   _parameterizedRoute: string
@@ -1424,7 +1694,7 @@ export const GET = wrapServerRouteWithSentry(async () => {
 </SdkApi>
 
 <SdkApi
-  name="wrapErrorGetInitialPropsWithSentry "
+  name="wrapErrorGetInitialPropsWithSentry"
   signature={`function wrapErrorGetInitialPropsWithSentry(
   origErrorGetInitialProps: ErrorGetInitialProps
   ): ErrorGetInitialProps`}
@@ -1435,7 +1705,7 @@ export const GET = wrapServerRouteWithSentry(async () => {
 </SdkApi>
 
 <SdkApi
-  name="wrapAppGetInitialPropsWithSentry "
+  name="wrapAppGetInitialPropsWithSentry"
   signature={`function wrapAppGetInitialPropsWithSentry(
   origAppGetInitialProps: AppGetInitialProps
   ): AppGetInitialProps`}
@@ -1446,7 +1716,7 @@ export const GET = wrapServerRouteWithSentry(async () => {
 </SdkApi>
 
 <SdkApi
-  name="wrapDocumentGetInitialPropsWithSentry "
+  name="wrapDocumentGetInitialPropsWithSentry"
   signature={`function wrapDocumentGetInitialPropsWithSentry(
   origDocumentGetInitialProps: DocumentGetInitialProps
   ): DocumentGetInitialProps`}
@@ -1456,14 +1726,116 @@ export const GET = wrapServerRouteWithSentry(async () => {
   wrapped version of the function.
 </SdkApi>
 
+<SdkApi
+  name="wrapPageComponentWithSentry"
+  signature={`function wrapPageComponentWithSentry<C>(
+  pageComponent: C
+  ): C`}
+>
+  Wraps a Pages Router page component with Sentry error instrumentation.
+</SdkApi>
+
+<SdkApi
+  name="wrapApiHandlerWithSentryVercelCrons"
+  signature={`function wrapApiHandlerWithSentryVercelCrons<F extends (...args: any[]) => any>(
+  handler: F,
+  vercelCronsConfig: { path?: string; schedule?: string }[] | undefined
+  ): F`}
+>
+  Wraps a Pages Router API route handler so it sends cron check-ins for the
+  Vercel Cron Jobs that call it. Pass the `crons` array from your `vercel.json`
+  as `vercelCronsConfig`. With webpack, the{" "}
+  <PlatformLink to="/configuration/build/#webpack.automaticVercelMonitors">`webpack.automaticVercelMonitors`</PlatformLink>{" "}
+  option applies this wrapper for you.
+</SdkApi>
+
+## App Router Instrumentation
+
+When you build with webpack, the SDK wraps App Router components, route handlers, and middleware automatically. Use these wrappers to instrument code manually, for example if you turned off <PlatformLink to="/configuration/build/#webpack.autoInstrumentAppDirectory">`webpack.autoInstrumentAppDirectory`</PlatformLink> or <PlatformLink to="/configuration/build/#webpack.autoInstrumentMiddleware">`webpack.autoInstrumentMiddleware`</PlatformLink>.
+
+<SdkApi
+  name="wrapRouteHandlerWithSentry"
+  signature={`function wrapRouteHandlerWithSentry<F extends (...args: any[]) => any>(
+  routeHandler: F,
+  context: {
+    method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD' | 'OPTIONS';
+    parameterizedRoute: string;
+    headers?: WebFetchHeaders;
+  }
+  ): (...args: Parameters<F>) => ReturnType<F> extends Promise<unknown> ? ReturnType<F> : Promise<ReturnType<F>>`}
+>
+  Wraps an App Router route handler (`route.(js|ts)`) with Sentry error and
+  performance instrumentation. For Pages Router API routes, use
+  [`wrapApiHandlerWithSentry`](#wrapApiHandlerWithSentry) instead.
+</SdkApi>
+
+<SdkApi
+  name="wrapServerComponentWithSentry"
+  signature={`function wrapServerComponentWithSentry<F extends (...args: any[]) => any>(
+  appDirComponent: F,
+  context: {
+    componentRoute: string;
+    componentType: 'Page' | 'Layout' | 'Head' | 'Not-found' | 'Loading' | 'Unknown';
+    headers?: WebFetchHeaders;
+  }
+  ): F`}
+>
+  Wraps an App Router server component with Sentry error instrumentation.
+</SdkApi>
+
+<SdkApi
+  name="wrapGenerationFunctionWithSentry"
+  signature={`function wrapGenerationFunctionWithSentry<F extends (...args: any[]) => any>(
+  generationFunction: F,
+  context: {
+    componentRoute: string;
+    componentType: string;
+    generationFunctionIdentifier: string;
+  }
+  ): F`}
+>
+  Wraps an App Router generation function, such as `generateMetadata`, with
+  Sentry error instrumentation.
+</SdkApi>
+
+<SdkApi
+  name="wrapMiddlewareWithSentry"
+  signature={`function wrapMiddlewareWithSentry<H extends (...args: any[]) => any>(
+  middleware: H
+  ): (...params: Parameters<H>) => Promise<ReturnType<H>>`}
+>
+  Wraps Next.js middleware with Sentry error instrumentation. The middleware
+  span itself comes from Next.js's built-in OpenTelemetry instrumentation.
+</SdkApi>
+
+## Request Error Capturing
+
+<SdkApi
+  name="captureRequestError"
+  signature={`function captureRequestError(
+  error: unknown,
+  request: { path: string; method: string; headers: Record<string, string | string[] | undefined> },
+  errorContext: { routerKind: string; routePath: string; routeType: string }
+  ): void`}
+>
+Reports errors that Next.js passes to the `onRequestError` instrumentation hook. Export it from your `instrumentation.(js|ts)` file:
+
+```javascript {filename:instrumentation.js}
+import * as Sentry from "@sentry/nextjs";
+
+export const onRequestError = Sentry.captureRequestError;
+```
+
+</SdkApi>
+
 </PlatformSection>
 
 <PlatformSection supported={["javascript.astro"]}>
 ## Server Request Instrumentation
 
-Astro server requests are automatically instrumented starting from Astro version `3.5.2`.
+Astro server requests are automatically instrumented.
 
-If you're below Astro version `3.5.2` or want to customize instrumentation, you can use `Sentry.handleRequest()` as an Astro middleware.
+If you want to customize instrumentation, you can use `Sentry.handleRequest()` as an Astro middleware.
 
 <SdkApi
   name="handleRequest"
@@ -1474,17 +1846,19 @@ If you're below Astro version `3.5.2` or want to customize instrumentation, you 
   {
     name: "trackClientIp",
     type: "boolean",
-    description: "When enabled, Sentry attaches the client's IP address to the event. This requires your Astro app to be configured for SSR or Hybrid rendering. Defaults to `false`.",
-    defaultValue: "false" },
+    description: "When enabled, Sentry attaches the client's IP address to the event. This requires your Astro app to be configured for SSR or Hybrid rendering.",
+    defaultValue: "dataCollection.userInfo" },
   ]}
 >
 Returns an Astro middleware handler that instruments incoming server requests with Sentry error and performance monitoring. It lets you control which additional data should be added to recorded request spans.
+
+`trackClientIp` defaults to the value of <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.userInfo`</PlatformLink>, which defaults to `true`.
 
 If you have multiple request handlers, make sure to add the Sentry middleware as the first handler in the sequence.
 
 <Alert>
 
-If you're using Astro version `>=3.5.2`, you must <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#disable-automatic-instrumentation">disable automatic instrumentation</PlatformLink> before adding this middleware manually.
+You must <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#disable-automatic-instrumentation">disable automatic instrumentation</PlatformLink> before adding this middleware manually.
 
 </Alert>
 
@@ -1496,7 +1870,7 @@ import { sequence } from "astro:middleware";
 
 export const onRequest = sequence(
   Sentry.handleRequest({
-    trackClientIp: true, // defaults to false
+    trackClientIp: true, // defaults to dataCollection.userInfo
   })
   // other middleware handlers
 );

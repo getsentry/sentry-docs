@@ -9,7 +9,11 @@ og_image: /og-images/product-insights-frontend-web-vitals-web-vitals-concepts.pn
 
 [Web Vitals](https://web.dev/vitals/) are a set of metrics defined by Google to measure render time, response time, and layout shift. Each data point provides insights about the overall [performance](/product/dashboards/sentry-dashboards/) of your application.
 
-The in-browser Sentry SDKs collect web vitals information (where supported) and adds that information to frontend [transactions](/product/dashboards/sentry-dashboards/transaction-summary/). These web vitals are then summarized in the [Web Vitals dashboard](/product/dashboards/sentry-dashboards/frontend/web-vitals/) to give you a quick overview of how each page is performing for your users.
+Sentry's browser SDKs collect supported Web Vitals and associate them with your application's traces. The [Web Vitals dashboard](/product/dashboards/sentry-dashboards/frontend/web-vitals/) summarizes these metrics to show how each page performs for your users.
+
+In JavaScript SDK version 11's default stream mode, LCP, CLS, and INP are sent as Web Vital spans. Earlier SDK versions and static mode can report vitals as measurements on pageload spans. In version 11, INP uses a Web Vital span in both modes.
+
+To configure collection, see the [WebVitals integration](/platforms/javascript/configuration/integrations/webvitals/). If your custom dashboards or alerts use INP measurements, see the [v11 migration guide](/platforms/javascript/migration/v10-to-v11/).
 
 ![Visualization of Web Vitals](../../img/diagram-transaction-vitals.png)
 
@@ -24,7 +28,7 @@ Google considers Core Web Vitals to be the most important metrics for measuring 
 ### Interaction to Next Paint (INP)
 
 <Alert>
-On March 12, 2024, Interaction to Next Paint (INP) replaced First Input Delay (FID) as a Core Web Vital. Prior to this, INP was an experimental metric that Sentry did not collect. To begin collecting INP measurements, make sure your JavaScript SDK version is [7.104.0](https://github.com/getsentry/sentry-javascript/releases/tag/7.104.0) or higher and that the option [`enableInp`](/platforms/javascript/tracing/instrumentation/automatic-instrumentation/#enableinp) is on (starting with version `8.0.0`, `enableInp` is enabled by default).
+INP replaced First Input Delay (FID) as a Core Web Vital on March 12, 2024. Sentry supports INP starting with JavaScript SDK version 7.104.0. It is enabled by default with BrowserTracing in version 8 and later. In version 11, configure collection through the [WebVitals integration](/platforms/javascript/configuration/integrations/webvitals/). The older `enableInp` option is deprecated.
 </Alert>
 
 [Interaction to Next Paint (INP)](https://web.dev/articles/inp) measures the time from when a user interacts with a page (through a click, tap, or keyboard input) to when the next paint (rendering of content on the screen) occurs. INP aims to assess how quickly users see a response from the website after taking an action, which is crucial for providing a smooth and responsive user experience.
@@ -67,6 +71,30 @@ As of March 12, 2024, First Input Delay (FID) was replaced as a Core Web Vital b
 
 [First Input Delay (FID)](https://web.dev/fid/) measures response time when a user tries to interact with the viewport by clicking a button, link, or any other custom JavaScript controller. FID data is critical for understanding whether interactions on an application page are successful or not.
 
+## Soft Navigations
+
+A soft navigation is a route change in a single-page application that updates the URL and the page content without loading a new document. No document loads, so browsers used to report Web Vitals only once, for the initial page load.
+
+Starting with JavaScript SDK version 11, Sentry reports a separate LCP, CLS, and INP for each soft navigation on browsers that support the Soft Navigations API (Chromium 151 and later). The vitals are attached to the route's `navigation` span, the same way page load vitals are attached to the `pageload` span.
+
+Soft navigation vitals aren't measured the same way as page load vitals:
+
+- **LCP** is measured from the interaction that triggered the navigation until the new route's largest content paints. Nothing is fetched from scratch, so it's usually much lower than a page load's LCP.
+- **CLS** and **INP** cover only the time spent on that route, instead of the whole time the page is open.
+- The page load's own LCP, CLS, and INP stop at the first soft navigation.
+- **TTFB**, **FP**, and **FCP** are only reported for page loads.
+
+The browser decides what counts as a soft navigation: a user interaction has to change the URL and lead to a visible paint. Route changes that don't qualify, such as programmatic redirects, don't report Web Vitals.
+
+Because the two aren't comparable, the [thresholds](#thresholds) below only apply to page loads, not to soft navigations or bfcache restores. Use the [**Measured on** filter](/product/dashboards/sentry-dashboards/frontend/web-vitals/#measured-on-filter) to look at soft navigations separately, or filter on the `browser.navigation.type:soft-navigation` span attribute in your own queries. To configure or disable collection, see the [WebVitals integration](/platforms/javascript/configuration/integrations/webvitals/#soft-navigations).
+
+## Back/Forward Cache Restores
+
+When a user navigates back or forward, the browser can restore the page instantly from its [back/forward cache (bfcache)](https://web.dev/articles/bfcache) instead of loading it again. Starting with JavaScript SDK version 11, Sentry reports a separate LCP, CLS, and INP for each restore and attaches them to the `navigation` span started for it.
+
+A restore's LCP is measured from the restore until the page paints again, so it's close to zero. CLS and INP start over at the restore. TTFB, FP, and FCP are only reported for page loads.
+
+Restores are near-instant, so they lower your p75 values when combined with page loads. Use the [**Measured on** filter](/product/dashboards/sentry-dashboards/frontend/web-vitals/#measured-on-filter) to look at them separately, or filter on the `browser.navigation.type:back-forward-cache` span attribute in your own queries. To configure or disable collection, see the [WebVitals integration](/platforms/javascript/configuration/integrations/webvitals/#backforward-cache-restores).
 
 ## Thresholds
 
@@ -102,3 +130,5 @@ Not all browsers fully support all web vitals. Sentry uses available web vitals 
 | [Time To First Byte](#time-to-first-byte-ttfb) (TTFB)             | ✓      | ✓    | ✓     | ✓       | ✓      |
 | [First Contentful Paint](#first-contentful-paint-fcp) (FCP)       | ✓      | ✓    | ✓     | ✓       | ✓      |
 | [First Input Delay](#first-input-delay-fid) (FID)                 | ✓      | ✓    | ✓     | ✓       |        |
+
+Web Vitals for [soft navigations](#soft-navigations) are only reported by Chrome, Edge, and Opera, starting with Chromium 151.

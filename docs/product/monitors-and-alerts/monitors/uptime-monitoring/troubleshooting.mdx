@@ -5,6 +5,12 @@ sidebar_order: 53
 description: "Learn how to troubleshoot potential Uptime Monitoring problems."
 ---
 
+## Stop Unwanted Uptime Checks
+
+If you receive unexpected uptime check requests, the monitor may have been [created automatically](/product/monitors-and-alerts/monitors/uptime-monitoring/automatic-detection/). Delete the monitor from the [Monitors](https://sentry.io/monitors/) page to stop future checks. An automatically detected monitor will not be re-created after you delete it.
+
+If you cannot delete the monitor immediately, you can block requests that use the `SentryUptimeBot` User-Agent shown below. Blocking requests does not itself disable the monitor. Delete or disable it in Sentry to stop its checks.
+
 ## Verify Firewall Configuration
 
 Some hosting platforms can block incoming requests from Sentry's Uptime Bot, falsely creating uptime issues. We recommend verifying your firewall configuration to ensure incoming requests from Sentry are allowed.
@@ -23,6 +29,20 @@ SentryUptimeBot/1.0 (+https://docs.sentry.io/product/monitors-and-alerts/monitor
 
 See [IP Ranges](/security-legal-pii/security/ip-ranges/#uptime-monitoring) for a complete list of IP addresses used for uptime checks.
 
+## Fix "Invalid Body JSON" Errors
+
+You can hit this error when a monitor uses a JSON body [assertion](/product/monitors-and-alerts/monitors/uptime-monitoring/#verification) against an endpoint with a large response, such as a third-party status page that lists every component. Sentry stops reading the response body after about 10 KB (10,000 bytes). In this case, the assertion receives incomplete JSON and the check fails, even when the endpoint is healthy. The same error occurs when the body doesn't finish downloading before the monitor's timeout.
+
+To see the full error, open the trace for a failed check and select the uptime check. Its `status_reason_type` attribute is `assertion_evaluation_error`, and its `status_reason_description` attribute starts with `Invalid Body JSON: EOF while parsing`.
+
+To check the size of a response in bytes, run:
+
+```bash
+curl -s https://example.com/api/status.json | wc -c
+```
+
+If the result is over 10,000, point the assertion at an endpoint that returns a smaller response.
+
 ## Verify That Alerts Match Downtime Issues
 
-Uptime monitors create downtime issues. If you're not receiving notifications when downtimes are detected, make sure you've [configured an Alert](/product/monitors-and-alerts/alerts/#creating-an-alert) whose sources and filters match those issues, with actions for the channels you expect.
+Uptime monitors create downtime issues. If you're not receiving notifications when downtimes are detected, make sure you've [configured an Alert](/product/monitors-and-alerts/alerts/create-alerts/) whose sources and filters match those issues, with actions for the channels you expect.

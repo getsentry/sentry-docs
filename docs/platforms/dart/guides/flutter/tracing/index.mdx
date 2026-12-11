@@ -1,12 +1,12 @@
 ---
 title: Set Up Tracing
 sidebar_title: Tracing
-description: "Learn how to enable tracing in your app using the Sentry Flutter SDK and discover valuable performance insights of your application."
+description: "Learn how to enable tracing in your app using the Sentry Flutter SDK and see where app starts, screen loads, and requests fail or slow down."
 sidebar_order: 4000
 sidebar_section: features
 ---
 
-With [tracing](/product/dashboards/sentry-dashboards/), Sentry tracks your software performance, measuring metrics like throughput and latency, and displaying the impact of errors across multiple systems. Sentry captures distributed traces consisting of transactions and spans, which measure individual services and individual operations within those services. Learn more about our model in [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/).
+With [tracing](/concepts/key-terms/tracing/), Sentry follows app starts, screen loads, and network requests so you can see where they fail or slow down. Spans record each operation. Learn more in [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/).
 
 <Alert>
 
@@ -16,7 +16,7 @@ If you're adopting Tracing in a high-throughput environment, we recommend testin
 
 <Alert>
 
-Sentry can send spans in one of two ways: the default transaction mode or stream mode, where spans are streamed to Sentry as they finish. See <PlatformLink to="/tracing/streamed-spans/">Streamed Spans</PlatformLink> to learn more.
+Sentry can send spans in one of two ways: stream mode (the default), where spans are sent in batches as they finish, or transaction mode, where spans are sent together when the transaction ends. See <PlatformLink to="/tracing/streamed-spans/">Streamed Spans</PlatformLink> to learn more.
 
 </Alert>
 
@@ -43,22 +43,9 @@ While you're testing, set <PlatformIdentifier name="traces-sample-rate" /> to `1
 
 ## Standalone App Start Tracing
 
-<Alert level="info">
+On Android and iOS, the SDK automatically reports startup as a separate `App Start` root with the `app.start` operation when tracing is enabled. It has its own sampling decision and is independent of the first screen's `ui.load` transaction.
 
-This feature is experimental and available since [version 9.26.0](https://github.com/getsentry/sentry-dart/blob/main/CHANGELOG.md#9260). The API is subject to change and may introduce breaking changes in future releases.
-
-</Alert>
-
-By default, app start data is attached to the first `ui.load` transaction in your app. Standalone app start tracing sends the app start as its own transaction instead, which gives you more accurate app start measurements because they no longer depend on a screen transaction being started. It's supported on Android and iOS.
-
-```dart
-await SentryFlutter.init((options) {
-  options.tracesSampleRate = 1.0;
-  options.enableStandaloneAppStartTracing = true;
-});
-```
-
-For more details, including how to extend the app start past the first frame, see <PlatformLink to="/integrations/app-start-instrumentation/#standalone-app-start-tracing">App Start Instrumentation</PlatformLink>.
+No extra enable flag is needed. For sampling examples and APIs to extend startup past the first frame, see <PlatformLink to="/integrations/app-start-instrumentation/">App Start Instrumentation</PlatformLink>.
 
 ## Next Steps
 

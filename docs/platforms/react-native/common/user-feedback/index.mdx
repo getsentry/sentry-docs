@@ -1,15 +1,15 @@
 ---
-title: Set Up User Feedback
-sidebar_title: User Feedback
-description: "Learn how to enable User Feedback in your app using the Sentry React Native SDK."
+title: Set Up Feedback
+sidebar_title: Feedback
+description: "Learn how to enable Feedback in your app using the Sentry React Native SDK."
 sidebar_order: 10
 sidebar_section: features
 og_image: /og-images/platforms-react-native-user-feedback.png
 ---
 
-The User Feedback feature allows you to collect user feedback from anywhere inside your application at any time, without needing an error event to occur first.
+The Feedback feature allows you to collect user feedback from anywhere inside your application at any time, without needing an error event to occur first.
 
-Note that if you're using a self-hosted Sentry instance, you'll need to be on version 24.4.2 or higher in order to use the full functionality of the User Feedback feature. Lower versions may have limited functionality.
+Note that if you're using a self-hosted Sentry instance, you'll need to be on version 24.4.2 or higher in order to use the full functionality of the Feedback feature. Lower versions may have limited functionality.
 
 |User Feedback iOS              |User Feedback Android                     |
 |:-----------------------------:|:---------------------------------------: |
@@ -90,6 +90,52 @@ For the full set of options you can pass to the `FeedbackForm` component see the
 <Alert>
 
 Note that when the device is offline, the feedback will be stored locally and sent when the device is back online.
+
+</Alert>
+
+### Opening the Feedback Form Over a Presented Sheet on iOS
+
+On iOS, `Sentry.showFeedbackForm()`, shake-to-report, and the auto-injected feedback button present the Feedback Form inside a React Native `Modal`. UIKit only allows one presentation per view controller, so when a native-stack screen is already presented as a sheet (`presentation: "formSheet"` or `"modal"` with `@react-navigation/native-stack`), UIKit refuses the second presentation and the form doesn't appear. Android is unaffected.
+
+To collect feedback while such a sheet is open, render the [`FeedbackForm`](#feedback-form-component) component yourself and control its visibility. On iOS, wrap it in react-native-screens' `FullWindowOverlay` so it draws above the presented sheet:
+
+```jsx
+import { useState } from "react";
+import { Button, Modal, Platform, StyleSheet, View } from "react-native";
+import { FeedbackForm } from "@sentry/react-native";
+import { FullWindowOverlay } from "react-native-screens";
+
+function FeedbackButton() {
+  const [visible, setVisible] = useState(false);
+  const close = () => setVisible(false);
+
+  // Pass the same options you'd give `feedbackIntegration(...)`
+  // (formTitle, namePlaceholder, styles, imagePicker, and so on).
+  const form = (
+    <View style={StyleSheet.absoluteFill}>
+      <FeedbackForm onFormClose={close} onFormSubmitted={close} />
+    </View>
+  );
+
+  return (
+    <>
+      <Button title="Give feedback" onPress={() => setVisible(true)} />
+      {visible &&
+        (Platform.OS === "ios" ? (
+          <FullWindowOverlay>{form}</FullWindowOverlay>
+        ) : (
+          <Modal transparent onRequestClose={close}>
+            {form}
+          </Modal>
+        ))}
+    </>
+  );
+}
+```
+
+<Alert>
+
+`FullWindowOverlay` requires `react-native-screens`, which is already installed in apps using native-stack navigation.
 
 </Alert>
 

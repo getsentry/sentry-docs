@@ -4,13 +4,13 @@ description: "Configure MSBuild properties in your .NET project to automatically
 sidebar_order: 10
 ---
 
-The [Sentry CLI](/cli) has many useful features that can improve your Sentry experience.
-For .NET, you can use it to upload [debug information files](/cli/dif), such as .NET `PDB` symbol files.
+The [Sentry CLI](https://cli.sentry.dev/) has many useful features that can improve your Sentry experience.
+For .NET, you can use it to upload [debug information files](https://cli.sentry.dev/commands/debug-files/), such as .NET `PDB` symbol files.
 This allows Sentry to show a more complete stack trace, including file names and line numbers.
 You can also use it to upload _source code_, which enables Sentry to display [source context](../../data-management/debug-files/source-context/)
 when viewing stack traces.
 
-While you can always run `sentry-cli` from the command line manually, we've made it easier by including it in the `Sentry`
+While you can always run Sentry CLI from the command line manually, we've made it easier by including it in the `Sentry`
 NuGet package, and providing properties to enable it from your build.
 
 ## Authentication
@@ -24,12 +24,12 @@ or use it in any way that it would be written to log files.
 
 </Alert>
 
-Any of the authentication methods accepted by the Sentry CLI can be used. See [Configuration and Authentication](/cli/configuration/).
+Any of the authentication methods accepted by the Sentry CLI can be used. See [Configuration and Authentication](https://cli.sentry.dev/configuration/).
 However, we generally recommend the following:
 
-- If building your releases on a developer workstation, [install the Sentry CLI](/cli/installation/) and then
-  call `sentry-cli login` to use the [automatic configuration](/cli/configuration/#to-use-the-automatic-option) option.
-  This will help you create an auth token and save it to the `~/.sentryclirc` file on the workstation.
+- If building your releases on a developer workstation, create an [organization auth token](/account/auth-tokens/#organization-tokens)
+  and set it in the `SENTRY_AUTH_TOKEN` environment variable, the same as on a CI/CD server. To run Sentry CLI commands yourself,
+  [install the Sentry CLI](https://cli.sentry.dev/getting-started/).
 
 - If building from a CI/CD server, use the secrets feature of your CI/CD platform to set the `SENTRY_AUTH_TOKEN` environment variable.
 
@@ -64,7 +64,7 @@ If you are self-hosting Sentry (rather than using sentry.io), then you will also
 
 <Alert title="Tip">
 
-Any of the [Sentry CLI configuration values](/cli/configuration/#configuration-values) can be set via environment variables
+Any of the [Sentry CLI configuration values](https://cli.sentry.dev/configuration/#configuration-file-sentryclirc) can be set via environment variables
 or in configuration files, such as shown in the above authentication steps.
 
 However, other than authentication, you should consider setting configuration values via the MSBuild properties described below,
@@ -173,7 +173,7 @@ Sentry will try to determine the release version automatically by checking the f
 1. The `SENTRY_RELEASE` environment variable, if set
 2. The `AssemblyInformationalVersionAttribute`, if defined
 3. The version of the entry assembly for the project
-4. The version suggested by running `sentry-cli releases propose-version`
+4. The version that the bundled Sentry CLI suggests with `releases propose-version`
 
 </SdkOption>
 
@@ -189,7 +189,7 @@ If not defined, Sentry will [generate a UUID](#SentryUploadAndroidProGuardMappin
 
 <SdkOption name="SentrySetCommits" type="bool">
 
-Enable `SentrySetCommits` to automatically [associate commits with the release](/cli/releases/#commit-integration).
+Enable `SentrySetCommits` to automatically [associate commits with the release](https://cli.sentry.dev/commands/release/#sentry-release-set-commits-orgversion).
 
 </SdkOption>
 
@@ -236,6 +236,7 @@ Controls whether source code files are uploaded to Sentry during the build. Defa
 
 Set this property to `true` to opt-in to sending source code to Sentry.
 This enables the display of [source context](../../data-management/debug-files/source-context/) when viewing stack traces.
+If your source code doesn't show up in Sentry, see [Missing Source Context](/platforms/dotnet/troubleshooting/#missing-source-context).
 
 <Alert>
 
@@ -260,6 +261,60 @@ There are two more properties, `SentryAuthToken` and `SentryApiKey`, that are av
 However we recommend that they are used only for simple testing, and not for production. If you decide to use
 them, be very careful that their values are not committed to source control or appear in build logs.
 A more secure approach is to set authentication via environment variable or `~/.sentryclirc` file,
+
+</Alert>
+
+## Uploading Debug Files Separately from the Build
+
+If you'd rather upload debug files in a separate pipeline step (for example, a release stage that runs after the build), leave `SentryUploadSymbols` and `SentryUploadSources` off and collect the files yourself. Then run `sentry-cli debug-files upload` on them later.
+
+The commands in this section are for Sentry CLI v3, the version that the `Sentry` NuGet package includes, which runs as `sentry-cli`. Sentry CLI v4 runs as `sentry`, and its `debug-files` commands take different options. To stay on v3, [pin the major version when you install it](https://cli.sentry.dev/migrating-from-v3/#where-v3-was-published), such as with `npm install -g @sentry/cli@3`.
+
+You don't need to filter files by extension. Sentry CLI reads each file's contents to find debug information, skips everything else, and looks inside `.zip` archives. You can upload a whole folder or a zipped artifact as-is.
+
+Without a filter, Sentry CLI uploads every debug file it finds. To upload the same file types as the MSBuild integration, pass the `-t` flags listed for your platform below. On Windows, macOS, and Linux without Native AOT, this leaves out the native libraries that come with the .NET runtime and other packages. With Native AOT, and on Android, iOS, and Mac Catalyst, those libraries have the same file type as your app's native code, so they're still uploaded. If your artifact includes [source bundles](#source-context), add `-t sourcebundle` too, or the filter leaves them out.
+
+### Which Files to Collect
+
+Collect the debug files that match the binaries you ship. Trimming can rewrite assemblies and give them new debug IDs, so for a trimmed app, the PDBs in `bin/` may not match.
+
+**Windows, macOS, Linux** (`-t pdb -t portablepdb`, or with Native AOT, `-t pdb -t dsym -t elf`)
+- The folder you deploy: your publish folder if you run `dotnet publish`, otherwise your build output folder. It holds the `.pdb` files, plus `.dll` and `.exe` files that may contain an embedded portable PDB.
+- With Native AOT (`PublishAot=true`), the publish folder holds the native debug file instead: `.pdb` (Windows), `.dbg` (Linux), or `.dSYM` (macOS).
+
+**Android** (`net*-android`, `-t pdb -t portablepdb -t elf`)
+- `bin/<Configuration>/<TargetFramework>/`, including subfolders: the `.pdb` and `.dll` files. With Native AOT, this also holds the native debug file in each `<RuntimeIdentifier>/native/` folder.
+- `obj/<Configuration>/<TargetFramework>/`, including subfolders: the `.so` native libraries, which include the `.dbg.so` debug files. Skip files ending in `.dll.so`.
+
+**iOS and Mac Catalyst** (`net*-ios`, `net*-maccatalyst`, `-t pdb -t portablepdb -t dsym`)
+- `bin/<Configuration>/<TargetFramework>/`, including subfolders: the `.dll` files and every `.dSYM` bundle the build produced. Mac Catalyst builds produce them only when archiving or with Native AOT. The debug file inside a `.dSYM` bundle has no extension, so copy the bundles as folders.
+- `obj/<Configuration>/<TargetFramework>/<RuntimeIdentifier>/postprocessed-assemblies/`: the `.pdb` files. If that folder doesn't exist, use `linked/` in the same place. These PDBs match the assemblies in the app. If neither folder exists, collect the `.pdb` files in `bin/` instead. Mac Catalyst Release builds target two runtime identifiers by default, so collect the folder for each.
+
+### Source Context
+
+Sentry CLI reads source files from the paths recorded in your PDBs, so you must bundle sources on the machine that built the app. Run this as part of the build for each PDB you collect, and include the resulting `.src.zip` files in your artifact:
+
+```shell
+sentry-cli debug-files bundle-sources -o path/to/symbols path/to/YourApp.pdb
+```
+
+Without `-o`, Sentry CLI writes each bundle next to its PDB. On desktop, that's the folder you deploy, so your source code would ship with your app.
+
+Pass each PDB by its path. On Windows, cmd and PowerShell pass a wildcard such as `*.pdb` through unexpanded, and Sentry CLI doesn't expand it either, so the command fails.
+
+If you build with `EmbedAllSources`, the sources are already inside the PDBs and you can skip this step. Use `EmbedAllSources` instead if your build uses SourceLink or maps source paths, for example with `ContinuousIntegrationBuild=true`. Otherwise Sentry CLI finds none of your source files and writes no bundle, without reporting an error. See [Missing Source Context](/platforms/dotnet/troubleshooting/#missing-source-context). If you deploy PDBs with your app, the embedded sources ship with it too.
+
+### Uploading
+
+Run the upload with Sentry CLI v3 installed and your auth token set, as described in [Authentication](#authentication):
+
+```shell
+sentry-cli debug-files upload --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ symbols.zip
+```
+
+<Alert>
+
+Sentry CLI retries some server errors, but not timeouts or dropped connections, so add a retry around this step in your CI system (for example, `retryCountOnTaskFailure` in Azure Pipelines).
 
 </Alert>
 

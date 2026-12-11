@@ -12,9 +12,9 @@ To verify this, open up the issue from the Sentry UI and check if the release is
 
 ## Verify artifacts are uploaded
 
-Once your release is properly configured and issues are tagged, you can find the artifacts uploaded to Sentry by navigating to **[Settings] > Projects > Select your project > Source Maps**.
+Once your release is properly configured and issues are tagged, you can find the artifacts uploaded to Sentry by navigating to **[Settings] > Projects > Select your project > [Source Maps](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/source-maps/)**.
 
-Additionally, make sure all of the necessary files are available. For Sentry to de-minify your stack traces you must provide both the minified files (for example, app.min.js) and the corresponding source maps. In case the source map files do not contain your original source code (`sourcesContent`), you must additionally provide the original source files. Alternatively, sentry-cli will automatically embed the sources (if missing) into your source maps.
+Additionally, make sure all of the necessary files are available. For Sentry to de-minify your stack traces you must provide both the minified files (for example, app.min.js) and the corresponding source maps. In case the source map files do not contain your original source code (`sourcesContent`), you must additionally provide the original source files. Alternatively, the Sentry CLI will automatically embed the sources (if missing) into your source maps.
 
 ## Verify `sourceMappingURL` is present
 
@@ -29,9 +29,9 @@ Alternately, instead of `sourceMappingURL`, you can set a `SourceMap` HTTP heade
 ## Verify artifact distribution value matches value configured in your SDK
 
 Whenever you are using a distribution identifier (the `dist` configuration option in the SDK), the same value has to be used during source map upload. Conversely, if your source maps are getting uploaded with a `dist` value, the same value must be set in your SDK.
-To add a `dist` value to your uploaded source maps, use the `--dist` flag with `sentry-cli` or the `dist` option in our [Sentry Bundler Plugins](https://github.com/getsentry/sentry-javascript-bundler-plugins) (like for example `@sentry/webpack-plugin`). To set the `dist` value in the SDK, use the `dist` option in your `Sentry.init()`.
+To add a `dist` value to your uploaded source maps, use the `--dist` flag with the Sentry CLI or the `dist` option in our [Sentry Bundler Plugins](https://github.com/getsentry/sentry-javascript-bundler-plugins) (like for example `@sentry/webpack-plugin`). To set the `dist` value in the SDK, use the `dist` option in your `Sentry.init()`.
 
-To verify that the distribution has been set correctly in the SDK, open an issue in the Sentry UI and check that the `dist` tag is present. For artifacts, go to the `Source Maps` page in project settings, choose the release shown on the event you just checked, and verify that the `dist` value (in the small oval next to the upload time) matches that on the event.
+To verify that the distribution has been set correctly in the SDK, open an issue in the Sentry UI and check that the `dist` tag is present. For artifacts, go to the [`Source Maps`](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/source-maps/) page in project settings, choose the release shown on the event you just checked, and verify that the `dist` value (in the small oval next to the upload time) matches that on the event.
 
 </PlatformSection>
 
@@ -39,9 +39,19 @@ To verify that the distribution has been set correctly in the SDK, open an issue
 
 If you've uploaded source maps and they aren't applying to your code in an issue in Sentry, take a look at the JSON of the event and look for the `abs_path` to see exactly where we're attempting to resolve the file - for example, `http://localhost:8000/scripts/script.js` (`abs_path` will appear once for each frame in the stack trace - match this up with the file(s) that are not deminified.). A link to the JSON view can be found at the top of the issue page next to the date the event occurred. The uploaded artifact names must match these values.
 
-If you have **dynamic values in your path** (for example, `https://www.site.com/{some_value}/scripts/script.js`), you may want to use the <PlatformSection notSupported={['javascript.node', 'javascript.aws-lambda', 'javascript.azure-functions', 'javascript.connect', 'javascript.express', 'javascript.fastify', 'javascript.gcp-functions', 'javascript.hapi', 'javascript.hono', 'javascript.koa', 'javascript.nestjs']}><PlatformLink to="/configuration/integrations/rewriteframes">`rewriteFrames` integration</PlatformLink></PlatformSection><PlatformSection supported={['javascript.node', 'javascript.aws-lambda', 'javascript.azure-functions', 'javascript.connect', 'javascript.express', 'javascript.fastify', 'javascript.gcp-functions', 'javascript.hapi', 'javascript.hono', 'javascript.koa', 'javascript.nestjs']}><PlatformLink to="/configuration/integrations/pluggable-integrations/#rewriteframes">`rewriteFrames` integration</PlatformLink></PlatformSection> to change your `abs_path` values.
+<PlatformSection notSupported={["javascript.cordova"]}>
 
-### Using sentry-cli
+If you have **dynamic values in your path** (for example, `https://www.site.com/{some_value}/scripts/script.js`), you may want to use the <PlatformLink to="/configuration/integrations/rewriteframes/">`rewriteFrames` integration</PlatformLink> to change your `abs_path` values.
+
+</PlatformSection>
+
+### Using Sentry CLI
+
+<Alert>
+
+These examples are for Sentry CLI v3 and earlier, which run as `sentry-cli`. Sentry CLI v4 runs as `sentry` and [changes some commands](https://cli.sentry.dev/migrating-from-v3/). To keep using `sentry-cli`, [install v3](https://cli.sentry.dev/migrating-from-v3/#where-v3-was-published), such as with `npm install -g @sentry/cli@3`. Sentry CLI v3 officially supports self-hosted Sentry 25.11.1 and later. For older self-hosted versions, use v2 (`@sentry/cli@2`).
+
+</Alert>
 
 If your `sourceMappingURL` comment is similar to:
 
@@ -50,7 +60,7 @@ If your `sourceMappingURL` comment is similar to:
 // sourceMappingURL=script.min.js.map
 ```
 
-An example `sentry-cli` command to upload these files correctly would look like this (assuming you're in the `/scripts` directory, running your web server from one directory higher, which is why we're using the `--url-prefix` option):
+An example Sentry CLI command to upload these files correctly would look like this (assuming you're in the `/scripts` directory, running your web server from one directory higher, which is why we're using the `--url-prefix` option):
 
 ```shell
 sentry-cli sourcemaps upload --url-prefix '~/scripts' .
@@ -208,13 +218,19 @@ If you have the same (incorrect) results locally as you do via Sentry, double-ch
 
 The Sentry API currently only works with source maps and source files that are uploaded as plain text (UTF-8 encoded). If the files are uploaded in a compressed format (for example, gzip), they will be not be interpreted correctly.
 
-If you are using `sentry-cli` to upload your artifacts, starting with version `2.4.0` you can add the `--decompress` flag to your `sourcemaps upload` commands.
+If you are using the Sentry CLI to upload your artifacts, starting with version `2.4.0` you can add the `--decompress` flag to your `sourcemaps upload` commands.
 
 Sometimes build scripts and plugins produce pre-compressed minified files (for example, webpack's [compression plugin](https://github.com/webpack/compression-webpack-plugin)). In these cases, you'll need to disable such plugins and perform the compression **after** the generated source maps/source files have been uploaded to Sentry.
 
+<PlatformCategorySection supported={['browser-only']}>
+<PlatformSection notSupported={['javascript.cordova']}>
+
 ### Verify Source Fetching is Enabled
 
-If you're <PlatformLink to="/sourcemaps/uploading/hosting-publicly/">hosting your source maps publicly</PlatformLink>, make sure you have the "Enable JavaScript source fetching" option activated under **[Settings] > Projects > Select your project > General Settings**.
+If you're <PlatformLink to="/sourcemaps/uploading/hosting-publicly/">hosting your source maps publicly</PlatformLink>, make sure you have the "Enable JavaScript source fetching" option activated under **Project Settings > [General](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/)**.
+
+</PlatformSection>
+</PlatformCategorySection>
 
 ## (Self-Hosted Sentry) Verify the `symbolicator` service is operating normally
 

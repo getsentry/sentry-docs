@@ -2,7 +2,7 @@ import './styles.scss';
 
 import {bundleMDX} from 'mdx-bundler';
 import {Fragment, ReactElement, useMemo} from 'react';
-import {type API} from 'sentry-docs/build/resolveOpenAPI';
+import {type API, type APIParameter} from 'sentry-docs/build/resolveOpenAPI';
 import {getMDXComponent} from 'sentry-docs/getMDXComponent';
 import {mdxComponents} from 'sentry-docs/mdxComponents';
 import remarkCodeTabs from 'sentry-docs/remark-code-tabs';
@@ -12,9 +12,47 @@ import {ApiExamples} from '../apiExamples/apiExamples';
 import {DocPage} from '../docPage';
 import {SmartLink} from '../smartLink';
 
-function Params({params}) {
+// Nested descriptions longer than this keep their first paragraph visible and
+// collapse the rest, so a field like a widget query's `aggregates` doesn't push its
+// siblings off the screen.
+const COLLAPSE_DESCRIPTION_LENGTH = 300;
+
+// Descriptions come from serializer help text and docstrings, which aren't written
+// as MDX: text like `x + w <= 6` fails to compile. Show those as plain text instead
+// of failing the whole page.
+function parseDescription(source: string): Promise<ReactElement> {
+  return parseMarkdown(source).catch(() => <p>{source}</p>);
+}
+
+function ParamDescription({
+  description,
+  collapsible,
+}: {
+  collapsible: boolean;
+  description: string;
+}) {
+  const breakIndex = description.indexOf('\n\n');
+  if (
+    !collapsible ||
+    description.length <= COLLAPSE_DESCRIPTION_LENGTH ||
+    breakIndex < 0
+  ) {
+    return parseDescription(description);
+  }
   return (
-    <dl className="api-params">
+    <Fragment>
+      {parseDescription(description.slice(0, breakIndex))}
+      <details className="api-param-more">
+        <summary>Show more</summary>
+        {parseDescription(description.slice(breakIndex + 2))}
+      </details>
+    </Fragment>
+  );
+}
+
+function Params({params, depth = 0}: {params: APIParameter[]; depth?: number}) {
+  return (
+    <dl className={depth > 0 ? 'api-params api-params-nested' : 'api-params'}>
       {params.map(param => {
         return (
           <Fragment key={param.name}>
@@ -24,42 +62,64 @@ function Params({params}) {
                 {!!param.schema?.type && (
                   <em>
                     ({param.schema.type}
-                    {param.schema.items && `(${param.schema.items.type})`})
+                    {param.schema.items?.type && `(${param.schema.items.type})`})
                   </em>
+                )}
+                {param.experimental && (
+                  <span
+                    className="ml-2 align-middle text-xs font-medium px-2 py-0.5 rounded bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
+                    title="This parameter is under active development and may change."
+                  >
+                    Experimental
+                  </span>
                 )}
               </div>
               {!!param.required && <div className="required">REQUIRED</div>}
             </dt>
 
-            {!!param.description && (
-              <dd>
-                {param.schema?.enum && (
-                  <Fragment>
-                    <b>choices</b>:
-                    <ul>
-                      <code>
-                        {param.schema?.enum.map(e => {
-                          return <li key={e}>{e}</li>;
-                        })}
-                      </code>
-                    </ul>
-                  </Fragment>
-                )}
-                {param.schema?.items?.enum && (
-                  <Fragment>
-                    <b>choices</b>:
-                    <ul>
-                      <code>
-                        {param.schema?.items?.enum.map(e => {
-                          return <li key={e}>{e}</li>;
-                        })}
-                      </code>
-                    </ul>
-                  </Fragment>
-                )}
-                {param.description && parseMarkdown(param.description)}
-              </dd>
-            )}
+            {/* Always emit a <dd>, even an empty one: the markdown export turns a run of
+                <dt>s with no <dd> between them into one list item with a nested list. */}
+            <dd>
+              {param.schema?.enum && (
+                <Fragment>
+                  <b>choices</b>:
+                  <ul>
+                    <code>
+                      {param.schema?.enum.map(e => {
+                        return <li key={e}>{e}</li>;
+                      })}
+                    </code>
+                  </ul>
+                </Fragment>
+              )}
+              {param.schema?.items?.enum && (
+                <Fragment>
+                  <b>choices</b>:
+                  <ul>
+                    <code>
+                      {param.schema?.items?.enum.map(e => {
+                        return <li key={e}>{e}</li>;
+                      })}
+                    </code>
+                  </ul>
+                </Fragment>
+              )}
+              {param.description && (
+                <ParamDescription
+                  description={param.description}
+                  collapsible={depth > 0}
+                />
+              )}
+              {!!param.children?.length && (
+                <details className="api-param-children">
+                  <summary>
+                    Show {param.children.length}{' '}
+                    {param.children.length === 1 ? 'property' : 'properties'}
+                  </summary>
+                  <Params params={param.children} depth={depth + 1} />
+                </details>
+              )}
+            </dd>
           </Fragment>
         );
       })}

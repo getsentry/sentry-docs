@@ -295,6 +295,38 @@ const developerDocsRedirects = [
     destination: '/sdk/foundations/processing/batch-processor/',
   },
   {
+    source: '/sdk/telemetry/spans/filtering/',
+    destination: '/sdk/telemetry/spans/#spec-filtering',
+  },
+  {
+    source: '/sdk/telemetry/spans/implementation/',
+    destination: '/sdk/telemetry/spans/#implementation-guidelines',
+  },
+  {
+    source: '/sdk/telemetry/spans/sampling/',
+    destination: '/sdk/telemetry/spans/#spec-sampling',
+  },
+  {
+    source: '/sdk/telemetry/spans/scrubbing-data/',
+    destination: '/sdk/telemetry/spans/#spec-data-scrubbing',
+  },
+  {
+    source: '/sdk/telemetry/spans/span-api/',
+    destination: '/sdk/telemetry/spans/#public-api',
+  },
+  {
+    source: '/sdk/telemetry/spans/span-buffer/',
+    destination: '/sdk/telemetry/spans/#spec-span-buffer',
+  },
+  {
+    source: '/sdk/telemetry/spans/span-protocol/',
+    destination: '/sdk/telemetry/spans/#wire-format',
+  },
+  {
+    source: '/sdk/telemetry/spans/span-trace-propagation/',
+    destination: '/sdk/telemetry/spans/#spec-trace-propagation',
+  },
+  {
     source: '/sdk/telemetry/telemetry-buffer/',
     destination: '/sdk/foundations/processing/telemetry-processor/',
   },
@@ -444,7 +476,8 @@ const developerDocsRedirects = [
   },
   {
     source: '/backend/cross-region-replication/',
-    destination: '/application-architecture/multi-region-deployment/cross-region-replication/',
+    destination:
+      '/application-architecture/multi-region-deployment/cross-region-replication/',
   },
   {
     source: '/backend/cross-region-rpc/',
@@ -587,6 +620,12 @@ const developerDocsRedirects = [
 
 /** @type {import('next/dist/lib/load-custom-routes').Redirect[]} */
 const userDocsRedirects = [
+  {
+    source: '/platforms/javascript/guides/:guide/opentelemetry/integration/',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/opentelemetry/',
+  },
+
   // Guides → Get Started restructure
   {
     source: '/guides/',
@@ -651,7 +690,11 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/vanta-eu/',
-    destination: '/integrations/compliance/vanta-eu/',
+    destination: '/integrations/compliance/vanta/',
+  },
+  {
+    source: '/organization/integrations/vanta-eu/',
+    destination: '/integrations/compliance/vanta/',
   },
   {
     source: '/integrations/amazon-sqs/',
@@ -882,6 +925,10 @@ const userDocsRedirects = [
     destination: '/integrations/source-code-mgmt/github/',
   },
   {
+    source: '/integrations/source-code-mgmt/github-enterprise/',
+    destination: '/integrations/source-code-mgmt/github/',
+  },
+  {
     source: '/integrations/gitlab/',
     destination: '/integrations/source-code-mgmt/gitlab/',
   },
@@ -895,6 +942,22 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/cursor/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/daveio/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/daveio/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/fixa/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/fixa/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -915,7 +978,7 @@ const userDocsRedirects = [
   },
   {
     source: '/account/cli/configuration/',
-    destination: '/cli/configuration/',
+    destination: 'https://cli.sentry.dev/configuration/?from=sentry-docs',
   },
   {
     source: '/organization/integrations/telegram-alerts-bot/',
@@ -970,6 +1033,143 @@ const userDocsRedirects = [
     destination: '/platforms/javascript/guides/aws-lambda/install/cjs-npm__v9.x/',
   },
   {
+    // Previous Nuxt setup method (--import)
+    source: '/platforms/javascript/guides/nuxt/install/cli-import/',
+    destination: '/platforms/javascript/guides/nuxt/install/',
+  },
+  {
+    // Previous Nuxt setup method (top-level import)
+    source: '/platforms/javascript/guides/nuxt/install/limited-server-tracing/',
+    destination: '/platforms/javascript/guides/nuxt/install/',
+  },
+  {
+    // Previous Nuxt setup method (dynamic import)
+    source: '/platforms/javascript/guides/nuxt/install/dynamic-import/',
+    destination: '/platforms/javascript/guides/nuxt/install/',
+  },
+  {
+    // The Nuxt SDK links to this path in its Cloudflare build warning
+    source: '/platforms/javascript/guides/nuxt/install/cloudflare-workers/',
+    destination: '/platforms/javascript/guides/nuxt/manual-setup/cloudflare/',
+  },
+  // The Cloudflare quick starts of these frameworks moved from the Cloudflare guide into the framework guides.
+  {
+    source:
+      '/platforms/javascript/guides/cloudflare/frameworks/:framework(astro|hono|nextjs|nuxt|remix|sveltekit)/',
+    destination: '/platforms/javascript/guides/:framework/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/frameworks/tanstack-start/',
+    destination:
+      '/platforms/javascript/guides/tanstackstart-react/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/guides/remix/frameworks/',
+    destination: '/platforms/javascript/guides/remix/manual-setup/cloudflare/',
+  },
+  // The quick starts for other runtimes became manual setups.
+  {
+    source:
+      '/platforms/javascript/guides/:framework(astro|flue|hono|mastra|nextjs|nuxt|pi-durable|react-router|remix|sveltekit|tanstackstart-react)/cloudflare/',
+    destination: '/platforms/javascript/guides/:framework/manual-setup/cloudflare/',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/:framework(pi-durable|react-router)/:runtime(bun|deno)/',
+    destination: '/platforms/javascript/guides/:framework/manual-setup/:runtime/',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/frameworks/hydrogen-react-router/',
+    destination: '/platforms/javascript/guides/react-router/hydrogen/',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/frameworks/hydrogen-remix/',
+    destination: '/platforms/javascript/guides/remix/hydrogen/',
+  },
+  {
+    // The Cloudflare quick start links to every framework page.
+    source: '/platforms/javascript/guides/cloudflare/frameworks/',
+    destination: '/platforms/javascript/guides/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/guides/nextjs/best-practices/deploying-on-cloudflare/',
+    destination: '/platforms/javascript/guides/nextjs/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/guides/connect/',
+    destination: '/platforms/javascript/guides/node/',
+  },
+  {
+    source: '/platforms/javascript/guides/connect/:path*',
+    destination: '/platforms/javascript/guides/node/',
+  },
+  {
+    source: '/platforms/javascript/guides/node/install/lightweight/',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/opentelemetry/',
+  },
+  {
+    source: '/platforms/javascript/guides/express/install/lightweight/',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/opentelemetry/',
+  },
+  {
+    source: '/platforms/javascript/guides/fastify/install/lightweight/',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/opentelemetry/',
+  },
+  {
+    source: '/platforms/javascript/guides/hapi/install/lightweight/',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/opentelemetry/',
+  },
+  {
+    source: '/platforms/javascript/guides/hono/install/lightweight/',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/opentelemetry/',
+  },
+  {
+    source: '/platforms/javascript/guides/koa/install/lightweight/',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/opentelemetry/',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/:guide(node|express|fastify|hapi|hono|koa|nestjs)/install/esm/',
+    destination: '/platforms/javascript/guides/:guide/',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/:guide(node|express|fastify|hapi|hono|koa|nestjs)/install/commonjs/',
+    destination: '/platforms/javascript/guides/:guide/',
+  },
+  // Express, Fastify, Hapi, Hono and Koa are single landing pages, their subpages moved to Node.js.
+  {
+    source: '/platforms/javascript/guides/fastify/features/:path*',
+    destination: '/platforms/javascript/guides/node/configuration/integrations/fastify/',
+  },
+  {
+    source: '/platforms/javascript/guides/hono/:section(features|manual-setup)/:path*',
+    destination: '/platforms/javascript/guides/hono/',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/:guide(express|fastify|hapi|hono|koa)__v:version/:path*',
+    destination: '/platforms/javascript/guides/node/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide(express|fastify|hapi|hono|koa)/:path+',
+    destination: '/platforms/javascript/guides/node/:path+/',
+  },
+  {
+    source: '/platforms/javascript/guides/nestjs/install/esm-without-import/',
+    destination: '/platforms/javascript/guides/nestjs/',
+  },
+  {
+    source: '/platforms/javascript/guides/nestjs/install/',
+    destination: '/platforms/javascript/guides/nestjs/',
+  },
+  {
     source: '/platforms/javascript/guides/react-router/features/instrumentation-api/',
     destination: '/platforms/javascript/guides/react-router/manual-setup/',
   },
@@ -1003,19 +1203,15 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/organization/integrations/work-os/',
-    destination: '/integrations/third-party-integrations/',
-  },
-  {
-    source: '/organization/integrations/watchdog-security/',
-    destination: '/integrations/third-party-integrations/',
-  },
-  {
     source: '/organization/integrations/releasetag/',
     destination: '/integrations/third-party-integrations/',
   },
   {
     source: '/organization/integrations/kawachai/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/kosuke/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1043,7 +1239,23 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/organization/integrations/struct-managed-monitors/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/organization/integrations/aether/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/aldena/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/ando/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/arg0-app/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1060,6 +1272,10 @@ const userDocsRedirects = [
   },
   {
     source: '/organization/integrations/shiprail/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/shipfox/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1083,7 +1299,11 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/organization/integrations/deviera/',
+    source: '/organization/integrations/hookdeck/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/deviera-official/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1095,6 +1315,10 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/organization/integrations/leroy-ai/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/organization/integrations/logbrew/',
     destination: '/integrations/third-party-integrations/',
   },
@@ -1103,7 +1327,15 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/organization/integrations/superplane/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/organization/integrations/bugzero/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/bugzerodev/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1111,7 +1343,15 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/organization/integrations/clip-by-arito/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/organization/integrations/ellipsis/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/ellipsis-beta/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1123,7 +1363,7 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/organization/integrations/stackstitch/',
+    source: '/organization/integrations/stackstitch-connector/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1131,11 +1371,15 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/organization/integrations/applied-edge/',
+    source: '/organization/integrations/applied-edge-prod/',
     destination: '/integrations/third-party-integrations/',
   },
   {
     source: '/organization/integrations/fml/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/holmes/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1163,10 +1407,6 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/organization/integrations/synthreo/',
-    destination: '/integrations/third-party-integrations/',
-  },
-  {
     source: '/organization/integrations/waroom/',
     destination: '/integrations/third-party-integrations/',
   },
@@ -1190,6 +1430,38 @@ const userDocsRedirects = [
     source: '/organization/integrations/modem/',
     destination: '/integrations/third-party-integrations/',
   },
+  {
+    source: '/organization/integrations/motir/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/islo/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/mudeer/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/stacklink/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/brix/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/ace-ai/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/evergreen/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/fareeqy/',
+    destination: '/integrations/third-party-integrations/',
+  },
   // DOCS-2426: WorkOS is an SSO provider; no dedicated page exists
   {
     source: '/organization/integrations/workos/',
@@ -1202,19 +1474,15 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/integrations/work-os/',
-    destination: '/integrations/third-party-integrations/',
-  },
-  {
-    source: '/integrations/watchdog-security/',
-    destination: '/integrations/third-party-integrations/',
-  },
-  {
     source: '/integrations/releasetag/',
     destination: '/integrations/third-party-integrations/',
   },
   {
     source: '/integrations/kawachai/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/kosuke/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1242,7 +1510,23 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/integrations/struct-managed-monitors/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/integrations/aether/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/aldena/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/ando/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/arg0-app/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1259,6 +1543,10 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/shiprail/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/shipfox/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1282,7 +1570,11 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/integrations/deviera/',
+    source: '/integrations/hookdeck/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/deviera-official/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1294,6 +1586,10 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/integrations/leroy-ai/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/integrations/logbrew/',
     destination: '/integrations/third-party-integrations/',
   },
@@ -1302,7 +1598,15 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/integrations/superplane/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/integrations/bugzero/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/bugzerodev/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1310,7 +1614,15 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/integrations/clip-by-arito/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/integrations/ellipsis/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/ellipsis-beta/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1322,7 +1634,7 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/integrations/stackstitch/',
+    source: '/integrations/stackstitch-connector/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1330,11 +1642,15 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/integrations/applied-edge/',
+    source: '/integrations/applied-edge-prod/',
     destination: '/integrations/third-party-integrations/',
   },
   {
     source: '/integrations/fml/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/holmes/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1362,10 +1678,6 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
-    source: '/integrations/synthreo/',
-    destination: '/integrations/third-party-integrations/',
-  },
-  {
     source: '/integrations/waroom/',
     destination: '/integrations/third-party-integrations/',
   },
@@ -1387,6 +1699,38 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/modem/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/motir/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/islo/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/mudeer/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/stacklink/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/brix/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/ace-ai/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/evergreen/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/fareeqy/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -1431,7 +1775,7 @@ const userDocsRedirects = [
   },
   {
     source: '/product/cli/:path*',
-    destination: '/cli/:path*',
+    destination: 'https://cli.sentry.dev/?from=sentry-docs',
   },
   {
     source: '/product/reference/:path*',
@@ -1449,7 +1793,8 @@ const userDocsRedirects = [
   },
   {
     source: '/product/sentry-basics/integrate-frontend/initialize-sentry-sdk/',
-    destination: '/product/sentry-basics/getting-started-tutorial/initialize-sentry-sdk-frontend/',
+    destination:
+      '/product/sentry-basics/getting-started-tutorial/initialize-sentry-sdk-frontend/',
   },
   {
     source: '/product/sentry-basics/integrate-frontend/generate-first-error/',
@@ -1457,7 +1802,8 @@ const userDocsRedirects = [
   },
   {
     source: '/product/sentry-basics/integrate-frontend/upload-source-maps/',
-    destination: '/product/sentry-basics/getting-started-tutorial/enable-readable-stack-traces/',
+    destination:
+      '/product/sentry-basics/getting-started-tutorial/enable-readable-stack-traces/',
   },
   {
     source: '/product/sentry-basics/integrate-frontend/configure-scms/',
@@ -1748,6 +2094,18 @@ const userDocsRedirects = [
     destination:
       '/platforms/javascript/guides/:guide/sourcemaps/uploading/hosting-publicly',
   },
+  // The Ionic Capacitor source maps page only exists for the Capacitor guide.
+  {
+    source: '/platforms/javascript/sourcemaps/uploading/ionic-capacitor/',
+    destination:
+      '/platforms/javascript/guides/capacitor/sourcemaps/uploading/ionic-capacitor/',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/:guide(angular|astro|aws-lambda|azure-functions|bun|cloudflare|cordova|deno|effect|electron|elysia|ember|eve|express|fastify|firebase|flue|gatsby|gcp-functions|hapi|hono|koa|mastra|nestjs|nextjs|nitro|node|nuxt|react|react-router|remix|solid|solidstart|svelte|sveltekit|tanstackstart-react|vue|wasm)/sourcemaps/uploading/ionic-capacitor/',
+    destination:
+      '/platforms/javascript/guides/capacitor/sourcemaps/uploading/ionic-capacitor/',
+  },
   {
     source:
       '/platforms/:platform/sourcemaps/:section(generating|validating|best-practices|artifact-and-release-bundles|)/',
@@ -1853,6 +2211,14 @@ const userDocsRedirects = [
     destination: '/platforms/apple/integrations/:integration/',
   },
   {
+    source: '/platforms/apple/configuration/metric-kit/',
+    destination: '/platforms/apple/metric-kit/',
+  },
+  {
+    source: '/platforms/apple/guides/:guide/configuration/metric-kit/',
+    destination: '/platforms/apple/guides/:guide/metric-kit/',
+  },
+  {
     source: '/platforms/apple/guides/:guide/configuration/integrations/',
     destination: '/platforms/apple/guides/:guide/integrations/',
   },
@@ -1894,13 +2260,11 @@ const userDocsRedirects = [
   },
   {
     source: '/platforms/javascript/guides/remix/frameworks/hydrogen/',
-    destination:
-      '/platforms/javascript/guides/cloudflare/frameworks/hydrogen-react-router/',
+    destination: '/platforms/javascript/guides/react-router/hydrogen/',
   },
   {
     source: '/platforms/javascript/guides/cloudflare/frameworks/hydrogen/',
-    destination:
-      '/platforms/javascript/guides/cloudflare/frameworks/hydrogen-react-router/',
+    destination: '/platforms/javascript/guides/react-router/hydrogen/',
   },
   // Removed /product/onboarding/ section (content was orphaned and duplicated elsewhere)
   {
@@ -1943,14 +2307,6 @@ const userDocsRedirects = [
   {
     source: '/product/explore/logs/:path*',
     destination: '/product/logs/:path*',
-  },
-  {
-    source: '/product/explore',
-    destination: '/product/trace-explorer/',
-  },
-  {
-    source: '/product/explore/',
-    destination: '/product/trace-explorer/',
   },
   {
     source: '/platforms/javascript/best-practices/browser-extensions/',
@@ -2099,18 +2455,12 @@ const userDocsRedirects = [
     destination: '/platforms/react-native/guides/expo/',
   },
   {
-    source: '/platforms/react-native/manual-setup/expo.md',
-    destination: '/platforms/react-native/guides/expo.md',
-  },
-  {
     source: '/platforms/react-native/manual-setup/expo/eas-build-hooks/',
-    destination:
-      '/platforms/react-native/guides/expo/manual-setup/expo/eas-build-hooks/',
+    destination: '/platforms/react-native/guides/expo/manual-setup/expo/eas-build-hooks/',
   },
   {
     source: '/platforms/react-native/manual-setup/expo/expo-updates/',
-    destination:
-      '/platforms/react-native/guides/expo/manual-setup/expo/expo-updates/',
+    destination: '/platforms/react-native/guides/expo/manual-setup/expo/expo-updates/',
   },
   {
     source: '/platforms/react-native/manual-setup/expo/gradle/',
@@ -2161,7 +2511,55 @@ const userDocsRedirects = [
     source: '/ai/sentry-cli/',
     destination: 'https://cli.sentry.dev',
   },
-   // Redirects for Insights → Product Agents migration
+  // The legacy Sentry CLI v3 docs moved to cli.sentry.dev with Sentry CLI v4.
+  // The index goes to the v3 migration guide, pages with a v4 equivalent map
+  // one-to-one, and everything else goes to the root. `from=sentry-docs` makes
+  // cli.sentry.dev show a "these docs moved" banner.
+  {
+    source: '/cli/',
+    destination: 'https://cli.sentry.dev/migrating-from-v3/?from=sentry-docs',
+  },
+  {
+    source: '/cli/installation/',
+    destination: 'https://cli.sentry.dev/getting-started/?from=sentry-docs',
+  },
+  {
+    source: '/cli/configuration/',
+    destination: 'https://cli.sentry.dev/configuration/?from=sentry-docs',
+  },
+  {
+    source: '/cli/releases/',
+    destination: 'https://cli.sentry.dev/commands/release/?from=sentry-docs',
+  },
+  {
+    source: '/cli/dif/',
+    destination: 'https://cli.sentry.dev/commands/debug-files/?from=sentry-docs',
+  },
+  {
+    source: '/cli/send-event/',
+    destination: 'https://cli.sentry.dev/commands/event/?from=sentry-docs',
+  },
+  {
+    source: '/cli/crons/',
+    destination: 'https://cli.sentry.dev/commands/monitor/?from=sentry-docs',
+  },
+  {
+    source: '/cli/logs/',
+    destination: 'https://cli.sentry.dev/commands/log/?from=sentry-docs',
+  },
+  {
+    source: '/cli/code-mappings/',
+    destination: 'https://cli.sentry.dev/commands/code-mappings/?from=sentry-docs',
+  },
+  {
+    source: '/cli/snapshots/',
+    destination: 'https://cli.sentry.dev/commands/snapshots/?from=sentry-docs',
+  },
+  {
+    source: '/cli/:path*',
+    destination: 'https://cli.sentry.dev/?from=sentry-docs',
+  },
+  // Redirects for Insights → Product Agents migration
   {
     source: '/product/insights/llm-monitoring/',
     destination: '/product/agents/',
@@ -2292,85 +2690,364 @@ const userDocsRedirects = [
     source: '/product/insights/:path*',
     destination: '/product/dashboards/sentry-dashboards/',
   },
+  // Cloudflare setup pages moved from Features to Installation Methods.
+  {
+    source: '/platforms/javascript/guides/cloudflare/features/vite-plugin.md',
+    destination: '/platforms/javascript/guides/cloudflare/install/vite-plugin.md',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/features/vite-plugin/:path*',
+    destination: '/platforms/javascript/guides/cloudflare/install/vite-plugin/:path*',
+  },
+  // The nodejs_compat entrypoint was removed in v11; the guide covers the single entry.
+  {
+    source: '/platforms/javascript/guides/cloudflare/features/nodejs-compat.md',
+    destination: '/platforms/javascript/guides/cloudflare.md',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/features/nodejs-compat/:path*',
+    destination: '/platforms/javascript/guides/cloudflare/',
+  },
+  // instrumentD1WithSentry was removed in v11; withSentry() instruments D1 bindings automatically.
+  {
+    source: '/platforms/javascript/guides/cloudflare/features/d1.md',
+    destination: '/platforms/javascript/guides/cloudflare/features/bindings.md',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/features/d1/:path*',
+    destination: '/platforms/javascript/guides/cloudflare/features/bindings/',
+  },
+  // The Cloudflare honoIntegration page moved to the Hono landing page.
+  {
+    source:
+      '/platforms/javascript/guides/cloudflare/configuration/integrations/hono/:path*',
+    destination: '/platforms/javascript/guides/hono/',
+  },
   // Cloudflare AI pages moved from Features to Agent Tracing.
   {
     source: '/platforms/javascript/guides/cloudflare/features/agents-sdk.md',
-    destination:
-      '/platforms/javascript/guides/cloudflare/agent-tracing/agents-sdk.md',
+    destination: '/platforms/javascript/guides/cloudflare/agent-tracing/agents-sdk.md',
   },
   {
-    source:
-      '/platforms/javascript/guides/cloudflare/features/agents-sdk/:path*',
+    source: '/platforms/javascript/guides/cloudflare/features/agents-sdk/:path*',
     destination:
       '/platforms/javascript/guides/cloudflare/agent-tracing/agents-sdk/:path*',
   },
   {
     source: '/platforms/javascript/guides/cloudflare/features/workers-ai.md',
-    destination:
-      '/platforms/javascript/guides/cloudflare/agent-tracing/workers-ai.md',
+    destination: '/platforms/javascript/guides/cloudflare/agent-tracing/workers-ai.md',
   },
   {
-    source:
-      '/platforms/javascript/guides/cloudflare/features/workers-ai/:path*',
+    source: '/platforms/javascript/guides/cloudflare/features/workers-ai/:path*',
     destination:
       '/platforms/javascript/guides/cloudflare/agent-tracing/workers-ai/:path*',
   },
-  // Mastra lives under Agent Tracing alongside the other AI library pages.
-  // Map older names directly to avoid redirect chains.
+  // Flue moved from Agent Tracing to its own guide when the SDK-based setup
+  // replaced the `flue add tooling sentry` blueprint.
+  // Map older names directly to the guide to avoid redirect chains. The
+  // Cloudflare page is listed first so its readers keep landing on it.
+  {
+    source: '/platforms/javascript/guides/cloudflare/agent-tracing/flue.md',
+    destination: '/platforms/javascript/guides/flue/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/agent-tracing/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/flue.md',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/flue.md',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  // The pre-rename names (ai-agent-monitoring, ai-agent-tracing) need their own
+  // rules: the generic rename redirects rewrite them onto agent-tracing/flue
+  // paths, which the rules above redirect again — a 2-hop chain.
+  {
+    source: '/platforms/javascript/guides/cloudflare/ai-agent-monitoring/flue.md',
+    destination: '/platforms/javascript/guides/flue/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/ai-agent-monitoring/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/ai-agent-tracing/flue.md',
+    destination: '/platforms/javascript/guides/flue/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/guides/cloudflare/ai-agent-tracing/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/manual-setup/cloudflare/',
+  },
+  {
+    source: '/platforms/javascript/ai-agent-monitoring/flue.md',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/ai-agent-monitoring/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/ai-agent-monitoring/flue.md',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/ai-agent-monitoring/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/ai-agent-tracing/flue.md',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/ai-agent-tracing/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/ai-agent-tracing/flue.md',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/ai-agent-tracing/flue/:path*',
+    destination: '/platforms/javascript/guides/flue/',
+  },
+  // Mastra lifted from the Agent Tracing integration page to a standalone guide.
+  // Map older names directly to the guide to avoid redirect chains.
+  {
+    source: '/platforms/javascript/agent-tracing/mastra.md',
+    destination: '/platforms/javascript/guides/mastra/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/mastra/:path*',
+    destination: '/platforms/javascript/guides/mastra/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/mastra.md',
+    destination: '/platforms/javascript/guides/mastra/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/mastra/:path*',
+    destination: '/platforms/javascript/guides/mastra/',
+  },
   {
     source: '/platforms/javascript/configuration/integrations/mastra.md',
-    destination: '/platforms/javascript/agent-tracing/mastra.md',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
     source: '/platforms/javascript/configuration/integrations/mastra/:path*',
-    destination: '/platforms/javascript/agent-tracing/mastra/:path*',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
-    source:
-      '/platforms/javascript/guides/:guide/configuration/integrations/mastra.md',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/mastra.md',
+    source: '/platforms/javascript/guides/:guide/configuration/integrations/mastra.md',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
     source:
       '/platforms/javascript/guides/:guide/configuration/integrations/mastra/:path*',
-    destination:
-      '/platforms/javascript/guides/:guide/agent-tracing/mastra/:path*',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
     source: '/platforms/javascript/ai-agent-monitoring/mastra.md',
-    destination: '/platforms/javascript/agent-tracing/mastra.md',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
     source: '/platforms/javascript/ai-agent-monitoring/mastra/:path*',
-    destination: '/platforms/javascript/agent-tracing/mastra/:path*',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
     source: '/platforms/javascript/guides/:guide/ai-agent-monitoring/mastra.md',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/mastra.md',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
-    source:
-      '/platforms/javascript/guides/:guide/ai-agent-monitoring/mastra/:path*',
-    destination:
-      '/platforms/javascript/guides/:guide/agent-tracing/mastra/:path*',
+    source: '/platforms/javascript/guides/:guide/ai-agent-monitoring/mastra/:path*',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
     source: '/platforms/javascript/ai-agent-tracing/mastra.md',
-    destination: '/platforms/javascript/agent-tracing/mastra.md',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
     source: '/platforms/javascript/ai-agent-tracing/mastra/:path*',
-    destination: '/platforms/javascript/agent-tracing/mastra/:path*',
+    destination: '/platforms/javascript/guides/mastra/',
   },
   {
     source: '/platforms/javascript/guides/:guide/ai-agent-tracing/mastra.md',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/mastra.md',
+    destination: '/platforms/javascript/guides/mastra/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/ai-agent-tracing/mastra/:path*',
+    destination: '/platforms/javascript/guides/mastra/',
+  },
+  // Eve lifted from the Agent Tracing integration page to a standalone guide
+  {
+    source: '/platforms/javascript/agent-tracing/eve.md',
+    destination: '/platforms/javascript/guides/eve/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/eve/:path*',
+    destination: '/platforms/javascript/guides/eve/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/eve.md',
+    destination: '/platforms/javascript/guides/eve/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/eve/:path*',
+    destination: '/platforms/javascript/guides/eve/',
+  },
+  // AI provider setup pages moved from agent-tracing to configuration/integrations
+  {
+    source: '/platforms/javascript/agent-tracing/openai.md',
+    destination: '/platforms/javascript/guides/node/configuration/integrations/openai.md',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/openai/:path*',
+    destination: '/platforms/javascript/guides/node/configuration/integrations/openai/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/openai.md',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/openai.md',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/openai/:path*',
+    destination: '/platforms/javascript/guides/:guide/configuration/integrations/openai/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/anthropic.md',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/anthropic.md',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/anthropic/:path*',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/anthropic/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/anthropic.md',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/anthropic.md',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/anthropic/:path*',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/anthropic/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/google-genai.md',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/google-genai.md',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/google-genai/:path*',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/google-genai/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/google-genai.md',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/google-genai.md',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/google-genai/:path*',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/google-genai/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/langchain.md',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/langchain.md',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/langchain/:path*',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/langchain/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/langchain.md',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/langchain.md',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/langchain/:path*',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/langchain/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/langgraph.md',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/langgraph.md',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/langgraph/:path*',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/langgraph/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/langgraph.md',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/langgraph.md',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/langgraph/:path*',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/langgraph/',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/vercelai.md',
+    destination:
+      '/platforms/javascript/guides/node/configuration/integrations/vercelai.md',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/vercelai/:path*',
+    destination: '/platforms/javascript/guides/node/configuration/integrations/vercelai/',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/vercelai.md',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/vercelai.md',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/agent-tracing/vercelai/:path*',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/vercelai/',
+  },
+  // Browser and mobile Agent Tracing pages now point to the Node.js guides.
+  {
+    source: '/platforms/javascript/agent-tracing.md',
+    destination: '/platforms/javascript/guides/node/agent-tracing.md',
+  },
+  {
+    source: '/platforms/javascript/agent-tracing/:path*',
+    destination: '/platforms/javascript/guides/node/agent-tracing/:path*',
   },
   {
     source:
-      '/platforms/javascript/guides/:guide/ai-agent-tracing/mastra/:path*',
-    destination:
-      '/platforms/javascript/guides/:guide/agent-tracing/mastra/:path*',
+      '/platforms/javascript/guides/:guide(angular|electron|ember|gatsby|react|solid|svelte|vue)/agent-tracing.md',
+    destination: '/platforms/javascript/guides/node/agent-tracing.md',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/:guide(angular|electron|ember|gatsby|react|solid|svelte|vue)/agent-tracing/:path*',
+    destination: '/platforms/javascript/guides/node/agent-tracing/:path*',
+  },
+  {
+    source: '/platforms/react-native/agent-tracing.md',
+    destination: '/platforms/javascript/guides/node/agent-tracing.md',
+  },
+  {
+    source: '/platforms/react-native/agent-tracing/:path*',
+    destination: '/platforms/javascript/guides/node/agent-tracing/:path*',
   },
   // Agent Tracing moved to top-level feature
   // Python AI library pages moved from integrations to agent-tracing
@@ -2446,54 +3123,16 @@ const userDocsRedirects = [
     source: '/platforms/python/integrations/pydantic-ai/:path*',
     destination: '/platforms/python/agent-tracing/pydantic-ai/:path*',
   },
-  // AI library setup pages moved from configuration/integrations to agent-tracing
+  // InboundFilters integration was renamed to EventFilters in SDK v11
   {
-    source: '/platforms/javascript/configuration/integrations/vercelai/',
-    destination: '/platforms/javascript/agent-tracing/vercelai/',
+    source: '/platforms/javascript/configuration/integrations/inboundfilters/',
+    destination: '/platforms/javascript/configuration/integrations/eventfilters/',
   },
   {
-    source: '/platforms/javascript/guides/:guide/configuration/integrations/vercelai/',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/vercelai/',
-  },
-  {
-    source: '/platforms/javascript/configuration/integrations/openai/',
-    destination: '/platforms/javascript/agent-tracing/openai/',
-  },
-  {
-    source: '/platforms/javascript/guides/:guide/configuration/integrations/openai/',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/openai/',
-  },
-  {
-    source: '/platforms/javascript/configuration/integrations/anthropic/',
-    destination: '/platforms/javascript/agent-tracing/anthropic/',
-  },
-  {
-    source: '/platforms/javascript/guides/:guide/configuration/integrations/anthropic/',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/anthropic/',
-  },
-  {
-    source: '/platforms/javascript/configuration/integrations/google-genai/',
-    destination: '/platforms/javascript/agent-tracing/google-genai/',
-  },
-  {
-    source: '/platforms/javascript/guides/:guide/configuration/integrations/google-genai/',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/google-genai/',
-  },
-  {
-    source: '/platforms/javascript/configuration/integrations/langchain/',
-    destination: '/platforms/javascript/agent-tracing/langchain/',
-  },
-  {
-    source: '/platforms/javascript/guides/:guide/configuration/integrations/langchain/',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/langchain/',
-  },
-  {
-    source: '/platforms/javascript/configuration/integrations/langgraph/',
-    destination: '/platforms/javascript/agent-tracing/langgraph/',
-  },
-  {
-    source: '/platforms/javascript/guides/:guide/configuration/integrations/langgraph/',
-    destination: '/platforms/javascript/guides/:guide/agent-tracing/langgraph/',
+    source:
+      '/platforms/javascript/guides/:guide/configuration/integrations/inboundfilters/',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/eventfilters/',
   },
   // agent-tracing-browser merged into agent-tracing
   {
@@ -2524,7 +3163,7 @@ const userDocsRedirects = [
   },
   {
     source: '/platforms/javascript/tracing/instrumentation/ai-agents-module/:path*',
-    destination: '/platforms/javascript/agent-tracing/:path*',
+    destination: '/platforms/javascript/guides/node/agent-tracing/:path*',
   },
   {
     source:
@@ -2622,7 +3261,7 @@ const userDocsRedirects = [
   },
   {
     source: '/platforms/javascript/ai-agent-monitoring/:path*',
-    destination: '/platforms/javascript/agent-tracing/:path*',
+    destination: '/platforms/javascript/guides/node/agent-tracing/:path*',
   },
   {
     source: '/platforms/javascript/ai-agent-monitoring-browser/',
@@ -2646,23 +3285,15 @@ const userDocsRedirects = [
   },
   {
     source: '/platforms/react-native/ai-agent-monitoring/',
-    destination: '/platforms/react-native/agent-tracing/',
+    destination: '/platforms/javascript/guides/node/agent-tracing/',
   },
   {
     source: '/platforms/react-native/ai-agent-monitoring/:path*',
-    destination: '/platforms/react-native/agent-tracing/:path*',
-  },
-  {
-    source: '/platforms/react-native/ai-agent-monitoring.md',
-    destination: '/platforms/react-native/agent-tracing.md',
+    destination: '/platforms/javascript/guides/node/agent-tracing/:path*',
   },
   {
     source: '/platforms/react-native/guides/:guide/ai-agent-monitoring/',
     destination: '/platforms/react-native/guides/:guide/agent-tracing/',
-  },
-  {
-    source: '/platforms/react-native/guides/:guide/ai-agent-monitoring.md',
-    destination: '/platforms/react-native/guides/:guide/agent-tracing.md',
   },
   {
     source: '/platforms/php/guides/laravel/ai-monitoring/',
@@ -2679,7 +3310,7 @@ const userDocsRedirects = [
   },
   {
     source: '/platforms/javascript/ai-agent-tracing/:path*',
-    destination: '/platforms/javascript/agent-tracing/:path*',
+    destination: '/platforms/javascript/guides/node/agent-tracing/:path*',
   },
   {
     source: '/platforms/javascript/ai-agent-tracing-browser/',
@@ -2703,23 +3334,15 @@ const userDocsRedirects = [
   },
   {
     source: '/platforms/react-native/ai-agent-tracing/',
-    destination: '/platforms/react-native/agent-tracing/',
+    destination: '/platforms/javascript/guides/node/agent-tracing/',
   },
   {
     source: '/platforms/react-native/ai-agent-tracing/:path*',
-    destination: '/platforms/react-native/agent-tracing/:path*',
-  },
-  {
-    source: '/platforms/react-native/ai-agent-tracing.md',
-    destination: '/platforms/react-native/agent-tracing.md',
+    destination: '/platforms/javascript/guides/node/agent-tracing/:path*',
   },
   {
     source: '/platforms/react-native/guides/:guide/ai-agent-tracing/',
     destination: '/platforms/react-native/guides/:guide/agent-tracing/',
-  },
-  {
-    source: '/platforms/react-native/guides/:guide/ai-agent-tracing.md',
-    destination: '/platforms/react-native/guides/:guide/agent-tracing.md',
   },
   {
     source: '/platforms/php/guides/laravel/ai-agent-tracing/',
@@ -2734,10 +3357,6 @@ const userDocsRedirects = [
     destination: '/product/dashboards/sentry-dashboards/transaction-summary/',
   },
   // End of Insights redirects.
-  {
-    source: '/platforms/javascript/guides/astro/manual-setup/',
-    destination: '/platforms/javascript/guides/astro/',
-  },
   {
     source: '/product/error-monitoring/dashboards/',
     destination: '/product/dashboards/',
@@ -2803,12 +3422,67 @@ const userDocsRedirects = [
     destination: '/product/issues/issue-details/feature-flags/:path*',
   },
   {
+    source: '/product/tracing/span-metrics/',
+    destination: '/platforms/javascript/tracing/instrumentation/#adding-span-attributes',
+  },
+  {
     source: '/product/tracing/:path*',
     destination: '/concepts/key-terms/tracing/:path*',
   },
   {
+    source: '/concepts/key-terms/tracing/span-metrics/',
+    destination: '/platforms/javascript/tracing/instrumentation/#adding-span-attributes',
+  },
+  {
+    source: '/concepts/key-terms/key-terms/tracing/trace-view/',
+    destination: '/concepts/key-terms/tracing/trace-view/',
+  },
+  {
     source: '/organization/integrations/shortcut/',
     destination: '/integrations/issue-tracking/shortcut/',
+  },
+  // Former span metrics pages now live in SDK instrumentation guides.
+  {
+    source: '/platforms/javascript/tracing/span-metrics/performance-metrics/',
+    destination: '/platforms/javascript/tracing/instrumentation/#adding-span-attributes',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/:guide/tracing/span-metrics/performance-metrics/',
+    destination:
+      '/platforms/javascript/guides/:guide/tracing/instrumentation/#adding-span-attributes',
+  },
+  {
+    source: '/platforms/javascript/tracing/span-metrics/examples/',
+    destination: '/platforms/javascript/tracing/instrumentation/#adding-span-attributes',
+  },
+  {
+    source: '/platforms/javascript/tracing/span-metrics/',
+    destination: '/platforms/javascript/tracing/instrumentation/#adding-span-attributes',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/tracing/span-metrics/examples/',
+    destination:
+      '/platforms/javascript/guides/:guide/tracing/instrumentation/#adding-span-attributes',
+  },
+  {
+    source: '/platforms/javascript/guides/:guide/tracing/span-metrics/',
+    destination:
+      '/platforms/javascript/guides/:guide/tracing/instrumentation/#adding-span-attributes',
+  },
+  {
+    source: '/platforms/python/tracing/span-metrics/performance-metrics/',
+    destination: '/platforms/python/metrics/',
+  },
+  {
+    source: '/platforms/python/tracing/span-metrics/examples/',
+    destination:
+      '/platforms/python/tracing/instrumentation/custom-instrumentation/#adding-span-attributes',
+  },
+  {
+    source: '/platforms/python/tracing/span-metrics/',
+    destination:
+      '/platforms/python/tracing/instrumentation/custom-instrumentation/#adding-span-attributes',
   },
   // Redirects for JavaScript tracing docs
   {
@@ -2817,17 +3491,18 @@ const userDocsRedirects = [
   },
   {
     source: '/platforms/javascript/tracing/instrumentation/performance-metrics/',
-    destination: '/platforms/javascript/tracing/span-metrics/',
+    destination: '/platforms/javascript/tracing/instrumentation/#adding-span-attributes',
   },
   {
     source:
       '/platforms/javascript/guides/:guide/tracing/instrumentation/performance-metrics/',
-    destination: '/platforms/javascript/guides/:guide/tracing/span-metrics/',
+    destination:
+      '/platforms/javascript/guides/:guide/tracing/instrumentation/#adding-span-attributes',
   },
   {
     source:
       '/platforms/javascript//tracing/instrumentation/span-metrics/performance-metrics/',
-    destination: '/platforms/javascript/tracing/span-metrics/',
+    destination: '/platforms/javascript/tracing/instrumentation/#adding-span-attributes',
   },
   {
     source: '/platforms/javascript/profiling/browser-profiling/',
@@ -2862,11 +3537,6 @@ const userDocsRedirects = [
     destination: '/platforms/javascript/guides/:guide/profiling/',
   },
   {
-    source:
-      '/platforms/javascript/guides/:guide/tracing/span-metrics/performance-metrics/',
-    destination: '/platforms/javascript/guides/:guide/tracing/span-metrics/',
-  },
-  {
     source: '/platforms/javascript/guides/:guide/tracing/trace-propagation/:path*',
     destination: '/platforms/javascript/guides/:guide/tracing/distributed-tracing/:path*',
   },
@@ -2880,6 +3550,12 @@ const userDocsRedirects = [
       '/platforms/javascript/guides/:guide/configuration/application-not-responding/:path*',
     destination:
       '/platforms/javascript/guides/:guide/configuration/event-loop-block/:path*',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/:guide/configuration/integrations/anr/event-loop-block/:path*',
+    destination:
+      '/platforms/javascript/guides/:guide/configuration/integrations/event-loop-block/:path*',
   },
   {
     source: '/platforms/javascript/tracing/instrumentation/custom-instrumentation/:path*',
@@ -2922,6 +3598,16 @@ const userDocsRedirects = [
     source:
       '/platforms/dart/guides/flutter/upload-debug/#automatically-upload-debug-symbols',
     destination: '/dart/guides/flutter/debug-symbols/dart-plugin/',
+  },
+  {
+    source: '/platforms/dart/guides/flutter/profiling/',
+    destination:
+      '/platforms/dart/guides/flutter/migration/v9-to-v10/#profiling-and-deprecated-apis-are-removed',
+  },
+  {
+    source: '/platforms/dart/guides/flutter/profiling/troubleshooting/',
+    destination:
+      '/platforms/dart/guides/flutter/migration/v9-to-v10/#profiling-and-deprecated-apis-are-removed',
   },
   {
     source: '/platforms/dart/guides/flutter/configuration/integrations/:path*',
@@ -2985,20 +3671,24 @@ const userDocsRedirects = [
     destination: '/product/ai-in-sentry/seer/autofix/:path*',
   },
   {
+    source: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
+  },
+  {
     source: '/product/ai-in-sentry/ai-code-review/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/sentry-prevent-ai/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/sentry-prevent-ai',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/seer/ai-code-review/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   // .NET profiling guide redirects - consolidate to main profiling page
   {
@@ -3046,11 +3736,11 @@ const userDocsRedirects = [
   // Cron + uptime docs live under Monitors (monitors-and-alerts)
   {
     source: '/product/crons/getting-started/cli/',
-    destination: '/cli/crons/',
+    destination: 'https://cli.sentry.dev/commands/monitor/?from=sentry-docs',
   },
   {
     source: '/product/monitors-and-alerts/monitors/crons/getting-started/cli/',
-    destination: '/cli/crons/',
+    destination: 'https://cli.sentry.dev/commands/monitor/?from=sentry-docs',
   },
   {
     source: '/product/crons/:path*',
@@ -3199,11 +3889,11 @@ const userDocsRedirects = [
   },
   {
     source: '/product/alerts/create-alerts/',
-    destination: '/product/monitors-and-alerts/alerts/',
+    destination: '/product/monitors-and-alerts/alerts/create-alerts/',
   },
   {
     source: '/product/alerts/create-alerts/issue-alert-config/',
-    destination: '/product/monitors-and-alerts/alerts/',
+    destination: '/product/monitors-and-alerts/alerts/create-alerts/',
   },
   {
     source: '/product/alerts/create-alerts/metric-alert-config/',
@@ -3211,7 +3901,7 @@ const userDocsRedirects = [
   },
   {
     source: '/product/alerts/create-alerts/routing-alerts/',
-    destination: '/product/monitors-and-alerts/alerts/',
+    destination: '/product/monitors-and-alerts/alerts/create-alerts/',
   },
   {
     source: '/product/alerts/create-alerts/uptime-alert-config/',
@@ -3225,7 +3915,92 @@ const userDocsRedirects = [
     source: '/product/alerts/:path*',
     destination: '/product/monitors-and-alerts/alerts/',
   },
+  {
+    source: '/platforms/kotlin/guides/kotlin-multiplatform/manual-setup/',
+    destination: '/platforms/kotlin/guides/kotlin-multiplatform/',
+  },
 ];
+
+// Matches the trailing `/` of a page URL or the `.md` of its export.
+const MD_SUFFIX_PARAM = ':mdSuffix(/|\\.md)';
+
+// Destination compilation rejects adjacent params (`/:guide:mdSuffix`).
+const ENDS_WITH_PARAM = /:\w+(\([^)]*\))?[*+?]?$/;
+
+/**
+ * Every page has a `.md` export, so a redirected page's `.md` URL must redirect too.
+ * Each redirect whose source ends in `/` also matches its `.md` URL and sends it to the
+ * destination's `.md` export (external, query-string and platform-picker destinations
+ * stay as they are).
+ * Where possible this is folded into the same rule through `:mdSuffix`, so the route
+ * count does not grow. Destinations ending in a param or pointing to the root need a
+ * separate `.md` rule. Wildcards with fixed destinations get a `.md` rule before the
+ * catch-all; wildcards forwarding `:path*` already preserve the requested extension of
+ * the pages under them, and get a `.md` rule for the section page itself.
+ *
+ * @template {{source: string, destination: string}} R
+ * @param {R[]} list
+ * @returns {R[]}
+ */
+function withMarkdownRedirects(list) {
+  return list.flatMap(r => {
+    const isWildcard = r.source.endsWith('/:path*');
+    if (r.source === '/' || (!r.source.endsWith('/') && !isWildcard)) {
+      return [r];
+    }
+    const keepDestination =
+      /^https?:\/\//.test(r.destination) ||
+      r.destination.includes('?') ||
+      r.destination === '/platform-redirect/';
+    if (isWildcard && keepDestination) {
+      return [r];
+    }
+    if (isWildcard && r.destination.includes(':path*')) {
+      // `/old/:path*` forwards `/old/page.md` but can't match `/old.md`, the `.md`
+      // URL of the section page itself, so that one gets its own rule.
+      const sourceBase = r.source.slice(0, -'/:path*'.length);
+      if (!r.destination.endsWith('/:path*') || sourceBase === '') {
+        return [r];
+      }
+      const destinationBase = r.destination.slice(0, -'/:path*'.length);
+      return [
+        {
+          ...r,
+          source: `${sourceBase}.md`,
+          destination: `${destinationBase || '/index'}.md`,
+        },
+        r,
+      ];
+    }
+    const source = isWildcard ? r.source : r.source.slice(0, -1);
+    const [path, hash] = r.destination.split('#');
+    const destination = path.replace(/\/+$/, '');
+    const fragment = hash === undefined ? '' : `#${hash}`;
+
+    const canFold =
+      !isWildcard &&
+      (keepDestination || (destination !== '' && !ENDS_WITH_PARAM.test(destination)));
+    if (canFold) {
+      return [
+        {
+          ...r,
+          source: `${source}${MD_SUFFIX_PARAM}`,
+          destination: keepDestination
+            ? r.destination
+            : `${destination}:mdSuffix${fragment}`,
+        },
+      ];
+    }
+    const markdownRedirect = {
+      ...r,
+      source: `${source}.md`,
+      destination: keepDestination
+        ? r.destination
+        : `${destination || '/index'}.md${fragment}`,
+    };
+    return isWildcard ? [markdownRedirect, r] : [r, markdownRedirect];
+  });
+}
 
 /**
  * @type {import('next').NextConfig['redirects']}
@@ -3239,9 +4014,16 @@ const redirects = async () => {
     isDeveloperDocs ? 'developer' : 'sdk',
     'docs redirects in next.config.js'
   );
-  return (isDeveloperDocs ? developerDocsRedirects : userDocsRedirects).map(r => {
+  return withMarkdownRedirects(
+    isDeveloperDocs ? developerDocsRedirects : userDocsRedirects
+  ).map(r => {
     return {...r, permanent: true};
   });
 };
 
-module.exports = {redirects, developerDocsRedirects, userDocsRedirects};
+module.exports = {
+  redirects,
+  developerDocsRedirects,
+  userDocsRedirects,
+  withMarkdownRedirects,
+};

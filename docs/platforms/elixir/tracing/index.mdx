@@ -1,12 +1,12 @@
 ---
 title: Set Up Tracing
 sidebar_title: Tracing
-description: "Learn how to enable tracing in your app using the Sentry Elixir SDK and discover valuable performance insights of your application."
+description: "Learn how to enable tracing in your app using the Sentry Elixir SDK and see where requests and jobs fail or slow down."
 sidebar_order: 30
 sidebar_section: features
 ---
 
-With [tracing](/product/dashboards/sentry-dashboards/), Sentry tracks your software performance, measuring metrics like throughput and latency, and displaying the impact of errors across multiple systems.
+With [tracing](/concepts/key-terms/tracing/), Sentry follows requests and background jobs across services so you can see where they fail or slow down.
 
 <Alert>
 
@@ -22,7 +22,7 @@ Sentry's Elixir SDK uses OpenTelemetry for tracing. Add the required dependencie
 def deps do
   [
     # Sentry SDK
-    {:sentry, "~> 12.0"},
+    {:sentry, "~> 14.0"},
 
     # OpenTelemetry core packages
     {:opentelemetry, "~> 1.7"},
@@ -51,6 +51,8 @@ config :sentry,
   traces_sample_rate: 1.0  # Adjust for production
 ```
 
+Incoming requests answered with _404 Not Found_ aren't reported as transactions. To trace them, or to ignore other statuses, set <PlatformLink to="/configuration/options/#traces_ignore_http_status_codes">`traces_ignore_http_status_codes`</PlatformLink>.
+
 ## Configure OpenTelemetry
 
 Set up OpenTelemetry to send traces to Sentry:
@@ -61,7 +63,8 @@ config :opentelemetry, span_processor: {Sentry.OpenTelemetry.SpanProcessor, []}
 
 config :opentelemetry, sampler: {Sentry.OpenTelemetry.Sampler, []}
 
-# Enable distributed tracing across services via sentry-trace and baggage headers
+# Continue traces from other Sentry and OpenTelemetry services.
+# Keep :trace_context before Sentry.OpenTelemetry.Propagator.
 config :opentelemetry,
   text_map_propagators: [
     :trace_context,
@@ -73,7 +76,6 @@ config :opentelemetry,
 ## Set Up Phoenix Instrumentation
 
 In your `application.ex`, set up the OpenTelemetry instrumentation.
-
 
 <Alert title="Note">
 
@@ -132,20 +134,47 @@ end
 
 ## Advanced Sampling
 
-For more control over sampling, you can use a sampling function:
+For more control over sampling, use a sampling function. It returns a boolean or a sample rate between `0.0` and `1.0`. Its `:parent_sampled` field is `true` when an upstream OpenTelemetry service already sampled the trace, so you can sample those traces at their own rate:
 
-```elixir
+```elixir {filename:config/config.exs}
 config :sentry,
   dsn: "___PUBLIC_DSN___",
   traces_sampler: fn sampling_context ->
-    case sampling_context.transaction_context.op do
-      "http.server" -> 0.1  # Sample 10% of HTTP requests
-      _ -> 0.05             # Sample 5% of other operations
+    if sampling_context.parent_sampled do
+      0.5  # Sample 50% of traces that upstream sampled
+    else
+      0.1  # Sample 10% of other traces
     end
   end
 ```
 
 Learn more about tracing <PlatformLink to="/configuration/options/#tracing-options">options</PlatformLink>.
+
+## Distributed Tracing
+
+Distributed tracing connects a request across services, so Sentry shows one trace from the upstream service down to your Elixir app. With the propagators from [Configure OpenTelemetry](#configure-opentelemetry), the SDK continues traces started by other Sentry SDKs and by OpenTelemetry SDKs that send the W3C `traceparent` header.
+
+### Sampling Continued Traces
+
+When a trace comes from another Sentry SDK that already decided whether to sample it, the SDK follows that decision. When no upstream decision exists, the SDK decides itself with `traces_sampler` or `traces_sample_rate`.
+
+Traces from OpenTelemetry services are different: if the upstream service sampled the trace, the SDK samples it too, unless you set `traces_sampler`.
+
+<Alert level="warning">
+
+**Upstream OpenTelemetry services can raise your transaction volume.** If they sample every request, the SDK traces every request they send you, even with a low `traces_sample_rate`. To control that volume, set `traces_sampler` as in the [Advanced Sampling](#advanced-sampling) example.
+
+</Alert>
+
+If neither `traces_sample_rate` nor `traces_sampler` is set, tracing is disabled and the SDK sends no transactions, not even for traces that upstream sampled. Setting `traces_sample_rate` to `0.0` still sends traces that upstream sampled.
+
+### Traces From Other Organizations
+
+The SDK continues only traces that come from your own Sentry organization. A trace from another organization starts a new trace in your app. To also start a new trace when only your app or only the upstream service has an organization ID, set <PlatformLink to="/configuration/options/#strict_trace_continuation">`strict_trace_continuation`</PlatformLink>. If your DSN doesn't include your organization ID, set <PlatformLink to="/configuration/options/#org_id">`org_id`</PlatformLink>.
+
+### Dynamic Sampling
+
+The SDK sends the sampling details of each trace with its transactions, so Sentry can apply [dynamic sampling](/organization/dynamic-sampling/) and extrapolate counts from your sample rate. When the SDK continues a trace from another Sentry SDK, it reuses the sampling details from upstream, so Sentry treats the whole trace consistently.
 
 ## Log Correlation
 
@@ -157,7 +186,6 @@ To set up both features together, enable logs and tracing in your Sentry configu
 config :sentry,
   dsn: "___PUBLIC_DSN___",
   traces_sample_rate: 1.0,
-  enable_logs: true,
   logs: [level: :info, metadata: :all]
 
 config :opentelemetry,
@@ -170,7 +198,7 @@ Then add `opentelemetry_logger_metadata` to your dependencies:
 ```elixir {filename:mix.exs}
 defp deps do
   [
-    {:sentry, "~> 12.0"},
+    {:sentry, "~> 14.0"},
     {:opentelemetry, "~> 1.7"},
     {:opentelemetry_api, "~> 1.5"},
     {:opentelemetry_exporter, "~> 1.10"},

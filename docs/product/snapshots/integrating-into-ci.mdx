@@ -1,5 +1,6 @@
 ---
-title: Integrating Into CI
+title: "Integrating Snapshots Into CI"
+sidebar_title: "Integrating Into CI"
 sidebar_order: 15
 description: Set up Snapshots in CI to receive automated visual diff status checks on every pull request.
 ---
@@ -16,7 +17,7 @@ Snapshots works by comparing a head vs. base build, similar to how code review c
 
 ### Installation
 
-1. Install the Sentry GitHub App by following the installation instructions in the [GitHub integration documentation](/organization/integrations/source-code-mgmt/github/).
+1. Install the Sentry GitHub App by following the installation instructions in the [GitHub integration documentation](/integrations/source-code-mgmt/github/).
 
    a. If you have previously installed the Sentry App, ensure you have accepted the latest permissions to receive status checks.
 
@@ -53,7 +54,7 @@ on:
 jobs:
   snapshots:
     # Add your snapshot generation step here
-    # Then upload with `sentry-cli snapshots upload` — see /product/snapshots/uploading-snapshots/
+    # Then upload with `sentry snapshots upload` — see /product/snapshots/uploading-snapshots/
 ```
 
 Confirm that snapshots uploaded on `push` have the correct `head-sha` and no `base-sha` set, and that snapshots uploaded on `pull_request` have both `head-sha` and `base-sha` set.
@@ -99,6 +100,36 @@ The example below assumes an earlier path-filtering step with an ID of `changes`
 ```
 
 This example is configured for GitHub.com. For GitHub Enterprise, set `provider` to `github_enterprise`.
+
+## Gating Merges Without GitHub
+
+You can use Sentry's API and webhooks to gate merges in any CI or version control system. For the API reference, see the [Snapshots API](/api/snapshots/) and the [`preprod_artifact.status_changed` webhook](/integrations/integration-platform/webhooks/preprod-artifacts/#status-changed).
+
+### Before You Start
+
+- In [**Settings > Projects > Snapshots**](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/snapshots/), turn on **Snapshot Status Checks & Approval** and [choose which changes fail the check](/product/snapshots/reviewing-snapshots/#status-check-settings). While the toggle is off, `status` is always `null`, and Sentry doesn't send the webhook.
+- Upload with `--head-sha` and `--head-repo-name`. Without them, `status` is always `null`, and Sentry doesn't send the webhook.
+
+### Status Values
+
+- A build's API response includes its own unique `status`. If you upload multiple builds per commit, check each build.
+- Sentry calculates `status` from the project's current settings each time you read it. Changing them can change the `status` of builds you already uploaded.
+
+| `status`          | Meaning                                                                                                                                  | Gate                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `success`         | Sentry found no change you chose to fail on, or someone approved the build. Also returned when there's no base build to compare against. | Allow                |
+| `in_progress`     | Sentry is still comparing the build, or the build is waiting for its base build.                                                         | Wait                 |
+| `action_required` | Sentry found a change you chose to fail on.                                                                                              | Block until approved |
+| `failure`         | Sentry couldn't compare the build, or the build never got its base build.                                                                | Block                |
+| `null`            | No result: status checks are off, or the upload had no `--head-sha` or `--head-repo-name`. Approving the build doesn't change it.        | Block                |
+
+### Approving a Build
+
+To unblock an `action_required` build, review it in Sentry and approve it if the change is expected. On the build's snapshots page, click **Approve**. The build's `status` becomes `success`. For details, see [Approving Changes](/product/snapshots/reviewing-snapshots/#approving-changes).
+
+### Getting Notified When the Status Changes
+
+You can poll the [API response](/api/snapshots/) for the uploaded build or subscribe to the [`preprod_artifact.status_changed` webhook](/integrations/integration-platform/webhooks/preprod-artifacts/#status-changed). Sentry sends the webhook whenever it reevaluates a build's status, for example when a comparison finishes or someone approves the build. The webhook fires for both Size Analysis and Snapshots builds. Check `featureType`, which is `size` for Size Analysis and `snapshots` for Snapshots. The payload doesn't include the status. The webhook can arrive more than once for the same build, so fetch `status` from the API each time.
 
 ## Troubleshooting
 
