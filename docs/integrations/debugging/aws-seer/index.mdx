@@ -1,0 +1,125 @@
+---
+title: Amazon Web Services Seer Integration
+sidebar_order: 1
+
+description: "Learn how adding Amazon Web Services data to Seer's context helps you debug and fix issues."
+---
+
+<Include name="feature-stage-beta.mdx" />
+
+The Amazon Web Services (AWS) for Seer integration gives [Seer Agent](/product/ai-in-sentry/seer/#seer-agent) read-only access to Amazon CloudWatch metrics and logs, AWS X-Ray traces, and Amazon EC2 and Amazon ECS resource information. Seer can then use AWS data to enhance or supplement Sentry telemetry in issue analysis or investigations. For example, you can ask Seer to check CPU utilization on the instances behind a service, or to search a log group for errors around the time an issue started.
+
+The connection is shared across your Sentry organization. You connect one AWS role, in one AWS account, per Sentry organization. Individual Sentry users don't need their own AWS access. Everyone who can use Seer in your Sentry organization shares the telemetry access that this role grants.
+
+You don't create or share access keys. You create an AWS Identity and Access Management (IAM) role in your account that trusts Sentry. Sentry assumes that role to get short-lived credentials, and Seer receives only a short-lived token for the [AWS MCP server](https://docs.aws.amazon.com/aws-mcp/latest/userguide/what-is-mcp-server.html). Seer never receives your AWS credentials.
+
+## Install the AWS for Seer Integration
+
+<Alert>
+
+Sentry Owner, Manager, or Admin permissions are required to install this integration.
+
+You also need AWS permissions to create a CloudFormation stack and the IAM role it defines. An AWS administrator can complete the AWS steps for you.
+
+</Alert>
+
+1. Navigate to [Seer Connector Settings](https://sentry.io/orgredirect/organizations/:orgslug/settings/seer/connectors/).
+2. Select the AWS for Seer integration and click **Add Organization**.
+3. In the setup modal, click **Download template**. Sentry generates a CloudFormation template for your organization. It already contains the two values the role needs, which the modal also shows so you can copy them:
+   - **Sentry Workload Role:** the AWS role that Sentry uses to assume your role, such as `arn:aws:iam::111122223333:role/sentry-seer-workload`.
+   - **External ID:** a value that identifies your Sentry organization, such as `sentry-org-1234567`. The role's trust policy requires it, so no other Sentry organization can use your role. It's not a secret, and it stays the same if you restart setup.
+
+   The template creates one IAM role. Its trust policy looks like this, with your values filled in:
+
+   ```json
+   {
+     "Effect": "Allow",
+     "Principal": {"AWS": "arn:aws:iam::111122223333:role/sentry-seer-workload"},
+     "Action": "sts:AssumeRole",
+     "Condition": {"StringEquals": {"sts:ExternalId": "sentry-org-1234567"}}
+   }
+   ```
+
+   If another team manages your AWS account, send them the template.
+
+4. In the AWS account you want to connect, create a CloudFormation stack from the template:
+
+   1. Click **Open CloudFormation**, or open **CloudFormation > Stacks > Create stack > With new resources** in the AWS console.
+   2. Choose **Upload a template file** and select the file you downloaded.
+   3. Enter a stack name, such as `sentry-seer`.
+   4. On the review page, acknowledge that CloudFormation may create IAM resources, then create the stack.
+   5. Wait for the stack to reach `CREATE_COMPLETE`.
+
+   You can deploy the same template from the AWS CLI instead:
+
+   ```bash
+   aws cloudformation deploy \
+     --template-file sentry-seer-aws.json \
+     --stack-name sentry-seer \
+     --capabilities CAPABILITY_IAM
+   ```
+
+   You can create the stack in any AWS Region. IAM roles are global to the account.
+
+5. Open the stack's **Outputs** tab and copy the **RoleArn** value. It looks like `arn:aws:iam::999988887777:role/sentry-seer/sentry-seer-SeerRole-1A2B3C4D5E6F`, where `999988887777` is your AWS account ID.
+
+   You can also read it from the AWS CLI:
+
+   ```bash
+   aws cloudformation describe-stacks --stack-name sentry-seer \
+     --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text
+   ```
+6. Return to the Sentry setup modal and fill in the connection details:
+   - **IAM Role ARN:** paste the **RoleArn** value. The role must be under the `/sentry-seer/` path, which the template sets.
+   - **AWS MCP Region:** select the region whose AWS MCP server Seer should use, such as `us-east-1`. This is where the managed AWS MCP server runs, not a limit on which resources Seer can query.
+
+7. Click **Continue**, then click **Verify and connect**. Sentry checks that:
+
+   - It can assume your role.
+   - The role refuses to be assumed without your organization's external ID, so that no one else can use it.
+   - The role allows Sentry to get an AWS MCP token.
+
+   The check doesn't read CloudWatch, X-Ray, EC2, or ECS data. If a check fails, the setup modal shows the reason. Correct the problem in AWS and click **Verify and connect** again. IAM changes can take a few minutes to apply.
+
+8. When verification succeeds, the integration finishes installing and shows as **Connected**.
+
+## What Seer can access
+
+The role created by the template can only read telemetry and request an AWS MCP token:
+
+| Service | Allowed actions |
+| --- | --- |
+| Amazon CloudWatch metrics and alarms | `cloudwatch:DescribeAlarms`, `cloudwatch:GetMetricData`, `cloudwatch:GetMetricStatistics`, `cloudwatch:ListMetrics` |
+| Amazon CloudWatch Logs | `logs:DescribeLogGroups`, `logs:DescribeLogStreams`, `logs:FilterLogEvents`, `logs:GetLogEvents`, `logs:GetQueryResults`, `logs:StartQuery`, `logs:StopQuery` |
+| AWS X-Ray | `xray:BatchGetTraces`, `xray:GetServiceGraph`, `xray:GetTraceSummaries` |
+| Amazon EC2 | `ec2:DescribeInstances`, `ec2:DescribeInstanceStatus` |
+| Amazon ECS | `ecs:DescribeClusters`, `ecs:DescribeServices`, `ecs:DescribeTasks`, `ecs:ListClusters`, `ecs:ListServices`, `ecs:ListTasks` |
+| AWS MCP server | `signin:CreateOAuth2Token` |
+
+Sentry also applies this same list as a session policy every time it assumes your role. Sessions can't do more than the list, even if you later attach broader permissions to the role, and they can't assume other roles.
+
+- **Short-lived access:** Sentry's sessions last 15 minutes, and Seer's token expires shortly afterward. Sentry issues a new one when Seer needs it.
+- **Logs Insights costs:** CloudWatch Logs Insights queries that Seer starts (`logs:StartQuery`) are billed to your AWS account, like any other query.
+- **CloudTrail:** Sentry's sessions appear in AWS CloudTrail under the session name `SentrySeerTelemetry`.
+
+## Configure
+
+You can update your connector settings by clicking the **Configurations** tab on the [AWS for Seer settings page](https://sentry.io/orgredirect/organizations/:orgslug/settings/integrations/aws/), then clicking **Configure** for the connection you wish to update.
+
+You can edit the **IAM Role ARN** and **AWS MCP Region**. The **External ID** is managed by Sentry and can't be edited. Click **Save and verify** to save changes and check the connection again. **Connection status** shows the result of the latest check. If you haven't changed anything, click **Verify connection** to check it again.
+
+Seer can't use a connection that isn't verified. Changing the role or region, or a change to Sentry's workload role, requires a new verification before Seer can use the connection again.
+
+To remove access, uninstall the integration in Sentry, then delete the CloudFormation stack in your AWS account.
+
+## Troubleshooting
+
+If the connection needs attention:
+
+- **Enter the ARN of an AWS IAM role created under the /sentry-seer/ path:** The value isn't the role ARN created by the template. Copy **RoleArn** from the stack's **Outputs** tab. A role you created yourself, or a role created for another integration, can't be used unless it's under `/sentry-seer/`.
+- **Could not assume the AWS role:** Check that the stack finished creating, that the ARN is correct, and that the role's trust policy still names the **Sentry Workload Role** and **External ID** shown in Sentry. If you edited the trust policy, deploy the template from Sentry again. If you just created the role, wait a few minutes and try again.
+- **The AWS role must require the Sentry external ID in its trust policy:** The role can be assumed without the external ID. Restore the `sts:ExternalId` condition from the template.
+- **The AWS role must allow signin:CreateOAuth2Token for the AWS MCP server:** The role's permissions no longer include `signin:CreateOAuth2Token`. Restore the `SeerTelemetry` policy from the template. A permission boundary or service control policy in your account can also block it.
+- **Could not verify the AWS connection:** Sentry couldn't reach AWS. Wait a moment and try again. If the error persists, contact Sentry support with the error shown.
+- **AWS for Seer is not configured. Contact support to enable it:** AWS for Seer isn't available for your organization's region yet. Contact Sentry support.
+- **Connected, but Seer can't read some data:** Verification doesn't read telemetry. Check that the data exists in the account and Region you're asking about, and that no permission boundary, service control policy, or resource policy denies the actions listed in [What Seer can access](#what-seer-can-access).
