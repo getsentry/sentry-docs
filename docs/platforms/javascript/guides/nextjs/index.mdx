@@ -2,7 +2,7 @@
 title: "Next.js"
 h1_title: Quick Start Guide for Next.js
 sidebar_title: Quick Start Guide
-description: Set up Sentry in your Next.js app and verify that your project receives a test error and trace.
+description: Set up Sentry in your Next.js app and verify that your project receives a test error, trace, and log.
 sdk: sentry.javascript.nextjs
 categories:
   - browser
@@ -12,7 +12,7 @@ categories:
 <QuickStartCard
   feature="Next.js"
   summary="Enable error monitoring, tracing, and logs."
-  doneWhen="a test error and trace appear in your Sentry project."
+  doneWhen="a test error, trace, and log appear in your Sentry project."
 >
 <QuickStartRow name="prerequisites">
 
@@ -23,14 +23,14 @@ Next.js 14+ on Node.js 20.19.0+, a [Sentry account](https://sentry.io/signup/) a
 </QuickStartRow>
 <QuickStartRow name="configure">
 
-From your app directory, choose one setup method. With a coding agent, ask it to run `sentry init` and follow the setup guide it prints. Ask the agent to enable tracing as part of setup. If you use the wizard, replace `my-org/my-project` with your organization and project slugs.
+From your app directory, choose one setup method. With a coding agent, give it the prompt below. With the wizard, replace `my-org/my-project` with your organization and project slugs, and answer any remaining prompts.
 
-```bash {tabTitle:Coding Agent} {mdExpandTabs}
-sentry init
+```text {tabTitle:Coding Agent} {mdExpandTabs}
+Set up Sentry with tracing and logs. Run `sentry init` and follow the steps.
 ```
 
 ```bash {tabTitle:Wizard}
-sentry wizard my-org/my-project nextjs --tracing --logs --example-page
+sentry wizard my-org/my-project nextjs --tracing --logs --example-page --no-replay --no-mcp
 ```
 
 </QuickStartRow>
@@ -48,14 +48,15 @@ curl -i http://localhost:3000/api/sentry-example-api
 </QuickStartRow>
 <QuickStartRow name="verify">
 
-Load a page in your app, then look for its request in [Explore → Traces](/product/trace-explorer/). If no trace appears, check your <PlatformLink to="/tracing/#enable-tracing">tracing configuration</PlatformLink>. Use `tracesSampleRate: 1.0` in development to sample every test request.
-
-For the wizard example, look for `SentryExampleAPIError`. Retry after a few seconds if it hasn’t arrived.
+Check that the error, its trace, and its log arrived. Look for `SentryExampleAPIError`, the `/api/sentry-example-api` request, and the `Sentry example API called` log. Retry after a few seconds if they haven't arrived.
 
 ```bash
-sentry issue list my-org/my-project --period 1h \
-  --query 'message:"This error is raised on the backend called by the example page."'
+sentry issue list my-org/my-project --period 1h --query error.type:SentryExampleAPIError
+sentry trace list my-org/my-project --period 1h
+sentry log list my-org/my-project --period 1h --query "Sentry example API called"
 ```
+
+If no trace appears, check your <PlatformLink to="/tracing/#enable-tracing">tracing configuration</PlatformLink>. Use `tracesSampleRate: 1.0` in development to sample every test request.
 
 </QuickStartRow>
 <QuickStartRow name="links">
@@ -69,7 +70,7 @@ sentry issue list my-org/my-project --period 1h \
 
 ## Install
 
-The wizard installs `@sentry/nextjs`, configures the SDK for your app, and sets up source map uploads. For a walkthrough of what it changes, see the <PlatformLink to="/set-up-tutorial/#install">Set Up Tutorial</PlatformLink>.
+With `sentry init`, your coding agent installs `@sentry/nextjs` and configures it from the current docs. The wizard installs `@sentry/nextjs`, configures the SDK for your app, and sets up source map uploads. For a walkthrough of what the wizard changes, see the <PlatformLink to="/set-up-tutorial/#install">Set Up Tutorial</PlatformLink>.
 
 ## Control the Data You Send to Sentry
 
@@ -86,7 +87,7 @@ Use <PlatformLink to="/logs/">structured logs</PlatformLink> to record what happ
 
 <span id="view-captured-data-in-sentry" />
 
-The CLI check above confirms server errors reach your Sentry project. To verify browser errors too, follow the <PlatformLink to="/set-up-tutorial/#verify-your-setup">tutorial's verification steps</PlatformLink>.
+The CLI checks above confirm that server errors, traces, and logs reach your Sentry project. To verify browser errors too, follow the <PlatformLink to="/set-up-tutorial/#verify-your-setup">tutorial's verification steps</PlatformLink>.
 
 ## Next Steps
 
