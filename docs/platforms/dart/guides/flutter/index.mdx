@@ -21,61 +21,49 @@ categories:
 
 Sentry captures data by using an SDK within your application's runtime.
 
-We recommend installing the SDK through our [Sentry Wizard](https://github.com/getsentry/sentry-wizard). Run one of the following commands inside your project directory:
+We recommend installing the SDK with the Sentry wizard, which is part of the [Sentry CLI](https://cli.sentry.dev/). Install the CLI:
 
-```bash {tabTitle:brew} {mdExpandTabs}
-brew install getsentry/tools/sentry-wizard && sentry-wizard -i flutter
+<Include name="sentry-cli-install.mdx" />
+
+Then run the wizard inside your project directory:
+
+```bash
+sentry wizard flutter
 ```
 
-```powershell {tabTitle:Windows}
-$downloadUrl = "https://github.com/getsentry/sentry-wizard/releases/download/v9.1.0/sentry-wizard-win-x64.exe"
-Invoke-WebRequest $downloadUrl -OutFile sentry-wizard.exe
-./sentry-wizard.exe -i flutter
-```
-
-```bash {tabTitle:macOS (Intel/x64)}
-downloadUrl="https://github.com/getsentry/sentry-wizard/releases/download/v9.1.0/sentry-wizard-darwin-x64"
-curl -L $downloadUrl -o sentry-wizard
-chmod +x sentry-wizard
-./sentry-wizard -i flutter
-```
-
-```bash {tabTitle:macOS (Apple Silicon/arm64)}
-downloadUrl="https://github.com/getsentry/sentry-wizard/releases/download/v9.1.0/sentry-wizard-darwin-arm64"
-curl -L $downloadUrl -o sentry-wizard
-chmod +x sentry-wizard
-./sentry-wizard -i flutter
-```
-
-```bash {tabTitle:Linux (x64)}
-downloadUrl="https://github.com/getsentry/sentry-wizard/releases/download/v9.1.0/sentry-wizard-linux-x64"
-curl -L $downloadUrl -o sentry-wizard
-chmod +x sentry-wizard
-./sentry-wizard -i flutter
-```
-
-```bash {tabTitle:Linux (arm64)}
-downloadUrl="https://github.com/getsentry/sentry-wizard/releases/download/v9.1.0/sentry-wizard-linux-arm64"
-curl -L $downloadUrl -o sentry-wizard
-chmod +x sentry-wizard
-./sentry-wizard -i flutter
-```
-
-```bash {tabTitle:npx}
-npx @sentry/wizard@latest -i flutter
-```
+With Node.js 20 or later, you can also run the wizard without installing the CLI: `npx sentry@latest wizard flutter`.
 
 This will patch your project and configure the SDK. **Logs** and **Application Metrics** are enabled by default in SDK v10, and you'll learn how to send them in steps [#2](#send-logs) and [#3](#send-application-metrics-). You only need to patch the project once, then you can add the patched files to your version control system.
 If you prefer, you can also [set up the SDK manually](/platforms/dart/guides/flutter/manual-setup/).
 
-<Expandable title="The following tasks will be performed by the Sentry Wizard">
+<Expandable title="What the wizard does">
 
-- Update your `pubspec.yaml` with the `sentry_flutter` and `sentry_dart_plugin` packages.
-- Create a `sentry.properties` file (gitignored) with a Sentry CLI auth token.
-- Prompt you for optional features and patch `main.dart` with `SentryFlutter.init`.
-- Add a sample exception that is captured when the app starts so you can verify the setup.
+- Adds the `sentry_flutter` and `sentry_dart_plugin` packages to your `pubspec.yaml`, and a `sentry:` block that configures the plugin to upload debug symbols.
+- Creates a `sentry.properties` file with an auth token for the plugin, and adds it to `.gitignore`.
+- Asks whether to enable Tracing and Session Replay, then adds `SentryFlutter.init` with your choices to `main.dart`.
+- Adds a sample exception that's captured when the app starts in debug mode, so you can verify the setup.
 
 </Expandable>
+
+<Include name="sentry-wizard-options.mdx" />
+
+Build your app for release. For example, to build an Android APK, run:
+
+```bash
+flutter build apk --release
+```
+
+Dart exception stack traces are readable by default. To reduce app size, add `--split-debug-info=build/debug-info`. If you also want to hide Dart class and function names in the compiled app, add `--obfuscate`.
+
+After any release build, upload the available debug symbols:
+
+```bash
+flutter pub run sentry_dart_plugin
+```
+
+This helps Sentry resolve native crash frames. If you used `--split-debug-info`, the plugin also uploads the symbols Sentry needs to resolve Dart stack traces.
+
+In CI, expose `SENTRY_AUTH_TOKEN` to the upload step as a secret. See <PlatformLink to="/debug-symbols/dart-plugin/">Sentry Dart Plugin</PlatformLink> for configuration details, including how to make obfuscated issue titles readable and how to set a custom release name.
 
 ## Send Logs
 
@@ -111,7 +99,7 @@ Sentry.metrics.distribution('api_latency', 187, unit: 'millisecond');
 
 Let's test your setup and confirm that data reaches your Sentry project.
 
-The wizard added a sample exception to main.dart that is captured when the app starts. Run your app to send it to Sentry:
+The wizard added a sample exception to `main.dart` that is captured when the app starts in debug mode. Run your app to send it to Sentry:
 
 ```bash
 flutter run
@@ -130,7 +118,7 @@ Now, head over to your project on [Sentry.io](https://sentry.io) to view the col
 At this point, you should have integrated Sentry into your Flutter application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- Upload <PlatformLink to="/debug-symbols/">debug symbols and source maps</PlatformLink> for readable production stack traces. The wizard configures `sentry_dart_plugin`; run `dart run sentry_dart_plugin` after each production build to upload the files. In CI, provide `SENTRY_AUTH_TOKEN` to the upload step.
+- Upload <PlatformLink to="/debug-symbols/">debug symbols and source maps</PlatformLink> for readable production stack traces. The wizard configures `sentry_dart_plugin`; run `flutter pub run sentry_dart_plugin` after each production build to upload the files. In CI, provide `SENTRY_AUTH_TOKEN` to the upload step.
 - Learn about <PlatformLink to="/session-replay/">Session Replay</PlatformLink> and its privacy controls
 - Add <PlatformLink to="/tracing/instrumentation/">performance instrumentation</PlatformLink> to your app
 
