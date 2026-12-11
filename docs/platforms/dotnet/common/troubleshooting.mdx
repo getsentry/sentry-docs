@@ -101,6 +101,81 @@ will not be sent to Sentry. If Sentry cannot locate symbols, then it cannot perf
 This means that for some types of projects (depending on configuration), you may not see filenames and line numbers
 to help you locate the source of an exception.
 
+## Missing Source Context
+
+If your stack traces have file names and line numbers but no source code, even though you turned on
+[`SentryUploadSources`](/platforms/dotnet/configuration/msbuild/#SentryUploadSources), Sentry may not have your source files.
+The build doesn't fail or show a warning when this happens.
+
+As of version 7.1.0 of the Sentry SDK, these are the known causes:
+
+- **SourceLink**: The `Sentry` NuGet package includes Sentry CLI v3, which skips source files that have a SourceLink URL. The .NET 8 SDK and later
+  add these URLs by default if your repository is on GitHub, GitLab, Bitbucket, or Azure DevOps. Sentry doesn't download source code
+  from them ([sentry-dotnet#6102](https://github.com/getsentry/sentry-dotnet/issues/6102)).
+- **Mapped source paths**: With `ContinuousIntegrationBuild=true` in a git repository, your debug files contain paths like
+  `/_/App/Program.cs`, which Sentry CLI can't find on disk ([sentry-dotnet#6118](https://github.com/getsentry/sentry-dotnet/issues/6118)).
+- **Deleted source bundles**: If `SentryUploadSymbols` is also on, Sentry can delete the uploaded source code when it processes your PDBs.
+  This depends on timing, so it only affects some builds ([sentry-dotnet#6116](https://github.com/getsentry/sentry-dotnet/issues/6116)).
+- **Trimming**: If you publish a trimmed app, the uploaded PDBs may not match it. Version 7.2.0 fixes this
+  ([sentry-dotnet#6101](https://github.com/getsentry/sentry-dotnet/issues/6101)).
+
+If your build output says `Resolved source code for 0 debug information files`, or `skipped <path to PDB> (no files found)` when only `SentryUploadSources` is on, the cause is usually SourceLink or mapped source paths.
+
+To fix this, follow the section below that matches how you publish your app. If you'd rather not upload your source code, Sentry can
+[fetch it from your repository](/integrations/source-code-mgmt/source-context/) instead.
+
+### Embed Source Code in Your PDBs
+
+Unless you use [Native AOT](#source-context-with-native-aot), use `EmbedAllSources` instead of `SentryUploadSources`. The compiler then puts
+your source code in the PDBs, so Sentry CLI doesn't need to find the files. Set it for every project in your solution, for example in a `Directory.Build.props` file:
+
+```xml {filename:Directory.Build.props}
+<Project>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <EmbedAllSources>true</EmbedAllSources>
+  </PropertyGroup>
+</Project>
+```
+
+Remove `SentryUploadSources`, and make sure `SentryUploadSymbols` is on so that the PDBs are uploaded.
+
+<Alert level="warning">
+
+Any PDBs you deploy with your app, or publish in a symbol package (`.snupkg`), will contain your source code. If you set `DebugType` to `embedded`, your assemblies will contain it too.
+
+</Alert>
+
+### Source Context in Trimmed Apps
+
+Before version 7.2.0, if you publish a desktop or server app with `PublishTrimmed=true`, the build uploads your PDBs before the app is trimmed. Trimming gives your
+assemblies new debug IDs, so the uploaded PDBs don't match them. This doesn't affect Native AOT. With `TrimMode=partial`, it only affects projects that set `IsTrimmable` or `IsAotCompatible`.
+Starting with version 7.2.0, the PDBs and source code are uploaded from the trimmed output, so you don't need this section.
+
+[Embed your source code](#embed-source-code-in-your-pdbs), then upload the PDBs from your publish folder by passing two more properties to `dotnet publish`:
+
+```shell
+dotnet publish -c Release -r linux-x64 -p:SentryCLIUploadDirectory=bin/Release/net10.0/linux-x64/publish/ -p:SentryCLIUploadAfterTargets=Publish
+```
+
+Change `SentryCLIUploadDirectory` to your own publish folder. A relative path starts from the project's folder. Pass both properties on the command line,
+because the Sentry SDK overrides them if they're in your project file.
+
+### Source Context with Native AOT
+
+`EmbedAllSources` doesn't work with Native AOT, because it turns off `SentryUploadSources` and the native debug files don't contain the embedded source code.
+SourceLink doesn't cause problems here, but mapped source paths do. If you build with `ContinuousIntegrationBuild=true`, keep `SentryUploadSources` on
+and turn off path mapping for every project in your solution:
+
+```xml {filename:Directory.Build.props}
+<Project>
+  <PropertyGroup>
+    <DeterministicSourcePaths>false</DeterministicSourcePaths>
+  </PropertyGroup>
+</Project>
+```
+
+Your debug files will then contain file paths from the build machine.
+
 ## Detected package version outside of dependency constraint
 
 In .NET for Android applications the Sentry SDK needs to make use of a limited number of Android APIs that form part of the operating system. Implicitly, Sentry depends on [various Java packages](https://github.com/getsentry/sentry-dotnet/blob/ebc1115d6c928ff56244afa3a1ce1d79b078fbf4/src/Sentry.Bindings.Android/Sentry.Bindings.Android.csproj#L45-L56) then.
