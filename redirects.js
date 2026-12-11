@@ -1055,7 +1055,7 @@ const userDocsRedirects = [
   // The Cloudflare quick starts of these frameworks moved from the Cloudflare guide into the framework guides.
   {
     source:
-      '/platforms/javascript/guides/cloudflare/frameworks/:framework(astro|hono|nextjs|nuxt|remix|sveltekit)/',
+      '/platforms/javascript/guides/cloudflare/frameworks/:framework(astro|hono|nuxt|remix|sveltekit)/',
     destination: '/platforms/javascript/guides/:framework/manual-setup/cloudflare/',
   },
   {
@@ -1070,7 +1070,7 @@ const userDocsRedirects = [
   // The quick starts for other runtimes became manual setups.
   {
     source:
-      '/platforms/javascript/guides/:framework(astro|flue|hono|mastra|nextjs|nuxt|pi-durable|react-router|remix|sveltekit|tanstackstart-react)/cloudflare/',
+      '/platforms/javascript/guides/:framework(astro|flue|hono|mastra|nuxt|pi-durable|react-router|remix|sveltekit|tanstackstart-react)/cloudflare/',
     destination: '/platforms/javascript/guides/:framework/manual-setup/cloudflare/',
   },
   {
@@ -1092,8 +1092,13 @@ const userDocsRedirects = [
     destination: '/platforms/javascript/guides/cloudflare/',
   },
   {
-    source: '/platforms/javascript/guides/nextjs/best-practices/deploying-on-cloudflare/',
-    destination: '/platforms/javascript/guides/nextjs/manual-setup/cloudflare/',
+    source: '/platforms/javascript/guides/nextjs/manual-setup/',
+    destination: '/platforms/javascript/guides/nextjs/environment-setup/',
+  },
+  {
+    source:
+      '/platforms/javascript/guides/nextjs/manual-setup/:page(bun|cloudflare|deno|pages-router|webpack-setup)/',
+    destination: '/platforms/javascript/guides/nextjs/environment-setup/:page/',
   },
   {
     source: '/platforms/javascript/guides/connect/',

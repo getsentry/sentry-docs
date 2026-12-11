@@ -131,3 +131,24 @@ describe('withMarkdownRedirects', () => {
     expect(withMarkdownRedirects(list)).toEqual(list);
   });
 });
+
+describe('Next.js setup redirects', () => {
+  const nextjs = '/platforms/javascript/guides/nextjs';
+
+  it('keeps the quick start at the guide root', async () => {
+    expect(await redirectLocation(userDocsRedirects, `${nextjs}/`)).toBeNull();
+    expect(await redirectLocation(userDocsRedirects, `${nextjs}.md`)).toBeNull();
+  });
+
+  it.each([
+    [`${nextjs}/manual-setup/`, `${nextjs}/environment-setup/`],
+    [`${nextjs}/manual-setup.md`, `${nextjs}/environment-setup.md`],
+    [`${nextjs}/manual-setup/pages-router/`, `${nextjs}/environment-setup/pages-router/`],
+    [`${nextjs}/manual-setup/deno.md`, `${nextjs}/environment-setup/deno.md`],
+  ])('redirects %s directly to %s', async (from, to) => {
+    expect(await redirectLocation(userDocsRedirects, from)).toBe(
+      `https://docs.sentry.io${to}`
+    );
+    expect(await redirectLocation(userDocsRedirects, to)).toBeNull();
+  });
+});

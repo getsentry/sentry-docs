@@ -1,12 +1,91 @@
 ---
 title: "Next.js"
-description: Learn how to set up Sentry in your Next.js application using the Sentry CLI and capture your first events.
+h1_title: Quick Start Guide for Next.js
+sidebar_title: Quick Start Guide
+description: Set up Sentry in your Next.js app and confirm your first error arrives, all from the terminal.
 sdk: sentry.javascript.nextjs
 categories:
   - browser
   - server
 ---
 
-<PlatformContent includePath="llm-rules-platform" />
+<QuickStartCard
+  feature="Next.js"
+  summary="Set up error monitoring, tracing, and structured logs for your Next.js app."
+  doneWhen="the Sentry CLI lists the sample error in your project."
+>
+<QuickStartRow name="prerequisites">
 
-<PlatformContent includePath="getting-started-node" />
+<span id="prerequisites" />
+
+- A Next.js 14+ app running on Node.js 20.19.0 or later.
+- A [Sentry account](https://sentry.io/signup/) and a [project](/product/projects/).
+- Install the [Sentry CLI](https://cli.sentry.dev/getting-started/) and sign in with `sentry auth login`.
+
+</QuickStartRow>
+<QuickStartRow name="configure">
+
+Run the wizard from your app directory. Replace `my-org/my-project` with your Sentry organization and project slugs.
+
+```bash
+sentry wizard my-org/my-project nextjs --tracing --logs --example-page
+```
+
+</QuickStartRow>
+<QuickStartRow name="send">
+
+Start the app. In a second terminal, call the wizard's example API route to trigger a server error. An HTTP 500 is expected. If Next.js uses a different port, change the URL to match.
+
+```bash
+# First terminal
+npm run dev
+# Second terminal, once the app is running
+curl -i http://localhost:3000/api/sentry-example-api
+```
+
+</QuickStartRow>
+<QuickStartRow name="verify">
+
+Look for `SentryExampleAPIError` in the output. If it doesn't appear yet, wait a few seconds and retry.
+
+```bash
+sentry issue list my-org/my-project --period 1h \
+  --query 'message:"This error is raised on the backend called by the example page."'
+```
+
+</QuickStartRow>
+<QuickStartRow name="links">
+
+[Install](#install) · [Data Collection](#control-the-data-you-send-to-sentry) · [Logs and Metrics](#send-logs-and-metrics) · [Verify Your Setup](#verify-your-setup) · [Next Steps](#next-steps)
+
+</QuickStartRow>
+</QuickStartCard>
+
+<span id="step-1-install" />
+
+## Install
+
+The wizard installs `@sentry/nextjs`, configures the SDK for your app, and sets up source map uploads. For a walkthrough of what it changes, see the <PlatformLink to="/set-up-tutorial/#install">Set Up Tutorial</PlatformLink>.
+
+## Control the Data You Send to Sentry
+
+Before deploying, review <PlatformLink to="/configuration/options/#dataCollection">which data the SDK collects</PlatformLink> and set a <PlatformLink to="/tracing/configure-sampling/">trace sample rate</PlatformLink> for your expected traffic.
+
+<span id="send-logs" />
+<span id="send-application-metrics-" />
+
+## Send Logs and Metrics
+
+Use <PlatformLink to="/logs/">structured logs</PlatformLink> to record what happened and <PlatformLink to="/metrics/">application metrics</PlatformLink> to track how often it happens or how long it takes.
+
+## Verify Your Setup
+
+<span id="view-captured-data-in-sentry" />
+
+The CLI check above confirms server errors reach your Sentry project. To verify browser errors too, follow the <PlatformLink to="/set-up-tutorial/#verify-your-setup">tutorial's verification steps</PlatformLink>.
+
+## Next Steps
+
+- Use <PlatformLink to="/environment-setup/">Environment Setup</PlatformLink> for runtime, router, and bundler instructions.
+- See <PlatformLink to="/sourcemaps/">Source Maps</PlatformLink> for readable stack traces from production builds.
+- Explore [practical guides](/get-started/guides/) for what to monitor after setup.
