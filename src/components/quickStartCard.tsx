@@ -1,15 +1,17 @@
 import type {ReactNode} from 'react';
 
 const ROW_LABELS = {
-  prerequisites: 'Before You Start',
-  configure: '1. Turn It On',
-  send: '2. Send Data',
+  prerequisites: 'Prerequisites',
+  configure: '1. Configure',
+  send: '2. Send data',
   verify: '3. Verify',
-  links: 'Also on This Page',
+  links: 'On this page',
 };
 
-const ROW_CLASS_NAME = 'grid gap-2 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)] sm:px-5';
-const CONTENT_CLASS_NAME = 'min-w-0 [&>:first-child]:!mt-0 [&>:last-child]:!mb-0';
+const ROW_CLASS_NAME =
+  'grid gap-1.5 px-4 py-2.5 sm:grid-cols-[7rem_minmax(0,1fr)] sm:gap-3';
+const CONTENT_CLASS_NAME =
+  'min-w-0 [&>p]:my-2 [&>:first-child]:!mt-0 [&>:last-child]:!mb-0';
 
 export function QuickStartCard({
   feature,
@@ -23,18 +25,14 @@ export function QuickStartCard({
   children: ReactNode;
 }) {
   return (
-    <section className="my-6 rounded-lg border border-[var(--gray-6)] bg-[var(--gray-2)]">
-      <h2 className="!m-0 border-b border-[var(--gray-6)] px-4 py-3 sm:px-5">
-        {feature} Quick Start
-      </h2>
-      <div className="divide-y divide-[var(--gray-6)]">
-        <QuickStartCardRow label="TL;DR">
-          <p>
-            {summary} <strong>Done when:</strong> {doneWhen}
-          </p>
-        </QuickStartCardRow>
-        {children}
-      </div>
+    <section className="my-5 overflow-hidden rounded-xl border border-[var(--gray-6)] bg-[var(--gray-2)] text-sm shadow-sm">
+      <header className="border-b border-[var(--gray-6)] border-l-4 border-l-[var(--accent-purple)] bg-[var(--gray-3)] px-4 py-3">
+        <h2 className="!m-0 !text-lg">{feature} Quick Start</h2>
+        <p className="!mb-0 !mt-1">
+          {summary} <strong>Done when:</strong> {doneWhen}
+        </p>
+      </header>
+      <div className="divide-y divide-[var(--gray-6)]">{children}</div>
     </section>
   );
 }

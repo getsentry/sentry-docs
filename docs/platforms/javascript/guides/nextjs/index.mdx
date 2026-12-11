@@ -2,7 +2,7 @@
 title: "Next.js"
 h1_title: Quick Start Guide for Next.js
 sidebar_title: Quick Start Guide
-description: Set up Sentry in your Next.js app and confirm your first error arrives, all from the terminal.
+description: Set up Sentry in your Next.js app and verify that your project receives a test error and trace.
 sdk: sentry.javascript.nextjs
 categories:
   - browser
@@ -11,30 +11,32 @@ categories:
 
 <QuickStartCard
   feature="Next.js"
-  summary="Set up error monitoring, tracing, and structured logs for your Next.js app."
-  doneWhen="the Sentry CLI lists the sample error in your project."
+  summary="Enable error monitoring, tracing, and logs."
+  doneWhen="a test error and trace appear in your Sentry project."
 >
 <QuickStartRow name="prerequisites">
 
 <span id="prerequisites" />
 
-- A Next.js 14+ app running on Node.js 20.19.0 or later.
-- A [Sentry account](https://sentry.io/signup/) and a [project](/product/projects/).
-- Install the [Sentry CLI](https://cli.sentry.dev/getting-started/) and sign in with `sentry auth login`.
+Next.js 14+ on Node.js 20.19.0+, a [Sentry account](https://sentry.io/signup/) and [project](/product/projects/), and the [Sentry CLI](https://cli.sentry.dev/getting-started/) signed in with `sentry auth login`.
 
 </QuickStartRow>
 <QuickStartRow name="configure">
 
-Run the wizard from your app directory. Replace `my-org/my-project` with your Sentry organization and project slugs.
+From your app directory, choose one setup method. With a coding agent, ask it to run `sentry init` and follow the setup guide it prints. Ask the agent to enable tracing as part of setup. If you use the wizard, replace `my-org/my-project` with your organization and project slugs.
 
-```bash
+```bash {tabTitle:Coding Agent} {mdExpandTabs}
+sentry init
+```
+
+```bash {tabTitle:Wizard}
 sentry wizard my-org/my-project nextjs --tracing --logs --example-page
 ```
 
 </QuickStartRow>
 <QuickStartRow name="send">
 
-Start the app. In a second terminal, call the wizard's example API route to trigger a server error. An HTTP 500 is expected. If Next.js uses a different port, change the URL to match.
+With agent setup, follow the test steps in its guide. With the wizard, start your app and call the example route from a second terminal. Use your app's port. HTTP 500 is expected.
 
 ```bash
 # First terminal
@@ -46,7 +48,9 @@ curl -i http://localhost:3000/api/sentry-example-api
 </QuickStartRow>
 <QuickStartRow name="verify">
 
-Look for `SentryExampleAPIError` in the output. If it doesn't appear yet, wait a few seconds and retry.
+Load a page in your app, then look for its request in [Explore → Traces](/product/trace-explorer/). If no trace appears, check your <PlatformLink to="/tracing/#enable-tracing">tracing configuration</PlatformLink>. Use `tracesSampleRate: 1.0` in development to sample every test request.
+
+For the wizard example, look for `SentryExampleAPIError`. Retry after a few seconds if it hasn’t arrived.
 
 ```bash
 sentry issue list my-org/my-project --period 1h \
