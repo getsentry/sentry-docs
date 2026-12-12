@@ -1,12 +1,96 @@
 ---
 title: "Next.js"
-description: Learn how to set up Sentry in your Next.js application using the Sentry CLI and capture your first events.
+h1_title: Quick Start Guide for Next.js
+sidebar_title: Quick Start Guide
+description: Set up Sentry in your Next.js app and verify that your project receives a test error, trace, and log.
 sdk: sentry.javascript.nextjs
 categories:
   - browser
   - server
 ---
 
-<PlatformContent includePath="llm-rules-platform" />
+<QuickStartCard
+  feature="Next.js"
+  summary="Enable error monitoring, tracing, and logs."
+  doneWhen="a test error, trace, and log appear in your Sentry project."
+>
+<QuickStartRow name="prerequisites">
 
-<PlatformContent includePath="getting-started-node" />
+<span id="prerequisites" />
+
+Next.js 14+ on Node.js 20.19.0+, a [Sentry account](https://sentry.io/signup/) and [project](/product/projects/), and the [Sentry CLI](https://cli.sentry.dev/getting-started/) signed in with `sentry auth login`.
+
+</QuickStartRow>
+<QuickStartRow name="configure">
+
+From your app directory, choose one setup method. With a coding agent, give it the prompt below. With the wizard, replace `my-org/my-project` with your organization and project slugs, and answer any remaining prompts.
+
+```text {tabTitle:Coding Agent} {mdExpandTabs}
+Set up Sentry with tracing and logs. Run `sentry init` and follow the steps.
+```
+
+```bash {tabTitle:Wizard}
+sentry wizard my-org/my-project nextjs --tracing --logs --example-page --no-replay --no-mcp
+```
+
+</QuickStartRow>
+<QuickStartRow name="send">
+
+With agent setup, follow the test steps in its guide. With the wizard, start your app and call the example route from a second terminal. Use your app's port. HTTP 500 is expected.
+
+```bash
+# First terminal
+npm run dev
+# Second terminal, once the app is running
+curl -i http://localhost:3000/api/sentry-example-api
+```
+
+</QuickStartRow>
+<QuickStartRow name="verify">
+
+Check that the error, its trace, and its log arrived. Look for `SentryExampleAPIError`, the `/api/sentry-example-api` request, and the `Sentry example API called` log. Retry after a few seconds if they haven't arrived.
+
+```bash
+sentry issue list my-org/my-project --period 1h --query error.type:SentryExampleAPIError
+sentry trace list my-org/my-project --period 1h
+sentry log list my-org/my-project --period 1h --query "Sentry example API called"
+```
+
+If no trace appears, check your <PlatformLink to="/tracing/#enable-tracing">tracing configuration</PlatformLink>. Use `tracesSampleRate: 1.0` in development to sample every test request.
+
+</QuickStartRow>
+<QuickStartRow name="links">
+
+[Install](#install) · [Data Collection](#control-the-data-you-send-to-sentry) · [Logs and Metrics](#send-logs-and-metrics) · [Verify Your Setup](#verify-your-setup) · [Next Steps](#next-steps)
+
+</QuickStartRow>
+</QuickStartCard>
+
+<span id="step-1-install" />
+
+## Install
+
+With `sentry init`, your coding agent installs `@sentry/nextjs` and configures it from the current docs. The wizard installs `@sentry/nextjs`, configures the SDK for your app, and sets up source map uploads. For a walkthrough of what the wizard changes, see the <PlatformLink to="/set-up-tutorial/#install">Set Up Tutorial</PlatformLink>.
+
+## Control the Data You Send to Sentry
+
+Before deploying, review <PlatformLink to="/configuration/options/#dataCollection">which data the SDK collects</PlatformLink> and set a <PlatformLink to="/tracing/configure-sampling/">trace sample rate</PlatformLink> for your expected traffic.
+
+<span id="send-logs" />
+<span id="send-application-metrics-" />
+
+## Send Logs and Metrics
+
+Use <PlatformLink to="/logs/">structured logs</PlatformLink> to record what happened and <PlatformLink to="/metrics/">application metrics</PlatformLink> to track how often it happens or how long it takes.
+
+## Verify Your Setup
+
+<span id="view-captured-data-in-sentry" />
+
+The CLI checks above confirm that server errors, traces, and logs reach your Sentry project. To verify browser errors too, follow the <PlatformLink to="/set-up-tutorial/#verify-your-setup">tutorial's verification steps</PlatformLink>.
+
+## Next Steps
+
+- Use <PlatformLink to="/environment-setup/">Environment Setup</PlatformLink> for runtime, router, and bundler instructions.
+- See <PlatformLink to="/sourcemaps/">Source Maps</PlatformLink> for readable stack traces from production builds.
+- Explore [practical guides](/get-started/guides/) for what to monitor after setup.

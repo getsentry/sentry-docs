@@ -1,26 +1,23 @@
 ---
-title: "Pages Router Setup"
-sidebar_order: 4
-description: "Learn how to set up and configure Sentry in your Next.js application using the Pages Router and capture your first events in Sentry."
+title: "Environment Setup"
+sidebar_order: 1
+description: "Learn how to set up and configure Sentry in your Next.js application and capture your first events in Sentry."
+sdk: sentry.javascript.nextjs
+runtime: node
 ---
 
-<Alert level="info">
-  For the fastest setup, we recommend using the [wizard
-  installer](/platforms/javascript/guides/nextjs/).
-</Alert>
+<PlatformContent includePath="sentry-init/manual-setup-callout" />
 
-This guide covers manual setup for **Next.js applications using the Pages Router**. For other setups, see:
+This guide covers manual setup for **Next.js 15+ with Turbopack and App Router**. For other setups, see:
 
-- [App Router Setup](/platforms/javascript/guides/nextjs/manual-setup/) - For applications using the App Router (Next.js 15+)
-- [Webpack Setup](/platforms/javascript/guides/nextjs/manual-setup/webpack-setup/) - For applications not using Turbopack
+- [Pages Router Setup](/platforms/javascript/guides/nextjs/environment-setup/pages-router/) - For applications using the Pages Router
+- [Webpack Setup](/platforms/javascript/guides/nextjs/environment-setup/webpack-setup/) - For applications not using Turbopack
 
 <PlatformContent includePath="getting-started-prerequisites" />
 
 <StepConnector selector="h2" showNumbers={true}>
 
 ## Install
-
-### Install the Sentry SDK
 
 Run the command for your preferred package manager to add the Sentry SDK to your application.
 
@@ -39,52 +36,15 @@ pnpm add @sentry/nextjs
 ## Configure
 
 **Error Monitoring** starts working as soon as you call `Sentry.init()`. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
-This guide also enables **Tracing** and **Session Replay**.
+This guide also enables **Tracing**, **Session Replay**, and the **User Feedback Widget**.
 
 <Include name="quick-start-features-expandable" />
 
 ### Apply Instrumentation to Your App
 
-Extend your app's default Next.js options by adding `withSentryConfig` into your `next.config.ts` (or `next.config.js`) file.
+Extend your app's default Next.js options by adding `withSentryConfig` into your `next.config.ts` file.
 
-<Alert level="info">
-  Pages Router applications typically use Webpack. The Webpack configuration
-  includes auto-instrumentation options that automatically wrap your API routes
-  and page data fetching methods.
-</Alert>
-
-```typescript {tabTitle:Webpack} {filename:next.config.ts}
-import type { NextConfig } from "next";
-import { withSentryConfig } from "@sentry/nextjs/config";
-
-const nextConfig: NextConfig = {
-  // Your existing Next.js configuration
-};
-
-export default withSentryConfig(nextConfig, {
-  org: "___ORG_SLUG___",
-  project: "___PROJECT_SLUG___",
-
-  // Only print logs for uploading source maps in CI
-  silent: !process.env.CI,
-
-  // Webpack-specific options for Pages Router
-  webpack: {
-    // Auto-instrument API routes and data fetching methods (default: true)
-    autoInstrumentServerFunctions: true,
-
-    // Auto-instrument middleware (default: true)
-    autoInstrumentMiddleware: true,
-
-    // Tree-shake Sentry logger statements to reduce bundle size
-    treeshake: {
-      removeDebugLogging: true,
-    },
-  },
-});
-```
-
-```typescript {tabTitle:Turbopack} {filename:next.config.ts}
+```typescript {filename:next.config.ts}
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
@@ -107,23 +67,18 @@ Create the following files in your application's root directory (or `src` folder
 
 - `instrumentation-client.ts` - Client-side SDK initialization
 - `sentry.server.config.ts` - Server-side SDK initialization
-- `sentry.edge.config.ts` - Edge runtime SDK initialization (if using edge routes)
+- `sentry.edge.config.ts` - Edge runtime SDK initialization
 
 <Alert title="Tip">
   Include your DSN directly in these files, or use a _public_ environment
   variable like `NEXT_PUBLIC_SENTRY_DSN`.
 </Alert>
 
-<Alert level="warning" title="Don't use sentry.client.config.ts">
-
-Older setups initialized the browser SDK in `sentry.client.config.ts`. That file is deprecated and is **ignored entirely by Turbopack builds**, which leaves your app with no browser SDK and no build error to tell you. Use `instrumentation-client.ts` instead.
-
-</Alert>
-
 The snippets also turn on:
 
 - Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink> in all three files
 - Session Replay: via `replayIntegration()`, sampled with <PlatformLink to="/configuration/options/#replaysSessionSampleRate">`replaysSessionSampleRate`</PlatformLink> and <PlatformLink to="/configuration/options/#replaysOnErrorSampleRate">`replaysOnErrorSampleRate`</PlatformLink>
+- User Feedback Widget: via <PlatformLink to="/user-feedback/configuration/">`feedbackIntegration()`</PlatformLink>. The wizard doesn't add this integration, so add it to `instrumentation-client.ts` yourself.
 
 Don't need a feature? Remove its integration and options from the snippets.
 
@@ -133,15 +88,23 @@ import * as Sentry from "@sentry/nextjs";
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
 
+  // Enables Tracing.
   // Capture 100% in dev, 10% in production
   // Adjust based on your traffic volume
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,
   integrations: [
+    // enables Session Replay
     Sentry.replayIntegration(),
+    // enables the User Feedback Widget
+    Sentry.feedbackIntegration({
+      // Additional integration configuration goes in here
+      colorScheme: "system",
+    }),
   ],
 
-  // Capture Replay for 10% of all sessions,
+  // Capture replays for 10% of all sessions,
   // plus for 100% of sessions with an error
+  // Requires Sentry.replayIntegration()
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
 });
@@ -155,6 +118,7 @@ import * as Sentry from "@sentry/nextjs";
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
 
+  // Enables Tracing.
   // Capture 100% in dev, 10% in production
   // Adjust based on your traffic volume
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,
@@ -167,6 +131,7 @@ import * as Sentry from "@sentry/nextjs";
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
 
+  // Enables Tracing.
   // Capture 100% in dev, 10% in production
   // Adjust based on your traffic volume
   tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,
@@ -175,15 +140,13 @@ Sentry.init({
 
 <Alert level="info" title="Adjust sample rates for production">
 
-Monitor your [usage stats](https://sentry.io/orgredirect/organizations/:orgslug/settings/stats/?dataCategory=spans) and adjust `tracesSampleRate` based on your traffic volume. Learn more about [sampling configuration](/platforms/javascript/guides/nextjs/configuration/sampling/).
+The example above samples 100% of traces in development and 10% in production. Monitor your [usage stats](https://sentry.io/orgredirect/organizations/:orgslug/settings/stats/?dataCategory=spans) and adjust `tracesSampleRate` based on your traffic volume. Learn more about [sampling configuration](/platforms/javascript/guides/nextjs/configuration/sampling/).
 
 </Alert>
 
 ### Register Server-Side SDK
 
-Create a [Next.js Instrumentation file](https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation) named `instrumentation.ts` next to your `pages` directory (in your project root, or in `src` if you use `src/pages`) to load it at server startup. Next.js production builds don't pick it up from other folders.
-
-The `onRequestError` export is what captures server-side errors in the Pages Router, including errors thrown in API routes and `getServerSideProps`.
+Create a [Next.js Instrumentation file](https://nextjs.org/docs/app/building-your-application/optimizing/instrumentation) named `instrumentation.ts` next to your `app` directory (in your project root, or in `src` if you use `src/app`). Next.js production builds don't pick it up from other folders. This file imports your server and edge configurations and exports `onRequestError` to capture server-side errors.
 
 <Alert level="info">
   The `onRequestError` hook requires `@sentry/nextjs` version `8.28.0` or higher
@@ -203,17 +166,41 @@ export async function register() {
   }
 }
 
-// Capture errors from API routes, getServerSideProps, and middleware
+// Capture errors from Server Components, middleware, and proxies
 export const onRequestError = Sentry.captureRequestError;
 ```
 
-### Capture Pages Router Errors
+### Capture React Render Errors
 
-Create or update `pages/_error.tsx` to capture errors that occur during server-side rendering or in page components.
+Create `app/global-error.tsx` to capture errors that occur anywhere in your App Router application.
 
-The `getInitialProps` method captures the error asynchronously, ensuring Sentry has time to send the error before serverless functions terminate.
+<PlatformContent includePath="getting-started-capture-errors/nextjs/app-router-global-error" />
 
-<PlatformContent includePath="getting-started-capture-errors/nextjs/pages-router-error" />
+### Server Actions
+
+Wrap your Server Actions with `Sentry.withServerActionInstrumentation()`.
+
+```typescript {filename:app/actions.ts}
+"use server";
+import * as Sentry from "@sentry/nextjs";
+import { headers } from "next/headers";
+
+export async function submitForm(formData: FormData) {
+  return Sentry.withServerActionInstrumentation(
+    "submitForm", // Action name for Sentry
+    {
+      headers: await headers(), // Connect client and server traces
+      formData, // Attach form data to events
+      recordResponse: true, // Include response data
+    },
+    async () => {
+      // Your server action logic
+      const result = await processForm(formData);
+      return { success: true, data: result };
+    }
+  );
+}
+```
 
 ### Add Readable Stack Traces With Source Maps
 
@@ -240,6 +227,22 @@ export default withSentryConfig(nextConfig, {
 SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 ```
 
+### Avoid Ad Blockers With Tunneling
+
+Prevent ad blockers from blocking Sentry events by routing them through your Next.js server.
+
+<Alert level="info">
+  This increases server load. Consider the trade-off for your application.
+</Alert>
+
+Set `tunnel: true` in your browser `Sentry.init`, and add `serveTunnelIntegration` to your server `Sentry.init`:
+
+<PlatformContent includePath="configuration/tunnel-browser-init" />
+
+<PlatformContent includePath="configuration/tunnel-server-init" />
+
+Learn more in <PlatformLink to="/configuration/tunneling/">Tunneling</PlatformLink>.
+
 ### Control the Data You Send to Sentry
 
 <PlatformContent includePath="getting-started-data-collection" />
@@ -261,66 +264,30 @@ If you're already logging with another library, use an integration to capture th
 
 In the Node.js runtime, <PlatformLink to="/configuration/integrations/noderuntimemetrics/">`nodeRuntimeMetricsIntegration`</PlatformLink> also collects runtime health metrics automatically.
 
-## Vercel Cron Jobs (Optional)
-
-Automatically create [Cron Monitors](/product/monitors-and-alerts/monitors/crons/) in Sentry for your [Vercel cron jobs](https://vercel.com/docs/cron-jobs).
-
-### Enable Automatic Cron Monitoring
-
-There are two ways to do this, depending on how you build:
-
-- `_experimental.vercelCronsMonitoring` creates check-ins from spans. It works with both Turbopack and Webpack, and with both routers. Prefer this one.
-- `webpack.automaticVercelMonitors` wraps your route handlers at build time. It only works with Webpack and the Pages Router.
-
-If you enable both, the SDK uses the span-based approach and logs a warning telling you to drop the other one.
-
-```typescript {tabTitle:Span-based} {mdExpandTabs} {filename:next.config.ts}
-import { withSentryConfig } from "@sentry/nextjs/config";
-
-export default withSentryConfig(nextConfig, {
-  _experimental: {
-    vercelCronsMonitoring: true,
-  },
-});
-```
-
-```typescript {tabTitle:Webpack} {filename:next.config.ts}
-import { withSentryConfig } from "@sentry/nextjs/config";
-
-export default withSentryConfig(nextConfig, {
-  webpack: {
-    automaticVercelMonitors: true,
-  },
-});
-```
-
 ## Verify Your Setup
 
 Let's test your setup and confirm that Sentry is working correctly and sending data to your Sentry project.
 
 Add this button to any page and click it to trigger a test error.
 
-```tsx {filename:pages/index.tsx}
-export default function Home() {
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        throw new Error("Sentry Test Error");
-      }}
-    >
-      Throw Test Error
-    </button>
-  );
-}
+```jsx
+<button
+  type="button"
+  onClick={() => {
+    throw new Error("Sentry Test Error");
+  }}
+>
+  Break the world
+</button>
 ```
+<PlatformContent includePath="getting-started-browser-sandbox-warning" />
 
 <h2 data-no-number>Hybrid Apps (App Router + Pages Router)</h2>
 
 If your application uses both the App Router and Pages Router:
 
-1. Follow the [App Router Setup](/platforms/javascript/guides/nextjs/manual-setup/) for App Router components
-2. Add the `pages/_error.tsx` file from this guide for Pages Router error handling
+1. Follow this guide for App Router components
+2. Add a `pages/_error.tsx` file for Pages Router error handling (see [Pages Router Setup](/platforms/javascript/guides/nextjs/environment-setup/pages-router/))
 3. Both routers share the same Sentry configuration files
 
 <Alert level="info">
@@ -330,9 +297,11 @@ If your application uses both the App Router and Pages Router:
 
 <h2 data-no-number>Next Steps</h2>
 
+At this point, you should have integrated Sentry into your Next.js application. Here's what to explore next:
+
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
 - [Agent Tracing](/platforms/javascript/guides/nextjs/agent-tracing/) - Monitor agents built with Vercel AI SDK, LangChain, and more
-- [Connect GitHub + Seer](/integrations/source-code-mgmt/github/#installing-github) - Enable AI-powered [root cause analysis](/product/ai-in-sentry/seer/)
+- [Connect GitHub + Seer](/integrations/source-code-mgmt/github/#installing-github) - Enable AI-powered [root cause analysis](/product/ai-in-sentry/seer/) by connecting your GitHub repository
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">
 
