@@ -77,7 +77,9 @@ Don't need a feature? Remove its options from the snippet.
   "Sentry": {
     "Dsn": "___PUBLIC_DSN___",
     "MaxRequestBodySize": "Always",
-    "SendDefaultPii": true,
+    "DataCollection": {
+      "UserInfo": true
+    },
     "MinimumBreadcrumbLevel": "Debug",
     "MinimumEventLevel": "Warning",
     "AttachStackTrace": true,
@@ -136,7 +138,7 @@ public class CustomOptions : FunctionsStartup
 }
 ```
 
-> Example modifying all events before they are sent to avoid server names being reported.
+> Example modifying all events before they are sent to avoid server names being reported. Starting with version 7.2.0, you can also set <PlatformLink to="/configuration/options/#AttachServerName">`AttachServerName`</PlatformLink> to `false` to leave out the machine name.
 
 ### Dependency Injection
 
@@ -144,7 +146,7 @@ Much of the behavior of the Google cloud functions integration with Sentry can b
 
 #### Capturing the Affected User
 
-When opting in to `SendDefaultPii`, the SDK will automatically read the user from the request by inspecting `HttpContext.User`. Default claim values like `NameIdentifier` for the _Id_ will be used.
+Once you add a `DataCollection` section to `appsettings.json` or call <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink>, the SDK automatically reads the user from the request by inspecting `HttpContext.User`, unless you set `UserInfo` to `false`. It uses default claim values, like `NameIdentifier` for the _Id_.
 
 To customize how Sentry reads the user from the request, implement `ISentryUserFactory` and register it in the container. Keep the `SentryStartup` registration when adding this startup class:
 

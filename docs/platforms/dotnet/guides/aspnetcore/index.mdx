@@ -98,7 +98,9 @@ An example of some of the options that can be configured via `appsettings.json`:
 {
   "Sentry": {
     "Dsn": "___PUBLIC_DSN___",
-    "SendDefaultPii": true,
+    "DataCollection": {
+      "UserInfo": true
+    },
     "MaxRequestBodySize": "Always",
     "MinimumBreadcrumbLevel": "Debug",
     "MinimumEventLevel": "Warning",
@@ -130,7 +132,10 @@ Finally, any settings that can be configured via `appsettings.json` or environme
 ```csharp
 .UseSentry(options =>
 {
-    options.SendDefaultPii = true; // Adds request URL and headers, IP and name for users, etc.
+    // Adds the signed-in user, their IP address, cookies, and more.
+    options.ConfigureDataCollection();
+    // To leave out user details, use this instead:
+    // options.ConfigureDataCollection(dataCollection => dataCollection.UserInfo = false);
     // Enables Tracing.
     // Set to 1.0 to capture 100% of spans for tracing.
     // We recommend reducing this value in production.
@@ -146,7 +151,10 @@ Finally, any settings that can be configured via `appsettings.json` or environme
 
 ```fsharp
 .UseSentry (fun (options: Sentry.AspNetCore.SentryAspNetCoreOptions) ->
-    options.SendDefaultPii <- true // Adds request URL and headers, IP and name for users, etc.
+    // Adds the signed-in user, their IP address, cookies, and more.
+    options.ConfigureDataCollection()
+    // To leave out user details, use this instead:
+    // options.ConfigureDataCollection(fun dataCollection -> dataCollection.UserInfo <- false)
     // Enables Tracing.
     // Set to 1.0 to capture 100% of spans for tracing.
     // We recommend reducing this value in production.
@@ -159,7 +167,7 @@ Finally, any settings that can be configured via `appsettings.json` or environme
     )
 ```
 
-> Example modifying all events before they are sent to avoid server names being reported.
+> Example modifying all events before they are sent to avoid server names being reported. Starting with version 7.2.0, you can also set <PlatformLink to="/configuration/options/#AttachServerName">`AttachServerName`</PlatformLink> to `false` to leave out the machine name.
 
 ### Dependency Injection
 
@@ -171,7 +179,7 @@ The lifetime used will be respected by the SDK. For example, when registering a 
 
 #### Capturing the affected user
 
-When opting-in to [SendDefaultPii](#senddefaultpii), the SDK will automatically read the user from the request by inspecting `HttpContext.User`. Default claim values like `NameIdentifier` for the _Id_ will be used.
+Once you call [`ConfigureDataCollection`](#configuredatacollection), the SDK automatically reads the user from the request by inspecting `HttpContext.User`, unless you set `UserInfo` to `false`. It uses default claim values, like `NameIdentifier` for the _Id_.
 
 If you wish to change the behavior of how to read the user from the request, you can register a new `ISentryUserFactory` into the container:
 
@@ -226,9 +234,9 @@ As previously mentioned, this package is a wrapper around [Sentry.Extensions.Log
 
 Below, the options that are specific to `Sentry.AspNetCore` will be described.
 
-#### SendDefaultPii
+#### ConfigureDataCollection
 
-Although this setting is part of the [Sentry](/platforms/dotnet/) package, in the context of ASP.NET Core, it means reporting the user by reading the frameworks `HttpContext.User`. The strategy to create the `SentryUser` can be customized. Please read [retrieving user info](#capturing-the-affected-user) for more.
+Although <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink> is part of the [Sentry](/platforms/dotnet/) package, in the context of ASP.NET Core, its `UserInfo` category means reporting the user by reading the framework's `HttpContext.User`. The strategy to create the `SentryUser` can be customized. Please read [retrieving user info](#capturing-the-affected-user) for more.
 
 #### Environment
 
@@ -290,7 +298,6 @@ A tunnel is an HTTP endpoint that acts as a proxy between Sentry and your applic
 ```javascript
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
-  sendDefaultPii: true,
   tunnel: "/tunnel",
 });
 ```
