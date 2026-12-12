@@ -443,6 +443,83 @@ describe('content negotiation on page URLs', () => {
       '/platforms/apple/cocoa.md'
     );
   });
+
+  it.each([
+    // Agents docs adds to the shared list
+    'Mozilla/5.0 (compatible; Devin/1.0; +https://devin.ai)',
+    'opencode/1.0.0',
+    'Mozilla/5.0 (compatible; Google-Gemini-CLI/0.1)',
+    'kagi-fetcher/1.0',
+    // Agents from the shared list
+    'MistralAI-User/1.0 (+https://docs.mistral.ai/robots)',
+    'Claude-User (claude-code/2.0.0; +https://support.anthropic.com/)',
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)',
+  ])(
+    'serves Markdown to a known agent that names neither format: %s',
+    async userAgent => {
+      const {middleware} = await importMiddleware({});
+      const res = middleware(pageRequest({'User-Agent': userAgent, Accept: '*/*'}));
+      expect(res.headers.get('x-middleware-rewrite')).toContain('.md');
+    }
+  );
+
+  it('serves HTML to an added agent that asks for HTML', async () => {
+    const {middleware} = await importMiddleware({});
+    const res = middleware(
+      pageRequest({
+        'User-Agent': 'Mozilla/5.0 (compatible; Devin/1.0; +https://devin.ai)',
+        Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      })
+    );
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it.each([
+    // A crawler from the ai-robots-txt list that isn't added
+    'Mozilla/5.0 (Linux; Android 7.0;) AppleWebKit/537.36 (KHTML, like Gecko) Mobile Safari/537.36 (compatible; PetalBot;+https://webmaster.petalsearch.com/site/petalbot)',
+    // Traditional search and link-preview bots
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Safari/605.1.15 (Applebot/0.1)',
+    'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+    'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)',
+    // VS Code, which ai-robots-txt lists as `Code`
+    'Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.95.0 Chrome/128.0 Electron/32.2.1 Safari/537.36',
+    // The Cursor desktop app's built-in browser
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Cursor/3.32.4 Chrome/138.0.7204.251 Electron/37.7.0 Safari/537.36',
+  ])('serves HTML to a user agent that is not a known agent: %s', async userAgent => {
+    const {middleware} = await importMiddleware({});
+    const res = middleware(pageRequest({'User-Agent': userAgent, Accept: '*/*'}));
+    expect(res.headers.get('x-middleware-rewrite')).toBeNull();
+  });
+
+  it.each([
+    [
+      {'User-Agent': 'Claude-User/1.0', Accept: '*/*'},
+      {detection_method: 'agent', agent: 'claude-user', agent_kind: 'user-fetcher'},
+    ],
+    [
+      {'User-Agent': 'Devin/1.0', Accept: '*/*'},
+      {detection_method: 'agent', agent: 'devin', agent_kind: 'user-fetcher'},
+    ],
+    [{'User-Agent': 'curl/8.7.1', Accept: 'text/markdown'}, {detection_method: 'accept'}],
+  ])('counts a Markdown response: %o', async (headers, attributes) => {
+    const {middleware} = await importMiddleware({});
+    const Sentry = await import('@sentry/nextjs');
+    const count = vi.spyOn(Sentry.metrics, 'count');
+    middleware(pageRequest(headers));
+    expect(count).toHaveBeenCalledWith('docs.markdown.served', 1, {attributes});
+    count.mockRestore();
+  });
+
+  it('does not count an HTML response as Markdown', async () => {
+    const {middleware} = await importMiddleware({});
+    const Sentry = await import('@sentry/nextjs');
+    const count = vi.spyOn(Sentry.metrics, 'count');
+    middleware(
+      pageRequest({'User-Agent': 'Mozilla/5.0 Chrome/130.0', Accept: 'text/html'})
+    );
+    expect(count).not.toHaveBeenCalledWith('docs.markdown.served', 1, expect.anything());
+    count.mockRestore();
+  });
 });
 
 describe('reporting page views to Profound', () => {
