@@ -116,6 +116,34 @@ Flame graph attachments are subject to these limits. The size and symbolication 
 - Each attachment is limited to 10 MiB. If the SDK cannot create it, for example because sample counts are invalid or the payload exceeds this limit, it falls back to storing the tree in the event's stack trace.
 - Sentry symbolicates at most the first 2,500 frame entries in an attachment. Additional frames remain in the graph but may be unresolved. Missing debug information can also leave frames unresolved.
 
+### Sample Hang Reports
+
+Apps with many users can receive a large volume of hang reports, and each flame graph attachment adds to your attachment quota. To send only a share of them, sample hang events in <PlatformLink to="/configuration/filtering/#event-hints">`beforeSendWithHint`</PlatformLink> and return `nil` for the ones you want to drop.
+
+This example keeps 10% of the hang events that carry a flame graph attachment and sends all other events unchanged:
+
+```swift {tabTitle:Swift}
+import Sentry
+
+SentrySDK.start { options in
+    options.dsn = "___PUBLIC_DSN___"
+    options.enableMetricKit = true
+    options.experimental.metrickit.hangReportingMode = .flamegraphAttachment
+    options.beforeSendWithHint = { event, hint in
+        guard event.exceptions?.first?.mechanism?.type == "mx_hang_diagnostic",
+              hint.attachments.contains(where: { $0.attachmentType == .flamegraph })
+        else {
+            return event
+        }
+
+        // Example sampling to 10%
+        return Double.random(in: 0..<1) < 0.10 ? event : nil
+    }
+}
+```
+
+To sample all hang reports, with or without a flame graph attachment, check only the `mechanism.type`. You don't need the hint for this, so you can also do it in <PlatformLink to="/configuration/filtering/#filtering-error-events">`beforeSend`</PlatformLink>.
+
 ### Delayed Reports
 
 MetricKit can deliver a hang report while the app that recorded it is still running, or on a later launch. Learn how this affects the data on the event in <PlatformLink to="/metric-kit/diagnostic-reports/#delayed-data">Delayed Data</PlatformLink>.
