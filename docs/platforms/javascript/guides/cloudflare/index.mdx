@@ -52,7 +52,7 @@ Not using Vite? See the <PlatformLink to="/install/wrangler/">Wrangler setup</Pl
 
 Add the Sentry plugin to your existing `vite.config.ts`, next to `cloudflare()`. Both of its behaviors are on by default.
 
-`autoInstrumentation` wraps your Worker entry, and any Durable Object, Workflow or Agents SDK class in your wrangler config, at build time, so you don't have to call `Sentry.withSentry()` yourself. `buildTimeInstrumentation` instruments bundled dependencies such as database clients, which is the only way to trace them in the Workers runtime, where the SDK can't patch them at runtime.
+`autoInstrumentation` wraps your Worker entry, and any Durable Object, Workflow or Agents SDK class in your `cloudflare.config.ts` or wrangler config, at build time, so you don't have to call `Sentry.withSentry()` yourself. `buildTimeInstrumentation` instruments bundled dependencies such as database clients, which is the only way to trace them in the Workers runtime, where the SDK can't patch them at runtime.
 
 To see its options, which packages it instruments, and how to opt out of either behavior, see <PlatformLink to="/install/vite-plugin/">Vite Plugin</PlatformLink>.
 
@@ -69,22 +69,97 @@ To see its options, which packages it instruments, and how to opt out of either 
  });
 ```
 
-Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development.
+Run and deploy your Worker with the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`). `cf dev` and `cf deploy` run the Vite build for you, which applies the plugin:
+
+```bash
+cf dev     # local development
+cf deploy  # build and deploy
+```
+
+<Expandable title="Still using Wrangler?">
+
+If your project is configured with `wrangler.jsonc` or `wrangler.toml` instead of `cloudflare.config.ts`, use version 1 of `@cloudflare/vite-plugin`, which reads your wrangler config. Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development. To move to `cf`, run `cf migrate` in your project directory, as described in Cloudflare's [Migrate a Wrangler project](https://developers.cloudflare.com/cf/wrangler/migrate/) guide.
+
+</Expandable>
 
 <PlatformContent includePath="getting-started-worker-entry" switchable />
 
-### Wrangler Configuration
+### Cloudflare Configuration
 
-<PlatformContent
-  includePath="getting-started-config"
-  platform="javascript.cloudflare"
-/>
+Since the SDK needs access to the `AsyncLocalStorage` API, you need to set the `nodejs_compat` compatibility flag and a compatibility date of `2024-09-23` or later. We recommend the latest compatibility date, as some integrations depend on newer Cloudflare runtime features.
+
+If you use the Cloudflare CLI (`cf`), set them in your `cloudflare.config.ts`. If you use Wrangler, set them in your `wrangler.(jsonc|toml)` configuration file:
+
+```typescript {tabTitle:cloudflare.config.ts} {filename:cloudflare.config.ts}
+import { defineConfig } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+export default defineConfig({
+  worker: {
+    name: "my-worker",
+    entrypoint,
+    // Set this to today's date
+    compatibilityDate: "{{@inject new Date().toJSON().slice(0, 10) }}",
+    compatibilityFlags: ["nodejs_compat"],
+  },
+});
+```
+
+```jsonc {tabTitle:wrangler.jsonc} {filename:wrangler.jsonc}
+{
+  // Set this to today's date
+  "compatibility_date": "{{@inject new Date().toJSON().slice(0, 10) }}",
+  "compatibility_flags": ["nodejs_compat"],
+}
+```
+
+```toml {tabTitle:wrangler.toml} {filename:wrangler.toml}
+# Set this to today's date
+compatibility_date = "{{@inject new Date().toJSON().slice(0, 10) }}"
+compatibility_flags = ["nodejs_compat"]
+```
+
+### Release Configuration (Optional)
+
+If you don't set the `release` option manually, the SDK automatically detects it from these sources (in order of priority):
+
+1. The `SENTRY_RELEASE` environment variable
+2. The `CF_VERSION_METADATA.id` binding (if configured)
+
+To enable automatic release detection via Cloudflare's version metadata, add the `CF_VERSION_METADATA` binding to your configuration. This provides access to the [Cloudflare version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/).
+
+```typescript {tabTitle:cloudflare.config.ts} {filename:cloudflare.config.ts}
+import { bindings, defineConfig } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    // ...
+    env: {
+      CF_VERSION_METADATA: bindings.versionMetadata(),
+    },
+  },
+});
+```
+
+```jsonc {tabTitle:wrangler.jsonc} {filename:wrangler.jsonc}
+{
+  // ...
+  "version_metadata": {
+    "binding": "CF_VERSION_METADATA",
+  },
+}
+```
+
+```toml {tabTitle:wrangler.toml} {filename:wrangler.toml}
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+```
 
 ### Add Your Sentry Options
 
-Create an `instrument.server.ts` file next to your Worker entry, the file that `main` points at in your wrangler config. If `main` is `src/index.ts`, the file belongs at `src/instrument.server.ts`, not at the project root.
+Create an `instrument.server.ts` file next to your Worker entry, the file that `entrypoint` points at in your `cloudflare.config.ts` (or `main` in your wrangler config). If your entry is `src/index.ts`, the file belongs at `src/instrument.server.ts`, not at the project root.
 
-The name is fixed. The plugin looks for `instrument.server` with a `.ts`, `.mts`, `.js`, `.mjs` or `.cjs` extension, and passes its default export to `withSentry`. Use `defineCloudflareOptions` to get the options type-checked.
+The name is fixed. The plugin looks for `instrument.server` with a `.ts`, `.mts`, `.js` or `.mjs` extension, and passes its default export to `withSentry`. Use `defineCloudflareOptions` to get the options type-checked.
 
 The snippet also turns on:
 
@@ -107,7 +182,7 @@ export default defineCloudflareOptions((env) => ({
 
 <Expandable title="Prefer to configure Sentry with bindings?">
 
-If you don't add an `instrument.server.*` file, the SDK reads its configuration from the Worker's `env` at runtime instead: `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_DEBUG`, `SENTRY_TUNNEL` and `SENTRY_TRACE_LIFECYCLE`. Set them as secrets or vars in your wrangler config.
+If you don't add an `instrument.server.*` file, the SDK reads its configuration from the Worker's `env` at runtime instead: `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_DEBUG`, `SENTRY_TUNNEL` and `SENTRY_TRACE_LIFECYCLE`. Set them as bindings in your `cloudflare.config.ts` (for example, `SENTRY_DSN: bindings.secret()`), or as secrets or vars in your wrangler config.
 
 </Expandable>
 
