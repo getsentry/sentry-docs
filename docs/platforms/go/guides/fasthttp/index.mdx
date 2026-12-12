@@ -3,28 +3,40 @@ title: FastHTTP
 description: "Learn how to add Sentry instrumentation to programs using the FastHTTP package."
 ---
 
+<Alert title="Resources">
 For a quick reference, there is a [complete example](https://github.com/getsentry/sentry-go/tree/master/_examples/fasthttp) available directly at the Go SDK source code repository.
-
 [Go Dev-style API documentation](https://pkg.go.dev/github.com/getsentry/sentry-go/fasthttp) is also available.
+</Alert>
+
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+
+<StepConnector selector="h2" showNumbers={true}>
 
 ## Install
+
+Install our Go SDK using `go get`:
 
 ```bash
 go get github.com/getsentry/sentry-go
 go get github.com/getsentry/sentry-go/fasthttp
 ```
 
-<Break />
-
 ## Configure
 
-### Initialize the Sentry SDK
+**Error Monitoring** starts working as soon as initialize the SDK. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#4](#send-logs) and [#5](#send-application-metrics-).
+This guide also enables **Tracing**.
 
 <PlatformContent includePath="getting-started-config" />
 
-### Options
+### Configure the Handler
 
 `sentryfasthttp` accepts a struct of `Options` that allows you to configure how the handler will behave.
+
+Available options:
 
 ```go
 // Repanic configures whether Sentry should repanic after recovery, in most cases, it defaults to false,
@@ -38,7 +50,7 @@ WaitForDelivery bool
 Timeout time.Duration
 ```
 
-<Break />
+Apply options via `sentryfasthttp`:
 
 ```go
 // Create an instance of sentryfasthttp
@@ -49,7 +61,9 @@ sentryHandler := sentryfasthttp.New(sentryfasthttp.Options{
 })
 ```
 
-## Verify
+### Set Up the Sentry Middleware
+
+After creating an instance of `sentryfasthttp`, attach the handler as one of your middlewares:
 
 ```go
 // Create an instance of sentryfasthttp
@@ -59,9 +73,6 @@ sentryHandler := sentryfasthttp.New(sentryfasthttp.Options{
 
 // After creating the instance, you can attach the handler as one of your middleware
 fastHTTPHandler := sentryHandler.Handle(func(ctx *fasthttp.RequestCtx) {
-	// capturing an error intentionally to simulate usage
-	sentry.CaptureMessage("It works!")
-	
 	ctx.SetStatusCode(fasthttp.StatusOK)
 })
 
@@ -73,15 +84,17 @@ if err := fasthttp.ListenAndServe(":3000", fastHTTPHandler); err != nil {
 }
 ```
 
-## Usage
+## Use Sentry in Your Application
 
-`sentryfasthttp` attaches an instance of `*sentry.Hub` (https://pkg.go.dev/github.com/getsentry/sentry-go#Hub) to the request's context, which makes it available throughout the rest of the request's lifetime.
+`sentryfasthttp` attaches an instance of [`*sentry.Hub`](https://pkg.go.dev/github.com/getsentry/sentry-go#Hub) to the request's context, which makes it available throughout the rest of the request's lifetime.
 You can access it by using the `sentryfasthttp.GetHubFromContext()` method on the context itself in any of your proceeding middleware and routes.
 And it should be used instead of the global `sentry.CaptureMessage`, `sentry.CaptureException`, or any other calls, as it keeps the separation of data between the requests.
 
 <PlatformContent includePath="tracing/automatic-instrumentation/middleware-note" />
 
-**Keep in mind that `*sentry.Hub` won't be available in middleware attached before `sentryfasthttp`!**
+<Alert level="warning">
+Keep in mind that `*sentry.Hub` won't be available in middleware attached before `sentryfasthttp`.
+</Alert>
 
 ```go
 func enhanceSentryEvent(handler fasthttp.RequestHandler) fasthttp.RequestHandler {
@@ -129,7 +142,10 @@ if err := fasthttp.ListenAndServe(":3000", sentryHandler.Handle(fastHTTPHandler)
 }
 ```
 
-### Accessing Context in `BeforeSend` callback
+### Filter Error Events With `BeforeSend`
+
+Because the `BeforeSend` callback method is called immediately before the event is sent to the server, this is your last chance to decide not to send data or to edit it.
+See <PlatformLink to="/configuration/filtering/#using-before-send">`BeforeSend`</PlatformLink> for details.
 
 ```go
 sentry.Init(sentry.ClientOptions{
@@ -146,6 +162,29 @@ sentry.Init(sentry.ClientOptions{
 })
 ```
 
+## Send Logs
+
+<PlatformContent includePath="getting-started-logs" />
+
+## Send Application Metrics <FeatureBadge type="new" />
+
+<PlatformContent includePath="getting-started-metrics" />
+
+## Verify Your Setup
+<PlatformContent includePath="getting-started-verify" />
+
 ## Next Steps
 
+At this point, you've integrated Sentry into your Go application. Here's what to explore next:
+
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
+- Set up <PlatformLink to="/source-context/">Source Context</PlatformLink> for readable stack traces
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK?">
+
+- Find various topics in <PlatformLink to="/troubleshooting/">Troubleshooting</PlatformLink>
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
+
+</StepConnector>
