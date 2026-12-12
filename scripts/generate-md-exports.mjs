@@ -1027,6 +1027,7 @@ function stripUnstableElements(html) {
  * 2. <link rel="canonical"> — the canonical URL (used for link rewriting)
  * 3. <span data-md-heading> — the SDK page H1, when present
  * 4. <div id="main"> — the main content area (becomes the markdown body)
+ * 5. The `has-toc` class — whether the page gets a table of contents
  *
  * Everything else (header, sidebar, footer, scripts, styles, fonts) is irrelevant for
  * markdown output. By extracting only these elements, we make the cache key immune
@@ -1046,6 +1047,7 @@ function extractContentForCacheKey(html) {
     /<span[^>]*data-md-heading[^>]*>([\s\S]*?)<\/span>/i
   );
   const mainMatch = html.match(/<div id="main"[^>]*>([\s\S]*)<\/main>/i);
+  const hasToc = /class="[^"]*\bhas-toc\b/.test(html);
 
   const title = titleMatch ? titleMatch[1] : '';
   const canonical = canonicalMatch ? canonicalMatch[1] : '';
@@ -1068,7 +1070,8 @@ function extractContentForCacheKey(html) {
     canonical +
     '\0' +
     normalizedMain +
-    (sdkHeading ? '\0' + sdkHeading : '')
+    (sdkHeading ? '\0' + sdkHeading : '') +
+    (hasToc ? '\0toc' : '')
   );
 }
 

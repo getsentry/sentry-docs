@@ -165,6 +165,10 @@ Pages without a matching override get a generic "Pages in this section" listing 
 - Sorted by `sidebar_order`, then alphabetically by title
 - Hidden/draft/versioned pages filtered out
 
+## Table of Contents
+
+Pages that show the "On this page" sidebar in the browser (the layout has the `has-toc` class) get an "On this page" list right after the H1. The browser builds that sidebar on the client, so the exporter rebuilds it from the H2 and H3 headings with ids in `div#main`, nesting each H3 under the H2 before it.
+
 ## YAML Frontmatter
 
 Every markdown export includes a YAML frontmatter block with metadata from the doctree. This gives LLM agents a relevance signal before the content begins and provides the canonical URL for navigation.
