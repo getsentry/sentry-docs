@@ -85,6 +85,32 @@ public class MvcApplication : HttpApplication
 }
 ```
 
+### Configure the DSN in `Web.config`
+
+`Sentry.AspNet` doesn't read `Web.config` itself. To keep the DSN out of your code, add it to `appSettings`:
+
+```xml {filename:Web.config}
+<configuration>
+  <appSettings>
+    <add key="SentryDsn" value="___PUBLIC_DSN___" />
+  </appSettings>
+</configuration>
+```
+
+Then read it with `ConfigurationManager` (add a reference to `System.Configuration` if your project doesn't have one) when you initialize the SDK:
+
+```csharp {filename:Global.asax.cs}
+using System.Configuration;
+
+_sentry = SentrySdk.Init(options =>
+{
+    options.Dsn = ConfigurationManager.AppSettings["SentryDsn"];
+    options.AddAspNet();
+});
+```
+
+If you don't set `Dsn`, the SDK reads it from the `SENTRY_DSN` environment variable.
+
 If you also use Entity Framework 6, install `Sentry.EntityFramework` and add `options.AddEntityFramework()` to the same initialization callback. See the [Entity Framework guide](/platforms/dotnet/guides/entityframework/) for setup details.
 
 ### Capturing the affected user
