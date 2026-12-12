@@ -1,0 +1,94 @@
+---
+title: Astro on Deno
+sidebar_title: Deno
+sidebar_order: 3
+description: "Learn how to set up Sentry in your Astro app that runs on Deno and capture your first errors, logs, and traces."
+sdk: sentry.javascript.astro
+categories:
+  - browser
+  - server
+runtime: deno
+---
+
+This guide sets up Sentry in an Astro app that you serve with the Node adapter (`@astrojs/node`) on Deno. At the end, your app sends errors, traces, logs, and session replays to Sentry.
+
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+- An Astro app with on-demand rendering and the `@astrojs/node` adapter in standalone mode, with its dependencies in a `node_modules` folder
+- [Deno](https://deno.com/) version `2.9.0` or above
+- `@sentry/astro` version `11.18.0` or above
+
+<StepConnector selector="h2" showNumbers={true}>
+
+## Install
+
+Add the Sentry Astro SDK for your app and the Sentry Deno SDK for your server:
+
+```bash {tabTitle:npm}
+npx astro add @sentry/astro
+npm install @sentry/deno --save
+```
+
+```bash {tabTitle:yarn}
+yarn astro add @sentry/astro
+yarn add @sentry/deno
+```
+
+```bash {tabTitle:pnpm}
+pnpm astro add @sentry/astro
+pnpm add @sentry/deno
+```
+
+On Deno, the Astro SDK uses the integrations of the Sentry Deno SDK, for example to create spans for outgoing `fetch` requests. Use the same version for `@sentry/deno` and `@sentry/astro`. Without `@sentry/deno`, your server can't load the Sentry SDK, and requests fail with `Could not find package '@sentry/deno'`.
+
+## Configure
+
+**Error Monitoring** starts working as soon as you call `Sentry.init()`. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
+This guide also enables **Tracing**, **Session Replay**, and **User Feedback**.
+
+<Include name="quick-start-features-expandable-cloudflare-frameworks" />
+
+<Include name="astro/configure" />
+
+On Deno, `sentry.server.config.ts` runs in the Deno runtime, and `Sentry.init()` from `@sentry/astro` sets up Sentry for Deno. You don't need `Sentry.init()` from `@sentry/deno`.
+
+### Start Your App With Deno
+
+Build your app, and start the server entry of the Node adapter with Deno. Update the `start` script in your `package.json`:
+
+```json {filename:package.json}
+"scripts": {
+  "build": "astro build",
+  "start": "deno run -A ./dist/server/entry.mjs"
+}
+```
+
+`-A` gives your server all permissions. It needs to read files, open the server port, read environment variables, and read system information, and Sentry needs the network to send events.
+
+### Control the Data You Send to Sentry
+
+<PlatformContent includePath="getting-started-data-collection" />
+
+<Include name="astro/logs-metrics-verify" />
+
+## Next Steps
+
+At this point, you should have integrated Sentry into your Astro application on Deno. Here's what to explore next:
+
+- Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
+- <PlatformLink to="/configuration/tunneling/">Set up tunneling</PlatformLink>
+  to avoid ad blockers blocking Sentry events
+- Learn more about the [Sentry Deno SDK](/platforms/javascript/guides/deno/)
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK?">
+
+- If you start your server with narrower permissions than `-A` and it fails with `NotCapable`, Deno names the missing permission in the error. Add it to the `start` script.
+- Find various topics in <PlatformLink to="/troubleshooting/">Troubleshooting</PlatformLink>
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
+
+</StepConnector>
