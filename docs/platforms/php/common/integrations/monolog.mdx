@@ -75,3 +75,20 @@ $log->warning('API rate limit approaching', [
     'endpoint' => '/api/users',
 ]);
 ```
+
+## Skip Issue Reporting for a Log Record
+
+<Alert level="info">Available in SDK version 4.40.0 and above.</Alert>
+
+Some records need a `warning` level or higher, but don't point to a bug, for example validation errors on user-provided data. To log such a record without creating a Sentry issue, set `sentry_ignore` to `true` in its context:
+
+```php
+$logger->warning('Invalid CSV row', [
+    'row' => 42,
+    'sentry_ignore' => true,
+]);
+```
+
+The handlers that create Sentry issues (`\Sentry\Monolog\Handler`, `\Sentry\Monolog\LogToSentryIssueHandler`, and `\Sentry\Monolog\ExceptionToSentryIssueHandler`) skip the record, even when its context contains an exception. Every other handler still receives it, so the logs handler still sends it as a log, and the breadcrumb handler still attaches it to later events.
+
+Only the boolean `true` skips the record. Any other value, such as `1` or `'true'`, doesn't.
