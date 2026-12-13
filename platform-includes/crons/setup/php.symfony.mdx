@@ -16,7 +16,27 @@ sentry:
         enabled: true
 ```
 
-The monitor slug is the schedule name and a name for the message, for example `default-app-send-report`. The name is the full command for scheduled console commands, the service and method for scheduled services, and the class name for other messages. Slugs are cut to 50 characters. When more than one recurring message in a schedule has the same slug, none of them are monitored and the SDK logs a warning with the logger set in `sentry.options.logger`. To monitor them, give each one its own message class or command, or move it to another schedule.
+The monitor slug is the schedule name and a name for the message, for example `default-app-send-report`. The name is the full command for scheduled console commands, the service and method for scheduled services, and the class name for other messages. Slugs are cut to 50 characters. When more than one recurring message in a schedule has the same slug, such as the same command with different arguments, none of them are monitored and the SDK logs a warning with the logger set in `sentry.options.logger`.
+
+To choose the slug of a recurring message, wrap the message in a Messenger `Envelope` with a `SentryMonitorStamp`. This keeps slugs stable and readable, and lets you monitor messages that would otherwise share a generated slug:
+
+```php {filename:src/Scheduler/ReportScheduleProvider.php}
+use Sentry\SentryBundle\Scheduler\SentryMonitorStamp;
+use Symfony\Component\Console\Messenger\RunCommandMessage;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Scheduler\RecurringMessage;
+
+$schedule->add(
+    RecurringMessage::cron('0 0 * * *', new Envelope(new RunCommandMessage('app:send-report sales'), [
+        new SentryMonitorStamp('daily-sales-report'),
+    ])),
+    RecurringMessage::cron('0 6 * * *', new Envelope(new RunCommandMessage('app:send-report stock'), [
+        new SentryMonitorStamp('daily-stock-report'),
+    ]))
+);
+```
+
+The stamp sets the full slug, so the schedule name isn't added in front of it. The SDK lowercases the slug, replaces characters other than letters, digits and underscores with `-`, collapses repeated separators, and cuts it to 50 characters. If the result is empty or only digits, or the slug contains command options such as `--token=...`, the SDK uses the generated slug instead. Two messages that end up with the same slug still aren't monitored. For a `RedispatchMessage`, put the stamp on the envelope you pass to `RedispatchMessage`.
 
 Messages from a custom message provider are only known when they run, so they're monitored unless their slug matches a message added to the schedule directly.
 
