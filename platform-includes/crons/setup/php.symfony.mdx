@@ -29,6 +29,8 @@ Sentry creates each monitor from the message's schedule on its first check-in:
 
 The SDK doesn't send check-ins for schedules that Crons can't express or would read differently. This includes intervals under a minute, other intervals in days or weeks, such as `'2 days'`, unless the timezone is UTC or a fixed offset (`Etc/*`), cron expressions with `dragonmantank/cron-expression` older than 3.3.0, cron expressions that `dragonmantank/cron-expression` and Crons read differently (`W`, minute or hour lists that aren't in ascending order, minute lists with ranges or steps, single-value ranges with a step such as `5-5/2`, and the day-of-week ranges `0-0`, `7-7` and `0-7/2`), triggers that skip runs, such as excluded time ranges, and custom triggers.
 
+Recurring messages with an end date, such as `RecurringMessage::every('5 minutes', $message, until: '2026-02-01')`, aren't monitored either, since Sentry would keep expecting check-ins after the schedule ends. When a message with an end date shares its slug with a message that has none, the one without an end date is still monitored. For these and the schedules above, the SDK logs a debug message once per slug.
+
 When a `RedispatchMessage` or Messenger routing sends a message to another transport, the message is monitored when a worker consumes it there. Messages that the scheduler's worker handles itself, including ones sent to the `sync` transport, are monitored right away. Cancelled runs and messages of anonymous classes don't send check-ins.
 
 Each retry sends its own check-ins, so a failed attempt is `error` and a retry that succeeds is `ok`.
