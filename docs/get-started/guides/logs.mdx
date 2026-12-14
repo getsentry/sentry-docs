@@ -13,11 +13,11 @@ This guide covers the high-value logging patterns that help you debug faster and
 Every structured log follows the same format:
 
 ```javascript {tabTitle: JavaScript}
-Sentry.logger.<level>(message, { attributes });
+Sentry.logger.<level>(message, attributes);
 ```
 
 ```python {tabTitle: Python}
-sentry_sdk.logger.<level>(message, attribute=value)
+sentry_sdk.logger.<level>(message, attributes={...})
 ```
 
 ```php {tabTitle: PHP}
@@ -26,7 +26,7 @@ sentry_sdk.logger.<level>(message, attribute=value)
 
 ```csharp {tabTitle: .NET}
 using Sentry;
-SentrySdk.Logger.<Level>(message);
+SentrySdk.Logger.Log<Level>(message);
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -48,7 +48,7 @@ import io.sentry.Sentry
 Sentry.logger().<level>(message)
 ```
 
-**Levels:** `trace`, `debug`, `info`, `warn` (or `warning` in Python), `error`, `fatal`
+**Levels:** `trace`, `debug`, `info`, `warn` (or `warning` in Python and .NET), `error`, `fatal`
 
 **Attributes:** Key-value pairs you can search and filter on. Consistency matters, so use whatever naming convention fits your codebase.
 
@@ -62,12 +62,12 @@ Sentry.logger.info("Order completed", {
 ```
 
 ```python {tabTitle: Python}
-sentry_sdk.logger.info("Order completed",
-    order_id="order_123",
-    user_id=user.id,
-    amount=149.99,
-    payment_method="stripe"
-)
+sentry_sdk.logger.info("Order completed", attributes={
+    "order_id": "order_123",
+    "user_id": user.id,
+    "amount": 149.99,
+    "payment_method": "stripe"
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -82,11 +82,13 @@ sentry_sdk.logger.info("Order completed",
 ```csharp {tabTitle: .NET}
 using Sentry;
 
-SentrySdk.Logger.Info("Order completed", logger => logger
-    .SetAttribute("orderId", "order_123")
-    .SetAttribute("userId", user.Id)
-    .SetAttribute("amount", 149.99)
-    .SetAttribute("paymentMethod", "stripe"));
+SentrySdk.Logger.LogInfo(log =>
+{
+    log.SetAttribute("orderId", "order_123");
+    log.SetAttribute("userId", user.Id);
+    log.SetAttribute("amount", 149.99);
+    log.SetAttribute("paymentMethod", "stripe");
+}, "Order completed");
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -100,10 +102,10 @@ Sentry.logger.info('Order completed',
 
 ```dart {tabTitle: Flutter}
 Sentry.logger.info('Order completed', attributes: {
-  'orderId': 'order_123',
-  'userId': user.id,
-  'amount': 149.99,
-  'paymentMethod': 'stripe',
+  'orderId': SentryAttribute.string('order_123'),
+  'userId': SentryAttribute.string(user.id),
+  'amount': SentryAttribute.double(149.99),
+  'paymentMethod': SentryAttribute.string('stripe'),
 });
 ```
 
@@ -155,18 +157,18 @@ Sentry.logger.warn("Login failed", {
 import sentry_sdk
 
 # After successful authentication
-sentry_sdk.logger.info("User logged in",
-    user_id=user.id,
-    auth_method="oauth",
-    provider="google"
-)
+sentry_sdk.logger.info("User logged in", attributes={
+    "user_id": user.id,
+    "auth_method": "oauth",
+    "provider": "google"
+})
 
 # After authentication fails
-sentry_sdk.logger.warning("Login failed",
-    email=masked_email,
-    reason="invalid_password",
-    attempt_count=3
-)
+sentry_sdk.logger.warning("Login failed", attributes={
+    "email": masked_email,
+    "reason": "invalid_password",
+    "attempt_count": 3
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -187,16 +189,20 @@ sentry_sdk.logger.warning("Login failed",
 
 ```csharp {tabTitle: .NET}
 // After successful authentication
-SentrySdk.Logger.Info("User logged in", logger => logger
-    .SetAttribute("userId", user.Id)
-    .SetAttribute("authMethod", "oauth")
-    .SetAttribute("provider", "google"));
+SentrySdk.Logger.LogInfo(log =>
+{
+    log.SetAttribute("userId", user.Id);
+    log.SetAttribute("authMethod", "oauth");
+    log.SetAttribute("provider", "google");
+}, "User logged in");
 
 // After authentication fails
-SentrySdk.Logger.Warning("Login failed", logger => logger
-    .SetAttribute("email", maskedEmail)
-    .SetAttribute("reason", "invalid_password")
-    .SetAttribute("attemptCount", 3));
+SentrySdk.Logger.LogWarning(log =>
+{
+    log.SetAttribute("email", maskedEmail);
+    log.SetAttribute("reason", "invalid_password");
+    log.SetAttribute("attemptCount", 3);
+}, "Login failed");
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -218,16 +224,16 @@ Sentry.logger.warn('Login failed',
 ```dart {tabTitle: Flutter}
 // After successful authentication
 Sentry.logger.info('User logged in', attributes: {
-  'userId': user.id,
-  'authMethod': 'oauth',
-  'provider': 'google',
+  'userId': SentryAttribute.string(user.id),
+  'authMethod': SentryAttribute.string('oauth'),
+  'provider': SentryAttribute.string('google'),
 });
 
 // After authentication fails
 Sentry.logger.warn('Login failed', attributes: {
-  'email': maskedEmail,
-  'reason': 'invalid_password',
-  'attemptCount': 3,
+  'email': SentryAttribute.string(maskedEmail),
+  'reason': SentryAttribute.string('invalid_password'),
+  'attemptCount': SentryAttribute.int(3),
 });
 ```
 
@@ -284,13 +290,13 @@ import sentry_sdk
 sentry_sdk.init(...)
 
 # After payment gateway returns an error
-sentry_sdk.logger.error("Payment failed",
-    order_id="order_123",
-    amount=99.99,
-    gateway="stripe",
-    error_code="card_declined",
-    cart_items=3
-)
+sentry_sdk.logger.error("Payment failed", attributes={
+    "order_id": "order_123",
+    "amount": 99.99,
+    "gateway": "stripe",
+    "error_code": "card_declined",
+    "cart_items": 3
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -306,12 +312,14 @@ sentry_sdk.logger.error("Payment failed",
 
 ```csharp {tabTitle: .NET}
 // After payment gateway returns an error
-SentrySdk.Logger.Error("Payment failed", logger => logger
-    .SetAttribute("orderId", "order_123")
-    .SetAttribute("amount", 99.99)
-    .SetAttribute("gateway", "stripe")
-    .SetAttribute("errorCode", "card_declined")
-    .SetAttribute("cartItems", 3));
+SentrySdk.Logger.LogError(log =>
+{
+    log.SetAttribute("orderId", "order_123");
+    log.SetAttribute("amount", 99.99);
+    log.SetAttribute("gateway", "stripe");
+    log.SetAttribute("errorCode", "card_declined");
+    log.SetAttribute("cartItems", 3);
+}, "Payment failed");
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -328,11 +336,11 @@ Sentry.logger.error('Payment failed',
 ```dart {tabTitle: Flutter}
 // After payment gateway returns an error
 Sentry.logger.error('Payment failed', attributes: {
-  'orderId': 'order_123',
-  'amount': 99.99,
-  'gateway': 'stripe',
-  'errorCode': 'card_declined',
-  'cartItems': 3,
+  'orderId': SentryAttribute.string('order_123'),
+  'amount': SentryAttribute.double(99.99),
+  'gateway': SentryAttribute.string('stripe'),
+  'errorCode': SentryAttribute.string('card_declined'),
+  'cartItems': SentryAttribute.int(3),
 });
 ```
 
@@ -395,19 +403,19 @@ sentry_sdk.init(...)
 start = time.time()
 response = shipping_api.get_rates(items)
 
-sentry_sdk.logger.info("Shipping rates fetched",
-    service="shipping-provider",
-    endpoint="/rates",
-    duration_ms=int((time.time() - start) * 1000),
-    rate_count=len(response.rates)
-)
+sentry_sdk.logger.info("Shipping rates fetched", attributes={
+    "service": "shipping-provider",
+    "endpoint": "/rates",
+    "duration_ms": int((time.time() - start) * 1000),
+    "rate_count": len(response.rates)
+})
 
 # Webhook received
-sentry_sdk.logger.info("Webhook received",
-    source="stripe",
-    event_type="payment_intent.succeeded",
-    payment_id=event["data"]["object"]["id"]
-)
+sentry_sdk.logger.info("Webhook received", attributes={
+    "source": "stripe",
+    "event_type": "payment_intent.succeeded",
+    "payment_id": event["data"]["object"]["id"]
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -435,17 +443,21 @@ $response = $shippingApi->getRates($items);
 var stopwatch = Stopwatch.StartNew();
 var response = await shippingApi.GetRatesAsync(items);
 
-SentrySdk.Logger.Info("Shipping rates fetched", logger => logger
-    .SetAttribute("service", "shipping-provider")
-    .SetAttribute("endpoint", "/rates")
-    .SetAttribute("durationMs", stopwatch.ElapsedMilliseconds)
-    .SetAttribute("rateCount", response.Rates.Count));
+SentrySdk.Logger.LogInfo(log =>
+{
+    log.SetAttribute("service", "shipping-provider");
+    log.SetAttribute("endpoint", "/rates");
+    log.SetAttribute("durationMs", stopwatch.ElapsedMilliseconds);
+    log.SetAttribute("rateCount", response.Rates.Count);
+}, "Shipping rates fetched");
 
 // Webhook received
-SentrySdk.Logger.Info("Webhook received", logger => logger
-    .SetAttribute("source", "stripe")
-    .SetAttribute("eventType", "payment_intent.succeeded")
-    .SetAttribute("paymentId", eventData.Object.Id));
+SentrySdk.Logger.LogInfo(log =>
+{
+    log.SetAttribute("source", "stripe");
+    log.SetAttribute("eventType", "payment_intent.succeeded");
+    log.SetAttribute("paymentId", eventData.Object.Id);
+}, "Webhook received");
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -474,17 +486,17 @@ final stopwatch = Stopwatch()..start();
 final response = await shippingApi.getRates(items);
 
 Sentry.logger.info('Shipping rates fetched', attributes: {
-  'service': 'shipping-provider',
-  'endpoint': '/rates',
-  'durationMs': stopwatch.elapsedMilliseconds,
-  'rateCount': response.rates.length,
+  'service': SentryAttribute.string('shipping-provider'),
+  'endpoint': SentryAttribute.string('/rates'),
+  'durationMs': SentryAttribute.int(stopwatch.elapsedMilliseconds),
+  'rateCount': SentryAttribute.int(response.rates.length),
 });
 
 // Webhook received
 Sentry.logger.info('Webhook received', attributes: {
-  'source': 'stripe',
-  'eventType': 'payment_intent.succeeded',
-  'paymentId': event.data.object.id,
+  'source': SentryAttribute.string('stripe'),
+  'eventType': SentryAttribute.string('payment_intent.succeeded'),
+  'paymentId': SentryAttribute.string(event.data.object.id),
 });
 ```
 
@@ -555,18 +567,18 @@ import sentry_sdk
 sentry_sdk.init(...)
 
 # Inside background job handler
-sentry_sdk.logger.info("Job started",
-    job_type="email-digest",
-    job_id="job_456",
-    queue="notifications"
-)
+sentry_sdk.logger.info("Job started", attributes={
+    "job_type": "email-digest",
+    "job_id": "job_456",
+    "queue": "notifications"
+})
 
-sentry_sdk.logger.error("Job failed",
-    job_type="email-digest",
-    job_id="job_456",
-    retry_count=3,
-    last_error="SMTP timeout"
-)
+sentry_sdk.logger.error("Job failed", attributes={
+    "job_type": "email-digest",
+    "job_id": "job_456",
+    "retry_count": 3,
+    "last_error": "SMTP timeout"
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -587,16 +599,20 @@ sentry_sdk.logger.error("Job failed",
 
 ```csharp {tabTitle: .NET}
 // Inside background job handler
-SentrySdk.Logger.Info("Job started", logger => logger
-    .SetAttribute("jobType", "email-digest")
-    .SetAttribute("jobId", "job_456")
-    .SetAttribute("queue", "notifications"));
+SentrySdk.Logger.LogInfo(log =>
+{
+    log.SetAttribute("jobType", "email-digest");
+    log.SetAttribute("jobId", "job_456");
+    log.SetAttribute("queue", "notifications");
+}, "Job started");
 
-SentrySdk.Logger.Error("Job failed", logger => logger
-    .SetAttribute("jobType", "email-digest")
-    .SetAttribute("jobId", "job_456")
-    .SetAttribute("retryCount", 3)
-    .SetAttribute("lastError", "SMTP timeout"));
+SentrySdk.Logger.LogError(log =>
+{
+    log.SetAttribute("jobType", "email-digest");
+    log.SetAttribute("jobId", "job_456");
+    log.SetAttribute("retryCount", 3);
+    log.SetAttribute("lastError", "SMTP timeout");
+}, "Job failed");
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -618,16 +634,16 @@ Sentry.logger.error('Job failed',
 ```dart {tabTitle: Flutter}
 // Inside background job handler
 Sentry.logger.info('Job started', attributes: {
-  'jobType': 'email-digest',
-  'jobId': 'job_456',
-  'queue': 'notifications',
+  'jobType': SentryAttribute.string('email-digest'),
+  'jobId': SentryAttribute.string('job_456'),
+  'queue': SentryAttribute.string('notifications'),
 });
 
 Sentry.logger.error('Job failed', attributes: {
-  'jobType': 'email-digest',
-  'jobId': 'job_456',
-  'retryCount': 3,
-  'lastError': 'SMTP timeout',
+  'jobType': SentryAttribute.string('email-digest'),
+  'jobId': SentryAttribute.string('job_456'),
+  'retryCount': SentryAttribute.int(3),
+  'lastError': SentryAttribute.string('SMTP timeout'),
 });
 ```
 
@@ -688,16 +704,16 @@ import sentry_sdk
 sentry_sdk.init(...)
 
 # When feature flag is checked or config changes
-sentry_sdk.logger.info("Feature flag evaluated",
-    flag="new-checkout-flow",
-    enabled=True,
-    user_id=user.id
-)
+sentry_sdk.logger.info("Feature flag evaluated", attributes={
+    "flag": "new-checkout-flow",
+    "enabled": True,
+    "user_id": user.id
+})
 
-sentry_sdk.logger.warning("Config reloaded",
-    reason="env-change",
-    changed_keys=["API_TIMEOUT", "MAX_CONNECTIONS"]
-)
+sentry_sdk.logger.warning("Config reloaded", attributes={
+    "reason": "env-change",
+    "changed_keys": ["API_TIMEOUT", "MAX_CONNECTIONS"]
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -716,14 +732,18 @@ sentry_sdk.logger.warning("Config reloaded",
 
 ```csharp {tabTitle: .NET}
 // When feature flag is checked or config changes
-SentrySdk.Logger.Info("Feature flag evaluated", logger => logger
-    .SetAttribute("flag", "new-checkout-flow")
-    .SetAttribute("enabled", true)
-    .SetAttribute("userId", user.Id));
+SentrySdk.Logger.LogInfo(log =>
+{
+    log.SetAttribute("flag", "new-checkout-flow");
+    log.SetAttribute("enabled", true);
+    log.SetAttribute("userId", user.Id);
+}, "Feature flag evaluated");
 
-SentrySdk.Logger.Warning("Config reloaded", logger => logger
-    .SetAttribute("reason", "env-change")
-    .SetAttribute("changedKeys", new[] { "API_TIMEOUT", "MAX_CONNECTIONS" }));
+SentrySdk.Logger.LogWarning(log =>
+{
+    log.SetAttribute("reason", "env-change");
+    log.SetAttribute("changedKeys", "API_TIMEOUT,MAX_CONNECTIONS");
+}, "Config reloaded");
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -743,14 +763,14 @@ Sentry.logger.warn('Config reloaded',
 ```dart {tabTitle: Flutter}
 // When feature flag is checked or config changes
 Sentry.logger.info('Feature flag evaluated', attributes: {
-  'flag': 'new-checkout-flow',
-  'enabled': true,
-  'userId': user.id,
+  'flag': SentryAttribute.string('new-checkout-flow'),
+  'enabled': SentryAttribute.bool(true),
+  'userId': SentryAttribute.string(user.id),
 });
 
 Sentry.logger.warn('Config reloaded', attributes: {
-  'reason': 'env-change',
-  'changedKeys': ['API_TIMEOUT', 'MAX_CONNECTIONS'],
+  'reason': SentryAttribute.string('env-change'),
+  'changedKeys': SentryAttribute.stringArray(['API_TIMEOUT', 'MAX_CONNECTIONS']),
 });
 ```
 
@@ -824,7 +844,6 @@ sentry_sdk.init(
     dsn="...",
     environment="development",
     traces_sample_rate=1.0,  # 100% of traces
-    enable_logs=True,
 )
 ```
 
@@ -842,7 +861,6 @@ SentrySdk.Init(options =>
     options.Dsn = "...";
     options.Environment = "development";
     options.TracesSampleRate = 1.0;  // 100% of traces
-    options.EnableLogs = true;
 });
 ```
 
@@ -883,7 +901,7 @@ SentryAndroid.init(context) { options ->
     options.dsn = "..."
     options.environment = "development"
     options.tracesSampleRate = 1.0  // 100% of traces
-    options.logs.enabled = true
+    options.logs.isEnabled = true
 }
 ```
 
@@ -906,9 +924,9 @@ Sentry.logger.error("Payment failed", { reason: "Insufficient Funds" });
 ```
 
 ```python {tabTitle: Python}
-sentry_sdk.logger.info("Checkout started", user_id="882")
-sentry_sdk.logger.info("Discount applied", code="WINTER20")
-sentry_sdk.logger.error("Payment failed", reason="Insufficient Funds")
+sentry_sdk.logger.info("Checkout started", attributes={"user_id": "882"})
+sentry_sdk.logger.info("Discount applied", attributes={"code": "WINTER20"})
+sentry_sdk.logger.error("Payment failed", attributes={"reason": "Insufficient Funds"})
 ```
 
 ```php {tabTitle: PHP}
@@ -918,9 +936,9 @@ sentry_sdk.logger.error("Payment failed", reason="Insufficient Funds")
 ```
 
 ```csharp {tabTitle: .NET}
-SentrySdk.Logger.Info("Checkout started", l => l.SetAttribute("userId", "882"));
-SentrySdk.Logger.Info("Discount applied", l => l.SetAttribute("code", "WINTER20"));
-SentrySdk.Logger.Error("Payment failed", l => l.SetAttribute("reason", "Insufficient Funds"));
+SentrySdk.Logger.LogInfo(log => log.SetAttribute("userId", "882"), "Checkout started");
+SentrySdk.Logger.LogInfo(log => log.SetAttribute("code", "WINTER20"), "Discount applied");
+SentrySdk.Logger.LogError(log => log.SetAttribute("reason", "Insufficient Funds"), "Payment failed");
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -930,9 +948,9 @@ Sentry.logger.error('Payment failed', reason: 'Insufficient Funds')
 ```
 
 ```dart {tabTitle: Flutter}
-Sentry.logger.info('Checkout started', attributes: {'userId': '882'});
-Sentry.logger.info('Discount applied', attributes: {'code': 'WINTER20'});
-Sentry.logger.error('Payment failed', attributes: {'reason': 'Insufficient Funds'});
+Sentry.logger.info('Checkout started', attributes: {'userId': SentryAttribute.string('882')});
+Sentry.logger.info('Discount applied', attributes: {'code': SentryAttribute.string('WINTER20')});
+Sentry.logger.error('Payment failed', attributes: {'reason': SentryAttribute.string('Insufficient Funds')});
 ```
 
 ```swift {tabTitle: Swift}
@@ -964,15 +982,15 @@ Sentry.logger.error("Checkout failed", {
 ```
 
 ```python {tabTitle: Python}
-sentry_sdk.logger.error("Checkout failed",
-    user_id="882",
-    order_id="order_pc_991",
-    cart_total=142.50,
-    discount_code="WINTER20",
-    payment_method="stripe",
-    error_reason="Insufficient Funds",
-    item_count=4
-)
+sentry_sdk.logger.error("Checkout failed", attributes={
+    "user_id": "882",
+    "order_id": "order_pc_991",
+    "cart_total": 142.50,
+    "discount_code": "WINTER20",
+    "payment_method": "stripe",
+    "error_reason": "Insufficient Funds",
+    "item_count": 4
+})
 ```
 
 ```php {tabTitle: PHP}
@@ -988,14 +1006,16 @@ sentry_sdk.logger.error("Checkout failed",
 ```
 
 ```csharp {tabTitle: .NET}
-SentrySdk.Logger.Error("Checkout failed", logger => logger
-    .SetAttribute("userId", "882")
-    .SetAttribute("orderId", "order_pc_991")
-    .SetAttribute("cartTotal", 142.50)
-    .SetAttribute("discountCode", "WINTER20")
-    .SetAttribute("paymentMethod", "stripe")
-    .SetAttribute("errorReason", "Insufficient Funds")
-    .SetAttribute("itemCount", 4));
+SentrySdk.Logger.LogError(log =>
+{
+    log.SetAttribute("userId", "882");
+    log.SetAttribute("orderId", "order_pc_991");
+    log.SetAttribute("cartTotal", 142.50);
+    log.SetAttribute("discountCode", "WINTER20");
+    log.SetAttribute("paymentMethod", "stripe");
+    log.SetAttribute("errorReason", "Insufficient Funds");
+    log.SetAttribute("itemCount", 4);
+}, "Checkout failed");
 ```
 
 ```ruby {tabTitle: Ruby}
@@ -1012,13 +1032,13 @@ Sentry.logger.error('Checkout failed',
 
 ```dart {tabTitle: Flutter}
 Sentry.logger.error('Checkout failed', attributes: {
-  'userId': '882',
-  'orderId': 'order_pc_991',
-  'cartTotal': 142.50,
-  'discountCode': 'WINTER20',
-  'paymentMethod': 'stripe',
-  'errorReason': 'Insufficient Funds',
-  'itemCount': 4,
+  'userId': SentryAttribute.string('882'),
+  'orderId': SentryAttribute.string('order_pc_991'),
+  'cartTotal': SentryAttribute.double(142.50),
+  'discountCode': SentryAttribute.string('WINTER20'),
+  'paymentMethod': SentryAttribute.string('stripe'),
+  'errorReason': SentryAttribute.string('Insufficient Funds'),
+  'itemCount': SentryAttribute.int(4),
 });
 ```
 
@@ -1087,4 +1107,3 @@ To pipe Supabase infrastructure logs into Sentry and alert on them, see [Set up 
 ## Next Steps
 
 Explore the [Logs product walkthrough guides](/product/logs/) to learn more about the Sentry interface and discover additional tips.
-

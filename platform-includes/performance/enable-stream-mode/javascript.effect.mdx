@@ -2,9 +2,10 @@ Opt in by adding `spanStreamingIntegration()` to your list of integrations when 
 
 ```javascript {filename: main.ts}
 import * as Sentry from "@sentry/effect";
-import { Layer } from "effect";
-const SentryLive = Layer.mergeAll(
-  Sentry.effectLayer({
+import * as Layer from "effect/Layer";
+
+const SentryLayer = Layer.mergeAll(
+  Sentry.layer({
     dsn: "___PUBLIC_DSN___",
     tracesSampleRate: 1.0,
     integrations: [
@@ -13,7 +14,7 @@ const SentryLive = Layer.mergeAll(
       Sentry.spanStreamingIntegration(),
     ],
   }),
-  Layer.setTracer(Sentry.SentryEffectTracer)
+  Sentry.layerTracer
 );
 ```
 
@@ -23,20 +24,20 @@ Then set the `traceLifecycle` option to `'stream'` when initializing the SDK in 
 import * as Sentry from "@sentry/effect";
 import { NodeRuntime } from "@effect/platform-node";
 import * as Layer from "effect/Layer";
-import { HttpLive } from "./Http.js";
+import { HttpLayer } from "./Http.js";
 
-const SentryLive = Layer.mergeAll(
-  Sentry.effectLayer({
+const SentryLayer = Layer.mergeAll(
+  Sentry.layer({
     dsn: "___PUBLIC_DSN___",
     tracesSampleRate: 1.0,
     // enables stream mode
     traceLifecycle: "stream",
   }),
-  Layer.setTracer(Sentry.SentryEffectTracer)
+  Sentry.layerTracer
 );
 
-const MainLive = HttpLive.pipe(Layer.provide(SentryLive));
-MainLive.pipe(Layer.launch, NodeRuntime.runMain);
+const MainLayer = HttpLayer.pipe(Layer.provide(SentryLayer));
+MainLayer.pipe(Layer.launch, NodeRuntime.runMain);
 ```
 
 To revert to transaction mode, remove `traceLifecycle` and `spanStreamingIntegration()` from these files.

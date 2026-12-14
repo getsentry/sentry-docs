@@ -5,7 +5,7 @@ sidebar_order: 5
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [RFC 2119](https://ietf.org/rfc/rfc2119.txt).
 
-[Sentry Spotlight](https://spotlightjs.com/) is a local development tool that provides real-time observability for errors, traces, logs, and performance data during development. SDKs SHOULD implement support for Spotlight to unlock the power of Sentry for local development.
+Sentry Local (Spotlight) lets an SDK send a copy of every envelope to a server on the developer's machine, for real-time observability of errors, traces, logs, and performance data during development. The reference server is [`sentry local`](https://cli.sentry.dev/commands/local/) from Sentry CLI, which shows this data in the terminal and in the [Sentry Local](https://local.sentry.dev) viewer, and replaces the standalone Spotlight app and sidecar. SDK options, environment variables, and APIs keep the Spotlight name. SDKs SHOULD implement support for Sentry Local (Spotlight) to unlock the power of Sentry for local development.
 
 ## Configuration Options
 
@@ -62,12 +62,17 @@ spotlightUrl: "http://localhost:3000/stream"  # Ignored
 
 ## Environment Variable Handling
 
-SDKs MUST support the `SENTRY_SPOTLIGHT` environment variable. This is to enable `spotlight run` to be used as a development server,
-which is the preferred way to run Spotlight. In this mode Spotlight runs your development command for you, with a fresh, unique Spotlight
-server running on a random port. To enable Spotlight on the target application, it sets the `SENTRY_SPOTLIGHT` environment variable to the
-URL of the Spotlight server. It also does some accommodations based on the target application, such as altering the host value for Docker Compose
-while keeping the front-end ones the same. It will also support emulator-based development environments and will set the host value accordingly in
-the near future.
+SDKs MUST support the `SENTRY_SPOTLIGHT` environment variable. This is to enable `sentry local run` to be used as a development server,
+which is the preferred way to use Sentry Local. `sentry local run` runs your development command for you and sets the `SENTRY_SPOTLIGHT`
+environment variable to the URL that the SDK sends envelopes to:
+
+- A plain `sentry local run` sets it to `http://localhost:<port>/stream`. The port is `8969`, or a free port when the Local daemon or a process
+  that isn't a Local or Spotlight server holds `8969`.
+- `sentry local run --session <name>` sets it to the session's URL on the Local daemon, such as
+  `http://localhost:8969/stream/<id>`. The last path segment selects the session.
+
+So SDKs that read `SENTRY_SPOTLIGHT` keep working when the port or the path changes. `sentry local run` also sets the same URL under
+framework client prefixes, such as `NEXT_PUBLIC_SENTRY_SPOTLIGHT` and `VITE_SENTRY_SPOTLIGHT`, for browser bundles.
 
 The value MUST be parsed according to the following rules:
 
@@ -96,6 +101,9 @@ The following values MUST be treated as `spotlight: false` (disabling Spotlight)
 ### URL String Values
 
 Any other string value MUST be treated as a Spotlight backend URL, enabling Spotlight with that URL.
+
+SDKs MUST keep that URL's path when they send envelopes to it. They MUST NOT keep only its host and port or replace its path,
+because a `sentry local` session URL carries the session in its path.
 
 **Example parsing logic (Python reference):**
 
@@ -172,6 +180,8 @@ When Spotlight is enabled, SDKs MUST implement the following data collection beh
 - MUST send a copy of **every envelope** to the Spotlight server
 - This includes errors, transactions, sessions, profiles, replays, and all other envelope types
 - The Spotlight server HTTP semantics are the same as the Sentry server HTTP semantics (e.g. use POST to send envelopes)
+- A plain `sentry local` server accepts envelopes at `POST /stream` and at the Sentry ingest path `POST /api/<project_id>/envelope/`
+- A `sentry local` session accepts envelopes at `POST /stream/<id>`, `POST /stream/<id>/stream`, and `POST /stream/<id>/api/<project_id>/envelope/`. The Local daemon doesn't accept envelopes at `/stream` or `/api/<project_id>/envelope/` on its root
 
 ### Sampling
 
@@ -232,6 +242,9 @@ http://localhost:8969/stream
 This URL MUST be used when:
 - `spotlight: true` is set (boolean, no URL specified) and `SENTRY_SPOTLIGHT` is not set
 - `SENTRY_SPOTLIGHT` is set to a truthy value (not a URL string) and `spotlight` config is not set
+
+This URL reaches a plain `sentry local serve` or `sentry local run` on port `8969`. It doesn't reach the Local daemon or a run that moved to
+a free port, which is why SDKs read the URL from `SENTRY_SPOTLIGHT`.
 
 ### Default Behavior
 
@@ -419,6 +432,6 @@ public class SpotlightConfig {
 
 ## References
 
-- [Sentry Spotlight Documentation](https://spotlightjs.com/)
+- [`sentry local` Documentation](https://cli.sentry.dev/commands/local/)
 - [Sentry Spotlight GitHub Repository](https://github.com/getsentry/spotlight)
 - [Python SDK Implementation Reference](https://github.com/getsentry/sentry-python/blob/master/sentry_sdk/utils.py)
