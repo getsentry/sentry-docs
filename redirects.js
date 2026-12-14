@@ -1462,6 +1462,18 @@ const userDocsRedirects = [
     source: '/organization/integrations/fareeqy/',
     destination: '/integrations/third-party-integrations/',
   },
+  {
+    source: '/organization/integrations/luke/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/watari/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/watchdog-security/',
+    destination: '/integrations/third-party-integrations/',
+  },
   // DOCS-2426: WorkOS is an SSO provider; no dedicated page exists
   {
     source: '/organization/integrations/workos/',
@@ -1731,6 +1743,18 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/fareeqy/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/luke/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/watari/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/watchdog-security/',
     destination: '/integrations/third-party-integrations/',
   },
   {
