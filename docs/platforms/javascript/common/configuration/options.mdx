@@ -205,7 +205,65 @@ For more on what data Sentry collects and how to control it, see <PlatformLink t
 
 <PlatformSection notSupported={["javascript.capacitor", "javascript.electron"]}>
 
-To make your TypeScript build fail when an SDK update adds a key, use the <PlatformLink to="/data-management/data-collected/#require-every-data-category-with-typescript">`ExhaustiveDataCollection` type</PlatformLink>.
+<Expandable permalink title="Require every data category with TypeScript">
+
+If a later SDK version adds a `dataCollection` category, the SDK collects it by default. Most apps need no change. To approve each category first, check your config with the `ExhaustiveDataCollection` type, available in SDK version `11.26.0` and above:
+
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.wasm"]}>
+
+```typescript
+import type { ExhaustiveDataCollection } from "___SDK_PACKAGE___";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  dataCollection: {
+    userInfo: false,
+    genAI: { inputs: false, outputs: false },
+    // ...and every other category
+  } satisfies ExhaustiveDataCollection,
+});
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.wasm"]}>
+
+```typescript
+import type { ExhaustiveDataCollection } from "@sentry/browser";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  dataCollection: {
+    userInfo: false,
+    genAI: { inputs: false, outputs: false },
+    // ...and every other category
+  } satisfies ExhaustiveDataCollection,
+});
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.cloudflare"]}>
+
+```typescript {filename:src/instrument.server.ts}
+import { defineCloudflareOptions } from "@sentry/cloudflare";
+import type { ExhaustiveDataCollection } from "@sentry/cloudflare";
+
+export default defineCloudflareOptions((env) => ({
+  dsn: "___PUBLIC_DSN___",
+  dataCollection: {
+    userInfo: false,
+    genAI: { inputs: false, outputs: false },
+    // ...and every other category
+  } satisfies ExhaustiveDataCollection,
+}));
+```
+
+</PlatformSection>
+
+The type makes every category required, including nested fields. If an SDK update adds a category, even in a minor release, your build fails until you set it.
+
+</Expandable>
 
 </PlatformSection>
 
