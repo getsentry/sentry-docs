@@ -77,6 +77,7 @@ function findWhatYouNeedLines(): string[] {
     '## Find what you need',
     '',
     `- [Site index](${DOCS_ORIGIN}/llms.txt) — LLM-optimized page listing`,
+    `- [Sitemap](${DOCS_ORIGIN}/sitemap.md) — every page with a one-line summary`,
     `- [Documentation root](${DOCS_ORIGIN}/index.md) — full docs overview`,
     `- [Platforms](${DOCS_ORIGIN}/platforms.md) — all SDK platforms`,
     '',
@@ -178,6 +179,8 @@ export async function GET(
     status: 200,
     headers: {
       'Content-Type': 'text/markdown; charset=utf-8',
+      // Middleware's `Vary` doesn't survive on this route's response.
+      Vary: 'Accept, User-Agent',
       // page_exists misses are usually transient (deploy windows), so let a fixed
       // export replace the helper quickly.
       'Cache-Control':

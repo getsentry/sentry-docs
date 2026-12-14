@@ -15,7 +15,7 @@ Flutter Session Replay is available on **iOS** and **Android**. Support for **We
 
 [Session Replay](/product/session-replay/) helps you get to the root cause of an error or latency issue faster by providing you with a reproduction of what was happening in the user's device before, during, and after the issue. You can rewind and replay your application's state and see key user interactions, like taps, swipes, network requests, and console entries, in a single UI.
 
-By default, the SDK masks text, user input, and non-asset images. Images bundled as assets are not masked unless you set `options.privacy.maskAssetImages = true`. Review <PlatformLink to="/session-replay/privacy/">privacy settings</PlatformLink> for `SensitiveContent` and custom widgets.
+By default, our Session Replay SDK masks the components listed in <PlatformLink to="/session-replay/privacy/#supported-components">Supported Components</PlatformLink> on a best-effort basis. To learn more, see [product docs](/product/session-replay/).
 
 ## Pre-requisites
 
@@ -92,7 +92,7 @@ A user session starts when the Sentry SDK is initialized or when the application
 
 The session will be terminated if the application has spent in the background more than 30 seconds or when the maximum duration of 60 minutes is reached. You can adjust the [session tracking interval](/platforms/dart/guides/flutter/configuration/releases/#sessions) to extend or shorten the duration of a single replay, depending on your needs. Note that if the application exits abnormally while running in the background, the session will also be terminated.
 
-### Buffered Replays for Errors and User Feedback
+### Buffered Replays for Errors and Feedback
 
 If you prefer not to record an entire session, you can elect to capture a replay only when an error occurs or when your app captures feedback. In this case, the integration will buffer up to 30 seconds worth of events prior to the trigger. It will continue to record the session, following the rules above regarding session life and activity. For the built-in <PlatformLink to="/user-feedback/#sentryfeedbackform">SentryFeedbackForm</PlatformLink>, the buffer is sent when the form opens, so the replay shows what happened before the user started entering feedback. Read the [sampling](#sampling) section for configuration options.
 
@@ -166,6 +166,23 @@ try {
 
 Here, `showSensitiveScreen()` represents your app's navigation flow and should complete after the sensitive screen closes. Continue to configure <PlatformLink to="/session-replay/privacy/">masking rules</PlatformLink> for recorded content. Pausing Replay does not disable other SDK features, such as error reporting.
 
+### Pause Touch Tracking Around Sensitive Content
+
+Starting with version 10.7.0, the SDK can stop recording touches while it continues to record the screen. Use this on screens where masking hides the content, but the touch positions could reveal the input, such as a custom PIN pad or a masked `WebView`.
+
+Call `pauseTouchTracking()` before showing the sensitive content and `resumeTouchTracking()` after hiding it. Touch tracking stays paused for all replays in the same app process, including new replays and replays restarted with `stop()` and `start()`, until you call `resumeTouchTracking()`. Calling `resume()` doesn't resume touch tracking, and `resumeTouchTracking()` doesn't record touches while the replay is paused with `pause()`. You can call `pauseTouchTracking()` before a replay starts. Breadcrumbs aren't affected; use [`beforeBreadcrumb`](/platforms/dart/guides/flutter/enriching-events/breadcrumbs/#customize-breadcrumbs) to filter them.
+
+```dart
+await SentryFlutter.replay.pauseTouchTracking();
+try {
+  await showSensitiveScreen();
+} finally {
+  await SentryFlutter.replay.resumeTouchTracking();
+}
+```
+
+`pauseTouchTracking()` and `resumeTouchTracking()` are supported on iOS and Android only. On other platforms, including Web, they do nothing.
+
 ### End or Send a Replay
 
 Call `stop()` to end the current replay. Starting again creates a new replay with a new replay ID:
@@ -182,7 +199,7 @@ All manual control methods return `Future<void>`. Await calls in order, especial
 
 ## PII & Privacy Considerations
 
-Personally identifiable information (PII), and privacy are important considerations when enabling Session Replay. The Sentry Flutter SDK masks text, user input, and non-asset images by default. Asset images require `options.privacy.maskAssetImages = true`.
+Personally identifiable information (PII), and privacy are important considerations when enabling Session Replay. By default, the Sentry Flutter SDK masks the widgets listed in <PlatformLink to="/session-replay/privacy/#supported-components">Supported Components</PlatformLink> on a best-effort basis.
 
 While we have default privacy considerations in place, there are additional settings you might need to configure to fully mask your app's content.
 We cannot detect the usage of third party widgets such as [FlutterMap](https://pub.dev/packages/flutter_map) so you need to manually configure the privacy configuration to mask the content of these widgets.
