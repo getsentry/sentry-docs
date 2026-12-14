@@ -173,6 +173,49 @@ These filters only apply to breadcrumbs and events. They don't control which log
 options.TagFilters.Add("PROC_");
 ```
 
+## Add Data to Events
+
+### Message Template Properties
+
+When a log entry becomes an event, each property in its message template is added to the event as a tag. Only values that are a `string`, an `enum`, a non-empty `Guid` or a primitive such as `int` or `bool` become tags. Other values aren't sent. To send a complex object, serialize it to a string first.
+
+```csharp
+logger.LogError("Payment failed for order {OrderId} in {Region}", orderId, region);
+```
+
+### Logger Scopes
+
+State you pass to `ILogger.BeginScope` is added to the Sentry [scope](enriching-events/scopes/). Every event captured before the returned object is disposed includes it:
+
+```csharp
+using (logger.BeginScope(new Dictionary<string, string>
+{
+    ["TenantId"] = tenantId,
+    ["Feature"] = "checkout",
+}))
+{
+    logger.LogError("Checkout failed");
+}
+```
+
+How the state is added depends on its type:
+
+| State                                              | Added as                                                |
+| -------------------------------------------------- | ------------------------------------------------------- |
+| `string`                                           | A tag named `scope`                                     |
+| `IEnumerable<KeyValuePair<string, string>>`        | A tag for each pair with a non-empty value              |
+| `IEnumerable<KeyValuePair<string, object>>`        | A tag for each pair whose value is a non-empty `string` |
+| `(string, string)` tuple, except on .NET Framework | A tag, if the second value isn't empty                  |
+| Any other type                                     | Extra data named `state`                                |
+
+To change this mapping, set `SentryScopeStateProcessor` in `SentrySdk.Init` to your own `ISentryScopeStateProcessor`.
+
+<Alert>
+
+With `IsGlobalModeEnabled`, which is the default in MAUI, Blazor WebAssembly and mobile apps, `BeginScope` doesn't add anything to the scope.
+
+</Alert>
+
 ## Control the Data You Send to Sentry (Optional)
 
 <PlatformContent includePath="getting-started-data-collection" />
