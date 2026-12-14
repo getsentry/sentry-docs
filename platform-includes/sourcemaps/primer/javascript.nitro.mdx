@@ -1,4 +1,4 @@
-`@sentry/nitro` automatically generates and uploads source maps when you build your Nitro application for production, so that errors in Sentry contain readable stack traces.
+Sentry automatically generates and uploads source maps when you build your Nitro application for production, so that errors in Sentry contain readable stack traces.
 
 <OrgAuthTokenNote />
 
@@ -10,27 +10,43 @@ Add your auth token to your environment:
 SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 ```
 
-To configure source map uploads, provide your Sentry auth token, organization, and project slugs to the `withSentryConfig` wrapper:
+To configure source map uploads, provide your Sentry auth token, organization, and project slugs to `sentryNitro()` in your Nitro config, or to `sentryVitePlugin` if you use Nitro as a Vite plugin (`nitro/vite`):
 
-
-```typescript {filename:nitro.config.ts}
+```typescript {tabTitle:Nitro CLI} {filename:nitro.config.ts} {mdExpandTabs}
 import { defineNitroConfig } from "nitro/config";
-import { withSentryConfig } from "@sentry/nitro";
+import { sentryNitro } from "@sentry/node/nitro";
 
-const config = defineNitroConfig({
-  // your Nitro options...
+export default defineNitroConfig({
+  modules: [
+    sentryNitro({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ],
 });
+```
 
-export default withSentryConfig(config, {
-  org: "___ORG_SLUG___",
-  project: "___PROJECT_SLUG___",
-  authToken: process.env.SENTRY_AUTH_TOKEN,
+```typescript {tabTitle:Vite} {filename:vite.config.ts}
+import { defineConfig } from "vite";
+import { nitro } from "nitro/vite";
+import { sentryVitePlugin } from "@sentry/node/vite";
+
+export default defineConfig({
+  plugins: [
+    nitro(),
+    sentryVitePlugin({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ],
 });
 ```
 
 <Alert level="info">
-  Source maps are only uploaded during production builds. Development builds
-  (`nitro dev`) skip the upload.
+  Source maps are only uploaded during production builds. Development servers
+  (`nitro dev` and `vite dev`) skip the upload.
 </Alert>
 
 See how uploading source maps lets you see the exact line of code that caused an error:
