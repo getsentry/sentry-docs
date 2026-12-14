@@ -51,7 +51,12 @@ Future<WebViewController> openCheckout() async {
 }
 ```
 
-`addTracePropagation` returns `false` if it didn't install a script, and you can still load the page. This happens when Sentry is disabled, on platforms other than Android, iOS, and macOS, and on Android System WebViews that can't run scripts at document start.
+If `addTracePropagation` returns `false`, the plugin didn't install the script. You can still load the page. The plugin skips installation in these cases.
+
+- Sentry is disabled.
+- `allowedHosts` contains no valid hosts.
+- Your app runs on a platform other than Android, iOS, or macOS.
+- The Android System WebView doesn't support document-start scripts.
 
 On iOS and macOS, removing a JavaScript channel or enabling zoom can clear the installed scripts. If you make either change, call `addTracePropagation` again before loading the next page.
 
@@ -87,13 +92,19 @@ InAppWebView openCheckout() {
 }
 ```
 
-On Android WebViews without document-start support, `flutter_inappwebview` runs the script in `onPageStarted`. If the Browser SDK has already initialized, the page load won't continue the Flutter trace.
+On Android WebViews without document-start support, `flutter_inappwebview` may inject the script too late for the Browser SDK to continue the Flutter trace.
 
 ### Choose Which Hosts Receive the Trace
 
 Trace propagation applies to top-level HTTPS pages. An entry in `allowedHosts` matches the host and its subdomains on port 443 by default. For example, `checkout.example.com` also matches `pay.checkout.example.com`. To match a different port, include it in the entry, such as `checkout.example.com:8443`.
 
+<Alert level="warning">
+
 Only include hosts whose JavaScript you trust. Any script on a matching page can read the trace data. Avoid shared domains where other people can publish pages.
+
+Don't rely on `allowedHosts` to isolate untrusted content.
+
+</Alert>
 
 `allowedHosts` controls which WebView pages receive the Flutter trace. The Flutter SDK uses a separate option, <PlatformLink to="/configuration/options/#tracePropagationTargets">`tracePropagationTargets`</PlatformLink>, to control which outgoing HTTP requests carry trace headers. The two settings are independent.
 
