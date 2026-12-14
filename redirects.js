@@ -1482,6 +1482,10 @@ const userDocsRedirects = [
     source: '/organization/integrations/deckbell/',
     destination: '/integrations/third-party-integrations/',
   },
+  {
+    source: '/organization/integrations/cooperwright/',
+    destination: '/integrations/third-party-integrations/',
+  },
   // DOCS-2426: WorkOS is an SSO provider; no dedicated page exists
   {
     source: '/organization/integrations/workos/',
@@ -1771,6 +1775,10 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/deckbell/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/cooperwright/',
     destination: '/integrations/third-party-integrations/',
   },
   {
