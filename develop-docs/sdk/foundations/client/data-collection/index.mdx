@@ -160,7 +160,7 @@ SDKs **MUST** support at least the `userInfo` option, key-value collection modes
 
 The three sensitivity levels determine whether data is collected by default:
 
-- **Technical Context Data**: SDKs **SHOULD** collect this data automatically. This level is not gated by any `dataCollection` option. For data that can identify a person on some platforms, see [Options Outside `dataCollection`](#options-outside-datacollection).
+- **Technical Context Data**: SDKs **SHOULD** collect this data automatically. This level is not gated by any `dataCollection` option. For data that can identify a person on some platforms, see [Data Without a `dataCollection` Option](#data-without-a-datacollection-option).
 - **PII Data**: SDKs **SHOULD** automatically populate user identity fields (`user.*`) by default. Users can set the `userInfo` option to `false` to opt out. See [`dataCollection` Options](#datacollection-options).
 - **Sensitive Data**: SDKs **MUST** never send sensitive values through automatic instrumentation. Values for keys matching the denylist **MUST** be replaced with `"[Filtered]"`; key names are always retained. Users can use `beforeSend` (or equivalent) to remove or redact keys if needed. See [Sensitive Denylist](#sensitive-denylist).
 
@@ -378,9 +378,9 @@ A user ID that the user sets, for example with `Sentry.setUser()`, always takes 
 
 </SpecSection>
 
-<SpecSection id="options-outside-data-collection" status="candidate" since="0.20.0">
+<SpecSection id="data-without-a-data-collection-option" status="candidate" since="0.20.0">
 
-### Options Outside `dataCollection`
+### Data Without a `dataCollection` Option
 
 New `dataCollection` options **SHOULD** only cover data that can identify a person or reveal what they did.
 
@@ -388,16 +388,16 @@ For data that describes infrastructure on one platform and identifies a person o
 
 #### Server Name
 
-- When the SDK, package, or build target in use only supports apps on a user's device, such as mobile, desktop, or browser apps, the SDK **SHOULD NOT** send the host name by default. The SDK **MAY** also detect this at run time.
+- When the SDK, package, or build target in use only supports apps on a user's device, such as mobile, desktop, or browser apps, the SDK **SHOULD NOT** send the host name by default. An SDK that supports both server apps and apps on a user's device **MAY** check at run time whether it runs on a user's device, and leave the host name out by default if it does.
 - Otherwise, an SDK that supports server apps **SHOULD** send the host name by default, as the event [`server_name`](/sdk/foundations/envelopes/event-payloads/#optional-attributes).
 
 `dataCollection` options **MUST NOT** gate the server name.
 
 The SDK **MAY** offer a top-level Boolean option to turn the host name on or off. The SDK **SHOULD** name the option `attachServerName`, in the platform's casing, and use the default above. SDKs that already ship an option with another name **MAY** keep it. The default and the option cover `server_name` on events and `server.address` on [logs](/sdk/telemetry/logs/#backend-sdk-attributes) and [metrics](/sdk/telemetry/metrics/#backend-sdk-attributes).
 
-The option controls only the host name the SDK detects. The SDK **MUST** attach a server name the user sets, whatever the option says.
+The option controls only the host name the SDK reads from the machine. Whatever the option says, the SDK **MUST** attach a server name the user sets, through the `serverName` option or a setting such as the `SENTRY_NAME` environment variable. The option also doesn't cover names the SDK takes from the user's deployment configuration.
 
-An SDK that sent the host name only when `sendDefaultPii` was on **MUST** keep that gate while the user sets no `dataCollection` option, as [Migration in SDKs](#migration-in-sdks) requires. Once the user sets one, only the platform default and the option decide. Where the default is off, the SDK **MAY** stop sending the host name before that, even when `sendDefaultPii` is on. SDK documentation **SHOULD** tell users who move from `sendDefaultPii: false` to turn the option off if they want to keep the host name out.
+An SDK that sent the host name only when `sendDefaultPii` was on **MUST** keep that gate while the user sets no `dataCollection` option, as [Migration in SDKs](#migration-in-sdks) requires. Once the user sets one, only the platform default and the option decide. Where the default is off, the SDK **MAY** stop sending the host name right away, even when `sendDefaultPii` is on and the user sets no `dataCollection` option. SDK documentation **SHOULD** tell users who move from `sendDefaultPii: false` to turn the option off if they want to keep the host name out.
 
 </SpecSection>
 
