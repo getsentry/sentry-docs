@@ -150,11 +150,25 @@ Click into a specific model for a detailed dashboard view, or scroll through the
 
 ### Protecting Sensitive Data
 
-Depending on the data your agents handle, some of it may be sensitive and shouldn't be recorded in a span. Prompts and agent output aren't recorded by default in Sentry. This is an opt-in feature you can enable by setting `recordInputs`, `recordOutputs`, or both, to true in your Sentry SDK integration options.
+Depending on the data your agents handle, some of it may be sensitive and shouldn't be recorded in a span. Agent spans can carry **inputs**, such as prompts, system instructions, tool definitions, and tool call arguments, and **outputs**, such as model responses and tool call results. Metadata like the model name, token usage, and duration is always recorded.
 
-[Here is an example from our JavaScript SDK using the Vercel AI SDK →](/platforms/javascript/guides/cloudflare/configuration/integrations/vercelai/#options)
+Whether inputs and outputs are recorded by default depends on your SDK and its version:
 
-You can explore <PlatformLink to="/agent-tracing/">agent tracing for your SDK here</PlatformLink>.
+| SDK                                                                                                    | Inputs and outputs recorded by default?                                         | How to control them                                                                             |
+| ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [JavaScript](/platforms/javascript/agent-tracing/#privacy-controls) `11.x`                             | Yes                                                                             | `dataCollection.genAI`, or `recordInputs` and `recordOutputs` per integration                   |
+| JavaScript `10.x`                                                                                      | No, unless you set `sendDefaultPii: true` or any `dataCollection` option        | `sendDefaultPii`, `dataCollection.genAI`, or `recordInputs` and `recordOutputs` per integration |
+| [Python](/platforms/python/agent-tracing/#privacy-controls) `3.x`                                      | Yes                                                                             | The `gen_ai` key of `data_collection`                                                           |
+| Python `2.x`                                                                                           | No, unless you set `send_default_pii=True` or any `data_collection` option      | `send_default_pii`, the `gen_ai` key of `data_collection`, or `include_prompts` per integration |
+| [.NET](/platforms/dotnet/tracing/instrumentation/ai-agents-module/#stop-sending-prompts-and-responses) | Yes                                                                             | `GenAI` in `ConfigureDataCollection`, or `RecordInputs` and `RecordOutputs` per chat client     |
+| [Laravel](/platforms/php/guides/laravel/agent-tracing/)                                                | No, unless you set `send_default_pii` to `true` or any `data_collection` option | `send_default_pii`, or the `gen_ai` key of `data_collection`                                    |
+| [React Native](/platforms/react-native/integrations/openai/)                                           | No, unless you set `sendDefaultPii: true`                                       | `sendDefaultPii`, or `recordInputs` and `recordOutputs` per integration                         |
+
+In the SDKs that use `dataCollection` or `data_collection`, any `genAI` or `gen_ai` field you leave out defaults to recording. Setting one of these options for an unrelated reason, such as filtering headers, also turns on recording of AI inputs and outputs, so set the AI fields explicitly if you don't want them.
+
+Other SDKs don't include automatic AI integrations. If you instrument agents manually, only the attributes you set on your spans are recorded.
+
+See <PlatformLink to="/agent-tracing/">agent tracing for your SDK</PlatformLink> for setup and configuration details.
 
 ## How Agent Tracing Can Help You Debug
 
