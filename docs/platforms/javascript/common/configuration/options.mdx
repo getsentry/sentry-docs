@@ -219,6 +219,26 @@ The SDK matches denylist terms against key names. The match is partial and case-
 
 Some headers, cookies, and query parameters identify a user without being credentials, such as `x-forwarded-for` or `x-user-id`. To filter these values too, extend the denylist with these terms: `["forwarded", "-ip", "remote-", "via", "-user"]`.
 
+<PlatformSection notSupported={["javascript.electron", "javascript.capacitor", "javascript.cordova"]}>
+
+New `dataCollection` keys can ship in minor SDK versions, and they collect data by default. To decide on each new key before it collects data, check your config with the `ExhaustiveDataCollection` type, available in SDK version `11.26.0` and above. The type makes every key required, including nested keys, so your build fails after an SDK update adds a key you haven't set:
+
+```typescript
+import * as Sentry from "___SDK_PACKAGE___";
+import type { ExhaustiveDataCollection } from "___SDK_PACKAGE___";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  dataCollection: {
+    userInfo: false,
+    genAI: { inputs: false, outputs: false },
+    // ...and every other key
+  } satisfies ExhaustiveDataCollection,
+});
+```
+
+</PlatformSection>
+
 <PlatformCategorySection supported={["browser"]}>
 <PlatformSection notSupported={["javascript.cordova", "javascript.wasm"]}>
 
@@ -687,13 +707,25 @@ Available options:
 
 </SdkOption>
 
-<PlatformSection supported={["javascript.nuxt"]}>
+<PlatformSection supported={["javascript.nuxt", "javascript.nitro"]}>
 
 <SdkOption name="enableNitroErrorHandler" type='boolean' defaultValue='true' categorySupported={['server']}>
 
 Controls whether the SDK captures errors from the Nitro `error` hook. The SDK sends these errors to Sentry with additional data, such as the transaction name and the Nitro error context.
 
-Keep this option enabled unless you want to capture Nitro errors with your own error handler. Set this option in `sentry.server.config.ts`.
+Keep this option enabled unless you want to capture Nitro errors with your own error handler.
+
+<PlatformSection supported={["javascript.nuxt"]}>
+
+Set this option in `sentry.server.config.ts`.
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.nitro"]}>
+
+Set this option in the `Sentry.init` call in your `instrument.mjs` file.
+
+</PlatformSection>
 
 </SdkOption>
 
@@ -1158,6 +1190,8 @@ Controls whether the SDK installs runtime hooks that instrument supported depend
 
 This function is called with a log object, and can return a modified log object, or `null` to skip sending this log to Sentry. This can be used, for instance, for manual PII stripping before sending, or to add custom attributes to all logs.
 
+In SDK version `11.27.0` and above, `log.attributes` also contains the attributes set on the scope, for example with <PlatformLink to="/configuration/apis/#setAttributes">`Sentry.setAttributes()`</PlatformLink>, so you can read, change, or remove them. In earlier versions, the SDK added scope attributes after `beforeSendLog` ran.
+
 </SdkOption>
 
 ## Metrics Options
@@ -1171,6 +1205,8 @@ This function is called with a log object, and can return a modified log object,
 
 This function is called with a metric object, and can return a modified metric object, or `null` to skip sending this metric to Sentry.
 This can be used, for instance, for manual PII scrubbing before sending, or to add custom attributes to all metrics.
+
+In SDK version `11.27.0` and above, `metric.attributes` also contains the attributes set on the scope, for example with <PlatformLink to="/configuration/apis/#setAttributes">`Sentry.setAttributes()`</PlatformLink>, so you can read, change, or remove them. In earlier versions, the SDK added scope attributes after `beforeSendMetric` ran.
 
 </SdkOption>
 
