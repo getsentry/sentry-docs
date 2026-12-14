@@ -170,14 +170,14 @@ SDK documentation **MUST** document the default value and behavior of each `data
 
 <SpecSection id="new-options" status="candidate" since="0.20.0">
 
-### New Options
+### Detecting New Options
 
-By default, `dataCollection` collects everything, including options that an SDK adds later.
+By default, `dataCollection` collects everything, including options that a later SDK version adds.
 
-Users have two ways to notice a new option:
+Users have two ways to detect a new option:
 
 - **Changelog:** The SDK changelog **MUST** list each new option.
-- **Helper type:** If the language supports it, the SDK **MAY** export a type that makes every option required at every nesting level (a recursive, or "deep", required type). With this type, the build fails when an SDK upgrade adds an option or a nested field. The doc comment of the type and the user documentation **MUST** state that an upgrade can break the build.
+- **Helper type:** If the language supports it, the SDK **MAY** export a type, such as `ExhaustiveDataCollection`, that makes every option required at every nesting level (a recursive, or "deep", required type). When a user checks their config against this type, their build fails if an SDK update adds an option or a nested field. The doc comment of the type and the user documentation **MUST** state that an SDK update, including a minor release, can break the build.
 
 <Expandable title="TypeScript example for the helper type">
 
@@ -186,8 +186,10 @@ Users have two ways to notice a new option:
 type DeepRequired<T> = T extends object ? { [K in keyof T]-?: DeepRequired<T[K]> } : T;
 
 /**
- * Makes every `dataCollection` option required, at every nesting level.
- * An SDK upgrade that adds an option breaks your build.
+ * `DataCollection` with every option required, including nested fields.
+ *
+ * When an SDK update adds an option, also in a minor update, your build fails until
+ * you set the option. This is intended: you decide on each new option before it collects data.
  */
 export type ExhaustiveDataCollection = DeepRequired<DataCollection>;
 
