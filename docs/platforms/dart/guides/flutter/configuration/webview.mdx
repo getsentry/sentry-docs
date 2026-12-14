@@ -19,15 +19,13 @@ If your site also runs as a standalone web app, we recommend separate Sentry pro
 
 <AvailableSince version="10.8.0" />
 
-Before loading the page, capture the current Flutter trace and install it as a document-start script. When each new document starts loading, the script creates a `sentry-trace` meta tag and, when available, a `baggage` meta tag. The Browser SDK reads these tags during initialization.
+Set up trace propagation before loading the page. The Flutter SDK automatically passes the current trace to the Browser SDK so you can see app activity and the page load in a single trace.
 
-To make the browser's `pageload` span a child of a particular Flutter span, capture the trace while that Flutter span is active. If no span is active, the script uses the trace from the Flutter scope.
-
-Choose the setup for the WebView package your app already uses.
+Choose the setup for the WebView package your app uses.
 
 ### Using `webview_flutter`
 
-Add `sentry_webview_flutter` to your app.
+Add `sentry_webview_flutter` to your app. The plugin supports Android, iOS, and macOS.
 
 ```bash
 flutter pub add sentry_webview_flutter
@@ -51,12 +49,7 @@ Future<WebViewController> openCheckout() async {
 }
 ```
 
-If `addTracePropagation` returns `false`, the plugin didn't install the script. You can still load the page. The plugin skips installation in these cases.
-
-- Sentry is disabled.
-- `allowedHosts` contains no valid hosts.
-- Your app runs on a platform other than Android, iOS, or macOS.
-- The Android System WebView doesn't support document-start scripts.
+`addTracePropagation` returns `false` if it can't install the script, including on Android WebViews without document-start support. You can still load the page.
 
 On iOS and macOS, removing a JavaScript channel or enabling zoom can clear the installed scripts. If you make either change, call `addTracePropagation` again before loading the next page.
 
@@ -110,20 +103,18 @@ Don't rely on `allowedHosts` to isolate untrusted content.
 
 ### Reuse a WebView
 
-Each new document on a matching host reuses the trace from the last script you installed, including after a link or redirect. Client-side route changes keep the same document and don't rerun the script. To connect the next page load to a different Flutter span, update the script while that span is active and before navigating.
+Links and redirects to allowed hosts reuse the trace from the last script you installed. To use the current Flutter trace for the next page load, update the script before navigating.
 
 - With `webview_flutter`, call `addTracePropagation` again on the same controller. To clear propagation, pass an empty `allowedHosts` list. The call returns `false` because no script is installed.
 - With `flutter_inappwebview`, remove the `sentry` user-script group, then build and install a new script.
 
 ### Page Load Sampling
 
-By default, the Browser SDK inherits Flutter's sampling decision. If Flutter drops the trace, the Browser SDK drops the page load too. If Flutter hasn't made a decision, the Browser SDK uses its own sampling configuration.
-
-To override the default, provide a custom `tracesSampler` in the Browser SDK.
+By default, the Browser SDK follows Flutter's sampling decision, including when Flutter drops the trace. If Flutter hasn't made a decision, the Browser SDK uses its own sampling settings. To override this behavior, configure `tracesSampler` in the Browser SDK.
 
 ## Verify
 
-While a sampled Flutter span is active, install the script and load an allowed HTTPS page that uses browser tracing and has no server-provided trace. Open the Flutter trace in Sentry and look for the browser's `pageload` span under that Flutter span.
+Open the WebView as part of a traced Flutter screen load. Use an allowed HTTPS page with browser tracing enabled and no server-provided trace. In Sentry, look for the browser's `pageload` span in the same trace as the screen load.
 
 ## Limitations
 
