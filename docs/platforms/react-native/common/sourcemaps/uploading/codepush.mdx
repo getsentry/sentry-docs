@@ -105,9 +105,12 @@ cp "./sourcemaps/${BUNDLE_NAME}.map" "${BUNDLE_DIR}/${BUNDLE_NAME}.map"
 
 npx sentry@^4.7.0 sourcemap upload \
   --ext .bundle,.jsbundle \
+  --no-rewrite \
   --strip-prefix /path/to/project/root \
   "${BUNDLE_DIR}"
 ```
+
+`--no-rewrite` uploads the files as they are, with the debug ID that the Sentry Metro plugin or the Hermes commands above added. Always use it with Hermes: without it, if the source map has no debug ID, Sentry CLI writes JavaScript into the bytecode bundle, and an app that loads that bundle crashes on launch.
 
 Use Sentry CLI 4.7.0 or later if your app uses Hermes. It uploads the Hermes bytecode bundle as a file with a size of 0 bytes, which is expected and doesn't affect source map resolution. Earlier 4.x versions upload the bytecode itself, and Sentry can't symbolicate Hermes frames with it.
 

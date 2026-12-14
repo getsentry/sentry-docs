@@ -145,6 +145,7 @@ Upload the bundle and source map to Sentry:
 ```bash {tabTitle:Android} {mdExpandTabs}
 npx sentry@^4.7.0 sourcemap upload \
   --ext .bundle \
+  --no-rewrite \
   --strip-prefix /path/to/project/root \
   'index.android.bundle*'
 ```
@@ -152,13 +153,15 @@ npx sentry@^4.7.0 sourcemap upload \
 ```bash {tabTitle:iOS}
 npx sentry@^4.7.0 sourcemap upload \
   --ext .jsbundle \
+  --no-rewrite \
   --strip-prefix /path/to/project/root \
   'main.jsbundle*'
 ```
 
 - `--ext` is needed because Sentry CLI only looks for `.js`, `.cjs`, and `.mjs` files by default.
 - The quoted pattern limits the upload to the bundle and its source map in the current directory, so bundles left in build folders such as `android/app/build` aren't uploaded.
-- The Hermes bytecode bundle can't hold a debug ID, so Sentry CLI uses the one that `copy-debugid.js` wrote into the source map. It doesn't change the bundle on disk.
+- `--no-rewrite` uploads the files as they are. Always use it with Hermes: without it, if the source map has no debug ID, Sentry CLI writes JavaScript into the bytecode bundle, and an app that ships that bundle crashes on launch.
+- The Hermes bytecode bundle can't hold a debug ID, so Sentry CLI uses the one that `copy-debugid.js` wrote into the source map. If the source map has no `debug_id`, check that the Sentry Metro plugin is set up.
 
 <Alert>
 
