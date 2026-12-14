@@ -104,7 +104,7 @@ When writing requirements in `develop-docs/`:
 
 - Every page at `docs.sentry.io/<path>` has a `.md` export at `docs.sentry.io/<path>.md`
 - `scripts/generate-md-exports.mjs` generates these as a post-build step
-- Frontmatter metadata (title, description, URL) is emitted as a YAML frontmatter block in MD exports — pages missing descriptions lose LLM relevance signal
+- Frontmatter metadata (title, description, URL, last updated) is emitted as a YAML frontmatter block in MD exports — pages missing descriptions lose LLM relevance signal
 - MDX override templates live in `md-overrides/`
 - Architecture spec: `specs/llm-friendly-docs.md`
 
@@ -114,6 +114,7 @@ When writing requirements in `develop-docs/`:
 - Auto-generated from `public/doctree.json` by `scripts/generate-llms-txt.mjs`
 - Run `pnpm generate-llms-txt` to regenerate, or it runs automatically as part of `pnpm build`
 - Includes: product description, AI agent instructions, platform/section index, links to agent skills at `skills.sentry.dev`
+- The same script generates `/sitemap.md`, which lists every page with its description
 
 ## Sentry Product Skills (sentry-for-ai)
 

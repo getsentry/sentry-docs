@@ -8,6 +8,8 @@
 import {mkdir, writeFile} from 'fs/promises';
 import path from 'path';
 
+import {addLastModified, getLastModifiedDates} from './last-modified';
+
 const root = process.cwd();
 
 async function main() {
@@ -20,6 +22,7 @@ async function main() {
 
     // Generate the doc tree
     const tree = await getDocsRootNodeUncached();
+    addLastModified(tree, getLastModifiedDates(root, ['docs', 'develop-docs']));
 
     // Save to both .next (for standalone) and public (for serverless)
     const nextDir = path.join(root, '.next');
