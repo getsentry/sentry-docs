@@ -11,7 +11,7 @@ Sentry's React Native SDK works out of the box with applications using JavaScrip
 
 ## Manual Upload
 
-To manually upload source maps, first, you need to generate the source maps and bundle. Then compile the Hermes bytecode bundle, and finally upload the source map to Sentry.
+To manually upload source maps, first generate the bundle and source maps, then upload them to Sentry.
 
 Start by adding Sentry React Native Metro Plugin to your `metro.config.js`:
 
@@ -47,26 +47,31 @@ npx react-native bundle \
   --sourcemap-output main.jsbundle.map
 ```
 
-Make sure `sentry-cli` is configured for your project and set up your environment variables:
+Set the environment variables for [Sentry CLI](https://cli.sentry.dev/). Sentry CLI doesn't read `.env` files, so export them in your shell or CI job:
 
 <OrgAuthTokenNote />
 
-```bash {filename:.env}
-SENTRY_ORG=___ORG_SLUG___
-SENTRY_PROJECT=___PROJECT_SLUG___
-SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
+```bash
+export SENTRY_ORG=___ORG_SLUG___
+export SENTRY_PROJECT=___PROJECT_SLUG___
+export SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 ```
 
 Upload the bundle and source map to Sentry:
 
 ```bash {tabTitle:Android} {mdExpandTabs}
-node_modules/@sentry/cli/bin/sentry-cli sourcemaps upload \
+npx sentry@4 sourcemap upload \
+  --ext .bundle \
   --strip-prefix /path/to/project/root \
-  index.android.bundle index.android.bundle.map
+  'index.android.bundle*'
 ```
 
 ```bash {tabTitle:iOS}
-node_modules/@sentry/cli/bin/sentry-cli sourcemaps upload \
+npx sentry@4 sourcemap upload \
+  --ext .jsbundle \
   --strip-prefix /path/to/project/root \
-  main.jsbundle main.jsbundle.map
+  'main.jsbundle*'
 ```
+
+- `--ext` is needed because Sentry CLI only looks for `.js`, `.cjs`, and `.mjs` files by default.
+- The quoted pattern limits the upload to the bundle and its source map in the current directory, so bundles left in build folders such as `android/app/build` aren't uploaded.

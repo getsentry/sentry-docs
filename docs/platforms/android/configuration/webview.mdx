@@ -115,7 +115,48 @@ You can also set them in your manifest, as a comma-separated list:
 
 The list is empty by default, so without hosts `addTracePropagation(webView)` logs a warning and returns `false`. Hosts you pass to `addTracePropagation` are used instead of the ones in the options. The same matching rules and the warning above apply to both.
 
+With the Sentry Android Gradle Plugin, the hosts in the options also apply to every `loadUrl` call, without calls to `addTracePropagation` (see [Connect Web Views Automatically](#connect-web-views-automatically)).
+
 `allowedHosts` is separate from [`tracePropagationTargets`](/platforms/android/configuration/options/#tracePropagationTargets), which controls outgoing HTTP requests. Setting one doesn't affect the other.
+
+### Connect Web Views Automatically
+
+<Alert>
+
+Automatic trace propagation is available from Android SDK version `8.67.0` and Sentry Android Gradle Plugin version `6.29.0`. With an older Android SDK, the plugin doesn't apply it.
+
+</Alert>
+
+The [Sentry Android Gradle Plugin](/platforms/android/configuration/gradle/) can connect your web views without calls to `addTracePropagation`. It replaces each `WebView.loadUrl` call in your app with a call that refreshes the trace right before the page loads, so every page your app opens with `loadUrl` continues the trace that's active at that moment.
+
+The plugin replaces the calls by default, but no page receives the trace until you add the AndroidX WebKit dependency and set the allowed hosts in the SDK options, as shown above. Without hosts, pages are loaded as before.
+
+- The plugin replaces `loadUrl` calls in your app and in its dependencies, including calls on `WebView` subclasses. The allowed hosts decide which pages receive the trace, so web views in your dependencies only receive it on hosts you listed.
+- If you pass hosts to `addTracePropagation` for a web view, they're kept for that web view instead of the hosts in the options.
+- Only `http` and `https` URLs refresh the trace. For example, `javascript:` URLs are loaded without it.
+- Pages opened in other ways, such as links followed inside the page, `reload`, `postUrl`, or `loadDataWithBaseURL`, keep the trace from the last `loadUrl` call. `loadUrl` calls through a Java method reference, such as `webView::loadUrl`, and calls in minified dependencies aren't replaced.
+
+To stop the plugin from replacing `loadUrl` calls, disable the `webView` instrumentation:
+
+```groovy {filename:app/build.gradle}
+sentry {
+  tracingInstrumentation {
+    webView {
+      enabled = false
+    }
+  }
+}
+```
+
+```kotlin {filename:app/build.gradle.kts}
+sentry {
+  tracingInstrumentation {
+    webView {
+      enabled.set(false)
+    }
+  }
+}
+```
 
 ### Pages Bundled With Your App
 

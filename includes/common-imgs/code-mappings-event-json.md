@@ -1,1 +1,1 @@
-![Highlighting where in the UI to find the event JSON](./img/code-mappings-event-json.png)
+![Highlighting the JSON link in the event header](./img/code-mappings-event-json.png)
