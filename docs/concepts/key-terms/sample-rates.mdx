@@ -39,19 +39,34 @@ Some of the options below aren't available in every SDK; check out our platform-
 
 ### Error Events
 
-- **SampleRate** - Configures the sample rate for error events, in the range of 0.0 to 1.0. The default is 1.0, which means that 100% of error events will be sent. If set to 0.1, only 10% of error events will be sent. Events are picked randomly.
+- **sampleRate** - Configures the sample rate for error events, in the range of 0.0 to 1.0. The default is 1.0, which means that 100% of error events will be sent. If set to 0.1, only 10% of error events will be sent. Events are picked randomly.
 
 ### Tracing
 
-- **tracesSampleRate** - A number between `0` and `1`, controlling the percentage chance a given transaction will be sent to Sentry. (`0` represents 0% while `1` represents 100%.) Applies equally to all transactions created in the app. Either this or `tracesSampler` must be defined to enable tracing.
+- **tracesSampleRate** - A number between `0` and `1`, controlling the percentage chance a given trace will be sent to Sentry. (`0` represents 0% while `1` represents 100%.) Applies equally to all traces started in the app. Either this or `tracesSampler` must be defined to enable tracing.
 
-- **tracesSampler** - A function responsible for determining the percentage chance a given transaction will be sent to Sentry. It will automatically be passed information about the transaction and the context in which it's being created, and must return a number between 0 (0% chance of being sent) and 1 (100% chance of being sent). Can also be used for filtering transactions, by returning 0 for those that are unwanted. Either this or `tracesSampleRate` must be defined to enable tracing.
+- **tracesSampler** - A function responsible for determining the percentage chance a given trace will be sent to Sentry. It's passed information about the root span and the context in which it's being created, and must return a number between 0 (0% chance of being sent) and 1 (100% chance of being sent). Can also be used for filtering, by returning 0 for traces you don't want. Either this or `tracesSampleRate` must be defined to enable tracing.
+
+Organizations that already have [Dynamic Sampling](/organization/dynamic-sampling/) enabled also sample spans on the server, after they reach Sentry. Sentry [extrapolates](/concepts/key-terms/extrapolation/) sampled span data so charts still reflect your full traffic.
 
 Learn more about [tracing](/concepts/key-terms/tracing/) in Sentry.
+
+### Profiling
+
+- **profileSessionSampleRate** - A number between `0` and `1` that sets the percentage of profiling sessions that are sampled for [Continuous Profiling and UI Profiling](/product/profiling/transaction-vs-continuous-profiling/). The default is `0`. Sentry decides once at the start of each session: for Continuous Profiling, a session lasts as long as the process runs; for UI Profiling, it's a user session, such as a browser tab or a foregrounded mobile app.
+
+- **profileLifecycle** - Sets when the profiler runs in a sampled session. In `manual` mode (the default), you start and stop profiling in your code. In `trace` mode, profiling runs while a sampled trace is active, so `tracesSampleRate` or `tracesSampler` also applies.
+
+- **profilesSampleRate** and **profilesSampler** - Legacy options for transaction-based profiling. They set the percentage of sampled transactions that also get a profile. See the [migration guide](/product/profiling/continuous-ui-profiling-migration-guide/) to move to `profileSessionSampleRate`.
+
+Option names follow each SDK's conventions, for example `profile_session_sample_rate` in Python. Learn more about [profiling](/product/profiling/) in Sentry.
+
 ### Session Replay
 
 - **replaysSessionSampleRate** - The sample rate for replays that begin recording immediately and last the entirety of the user's session. 1.0 collects all replays, and 0 collects none.
 
 - **replaysOnErrorSampleRate** - The sample rate for replays that are recorded when an error happens. This type of replay will record up to a minute of events prior to the error and continue recording until the session ends. 1.0 captures all sessions with an error, and 0 captures none.
+
+Native mobile SDKs, such as Android and iOS, set the same two rates on the session replay options as `sessionSampleRate` and `onErrorSampleRate`.
 
 Learn more about [session replay](/product/session-replay/) in Sentry.
