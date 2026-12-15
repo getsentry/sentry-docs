@@ -69,7 +69,47 @@ SentrySDK.start { options in
 
 If you disable the <PlatformLink to="/configuration/options/#enableCrashHandler">`enableCrashHandler`</PlatformLink> option, the SDK will disable watchdog termination tracking. This will prevent false positive watchdog termination reporting for every crash.
 
-#### FAQ
+## Add Stack Traces With MetricKit
+
+A watchdog termination event has no stack trace, because the SDK only detects the termination on the next launch. Starting with SDK version 9.37.0, the SDK can add the stack trace and the termination reason from a <PlatformLink to="/metric-kit/diagnostic-reports/">MetricKit diagnostic report</PlatformLink> of the same run.
+
+To turn this on, add `.crash` to `options.experimental.metrickit.enabledDiagnosticReports`. Setting `enableMetricKit` alone isn't enough, because it doesn't capture crash diagnostics:
+
+```swift {tabTitle:Swift}
+import Sentry
+
+SentrySDK.start { options in
+    options.dsn = "___PUBLIC_DSN___"
+    options.experimental.metrickit.enabledDiagnosticReports = [.crash]
+}
+```
+
+```objc {tabTitle:Objective-C (SentryObjC)}
+#import <SentryObjC/SentryObjC.h>
+
+[SentryObjCSDK startWithConfigureOptions:^(SentryObjCOptions *options) {
+    options.dsn = @"___PUBLIC_DSN___";
+    options.experimental.metrickit.enabledDiagnosticReports =
+        SentryObjCMetricKitDiagnosticReportCrash;
+}];
+```
+
+This works on iOS and visionOS, where both watchdog termination tracking and the MetricKit integration are available.
+
+MetricKit delivers its diagnostics after the app launches, so the SDK holds the watchdog termination event for up to 30 seconds and waits for the diagnostic of the same run:
+
+- **A crash diagnostic with the watchdog's termination reason (`0x8badf00d`):** The event stays a watchdog termination and gets the stack trace, threads, and debug images of the diagnostic. The reason the OS gave is in `termination_reason` in the mechanism data.
+- **Any other crash diagnostic:** The app crashed and the crash handler couldn't record it. The SDK reports that crash instead of a watchdog termination, with the breadcrumbs and scope data of the terminated run.
+
+The SDK sends the watchdog termination event unchanged if no matching diagnostic arrives within 30 seconds, the app moves to the background, or the app launches again. A diagnostic that arrives after that is sent as its own event, so the termination can show up twice in Sentry.
+
+The SDK can only merge a diagnostic it can match to the terminated run. It matches them by the call stacks of the diagnostic, so a diagnostic whose call stacks don't identify the run is sent as its own event as well.
+
+### Memory Exception Diagnostics
+
+On iOS 27 and later, the SDK also holds the watchdog termination event when you enable `.memoryException`. A memory exception diagnostic that the SDK can match to the terminated run is merged the same way as a watchdog crash diagnostic, with `termination_reason` set to `The app or extension exceeded its memory limit`. MetricKit doesn't always include the call stacks the SDK needs for the match, so expect some out-of-memory terminations to show up as two events: the watchdog termination and the memory exception.
+
+## FAQ
 
 **Do watchdog terminations include those due to high memory pressure?**
 
