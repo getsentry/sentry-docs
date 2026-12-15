@@ -1,0 +1,76 @@
+---
+title: Elasticsearch
+description: "Learn about the Elasticsearch integration and how it captures requests made with the Elasticsearch Python client as spans and breadcrumbs."
+---
+
+The Elasticsearch integration captures requests made with [elasticsearch-py](https://github.com/elastic/elasticsearch-py), the official Python client for Elasticsearch, as spans and breadcrumbs. It instruments both the sync `Elasticsearch` client and the async `AsyncElasticsearch` client.
+
+Use it to see how long your searches, indexing calls, and other Elasticsearch requests take, and which requests ran before an error.
+
+## Install
+
+Install `sentry-sdk` from PyPI:
+
+```bash {tabTitle:pip}
+pip install sentry-sdk
+```
+
+```bash {tabTitle:uv}
+uv add sentry-sdk
+```
+
+## Configure
+
+The Elasticsearch integration isn't enabled automatically. Add `ElasticsearchIntegration()` to your `integrations` list:
+
+```python
+import sentry_sdk
+from sentry_sdk.integrations.elasticsearch import ElasticsearchIntegration
+
+sentry_sdk.init(
+    dsn="___PUBLIC_DSN___",
+    # Set traces_sample_rate to 1.0 to capture 100%
+    # of service spans for tracing.
+    traces_sample_rate=1.0,
+    integrations=[
+        ElasticsearchIntegration(),
+    ],
+)
+```
+
+## Verify
+
+```python
+import sentry_sdk
+from elasticsearch import Elasticsearch
+
+def main():
+    sentry_sdk.init(...)  # same as above
+    client = Elasticsearch("http://localhost:9200")
+
+    with sentry_sdk.start_span(name="testing_sentry"):
+        client.index(index="sentry-test", id="1", document={"title": "hello"})
+        client.indices.refresh(index="sentry-test")
+        client.search(index="sentry-test", query={"match": {"title": "hello"}})
+
+main()
+```
+
+This will create a service span called `testing_sentry` in the Traces section of [sentry.io](https://sentry.io), with a child span for each request: `index`, `indices.refresh`, and `search`.
+
+It takes a couple of moments for the data to appear in [sentry.io](https://sentry.io).
+
+## Behavior
+
+- **Spans:** Every request creates a `db` span named after the API endpoint, such as `search`, `bulk`, or `indices.refresh`. Requests you send with `client.perform_request()` directly are named after the HTTP method and path instead, for example `GET /_cat/indices`. Like other database integrations, it only creates spans while another span is active.
+- **Breadcrumbs:** Every request is also recorded as a breadcrumb, so you can see which requests ran before an error, even when tracing is off.
+- **Errors:** Spans of failed requests, such as a `NotFoundError`, get an error status.
+- **Span data:** Spans include the targeted index as `db.collection.name` (comma-separated if a request targets several), the endpoint as `db.operation.name`, and the HTTP method and path.
+- **Server address:** `server.address` and `server.port` are only set if the client is configured with a single node. With several nodes, the client picks the node (and retries on others) below the level the integration sees, so it can't tell which node served a request.
+- **Request body:** The request body, for example a search query, is attached as `db.query.text`. Search bodies often contain user input. To leave them out, set `database_query_data` to `False` in the <PlatformLink to="/configuration/options/#data_collection">`data_collection` option</PlatformLink>.
+- **HTTP spans:** The HTTP requests the client makes show up as `http.client` child spans, created by the SDK's HTTP client integrations.
+
+## Supported Versions
+
+- elasticsearch: 8.13+
+- Python: 3.8+
