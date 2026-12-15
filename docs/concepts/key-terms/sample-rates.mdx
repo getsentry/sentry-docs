@@ -31,6 +31,60 @@ There are two ways to increase confidence in your data:
 1. Increase the sample rate to capture more events.
 2. Expand your time window, or change your filter to find more events.
 
+#### How Sentry Calculates Confidence
+
+For each point on a chart, Sentry estimates a range that the true value is 95% likely to fall in. If the estimate could be off by more than half its value, that point is low confidence. If more than 25% of the points on a chart are low confidence, Sentry flags the whole chart.
+
+Each sample has a weight `w`, which is 1 divided by its sample rate. A span sampled at 10% has a weight of 10, because it stands in for 10 spans. How Sentry turns weights into a range depends on the aggregate.
+
+**Counts and sums** (`count`, `sum`)
+
+Sentry uses the Horvitz-Thompson estimator, a standard method for measuring the error of totals built from weighted samples:
+
+```
+count error = 1.96 × √( Σ (w² − w) )
+sum error   = 1.96 × √( Σ x² × (w² − w) )
+```
+
+`Σ` adds the term up across every matching sample, `x` is the sample's value (such as its duration), and 1.96 sets the 95% range. At a 100% sample rate, `w² − w` is 0, so data that isn't sampled is always high confidence.
+
+For example, say one point on a chart matches 10 spans, each sampled at 10%:
+
+- Estimated count: 10 × 10 = 100
+- Error: 1.96 × √(10 × (10² − 10)) = 1.96 × √900 ≈ 59
+- 59 is 59% of 100, so the point is **low confidence**.
+
+With 100 matching spans at the same rate, the estimated count is 1,000 and the error is 1.96 × √(100 × 90) ≈ 186. That's about 19% of 1,000, so the point is **high confidence**. At a 10% sample rate, a point needs about 14 matching spans to reach high confidence.
+
+**Averages** (`avg`)
+
+An average is a sum divided by a count, so Sentry combines the two ranges above, pairing them the way that gives the widest result:
+
+```
+upper = (sum + sum error) / (count − count error)
+lower = (sum − sum error) / (count + count error)
+error = (upper − lower) / 2
+```
+
+Here, the sum and count errors use 2.24 instead of 1.96 (a 97.5% range), so the combined range still covers 95%.
+
+**Percentiles** (`p50`, `p75`, `p90`, `p95`, `p99`)
+
+Sentry ranks the samples from smallest to largest, then works out which ranks the true percentile could plausibly sit at:
+
+```
+lowest rank  = n × p − 1.96 × √( n × p × (1 − p) )
+highest rank = n × p + 1 + 1.96 × √( n × p × (1 − p) )
+```
+
+`n` is the number of samples and `p` is the percentile, such as 0.95 for `p95`. The error is the largest gap between the estimate and the values at those ranks. For example, for `p95` with 100 samples, Sentry compares the estimate to the values at about the 91st and 100th ranked samples.
+
+This method is rougher than the math for counts and sums, so percentiles need more data. A percentile from 50 or fewer samples is always low confidence.
+
+**Aggregates without a confidence calculation** (`count_unique`, `min`, `max`)
+
+These can't be reliably estimated from a sample. For example, the single largest value might not be in your sample at all, which changes `max` completely. Sentry doesn't [extrapolate](/concepts/key-terms/extrapolation/#what-can-be-extrapolated) them or calculate their confidence, so treat them as low confidence whenever your data is sampled.
+
 ## Data Types With Sample Rates
 
 <Alert>
