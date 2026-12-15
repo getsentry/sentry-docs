@@ -1,4 +1,4 @@
-import type {ReactNode} from 'react';
+import {Fragment, type ReactNode} from 'react';
 
 const ROW_LABELS = {
   prerequisites: 'Prerequisites',
@@ -28,9 +28,9 @@ export function QuickStartCard({
     <SummaryCard
       title={`${feature} Quick Start`}
       summary={
-        <>
+        <Fragment>
           {summary} <strong>Done when:</strong> {doneWhen}
-        </>
+        </Fragment>
       }
     >
       {children}
