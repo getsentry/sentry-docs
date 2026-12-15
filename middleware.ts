@@ -1,9 +1,15 @@
+import {
+  decideFormat,
+  isPageRequest,
+  markdownHeaders,
+  profoundEntry,
+  sendToProfound,
+} from '@sentry/agent-markdown';
 import * as Sentry from '@sentry/nextjs';
-import type {NextRequest} from 'next/server';
+import type {NextFetchEvent, NextRequest} from 'next/server';
 import {NextResponse, userAgent} from 'next/server';
 import {canonicalPath, markdownExportPath} from 'sentry-docs/canonical';
 import {DOCS_ORIGIN, isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
-import {formatPreference, shouldServeMarkdown} from 'sentry-docs/lib/contentNegotiation';
 import {
   AI_AGENT_PATTERN,
   matchPattern,
@@ -32,16 +38,17 @@ export const config = {
   // learn more: https://nextjs.org/docs/pages/building-your-application/routing/middleware#matcher
   matcher: [
     // Match all request paths except for the ones starting with:
-    // - api (API routes)
+    // - the API route handlers. Name each one: `/api/...` is also the API reference
+    //   docs, which are pages like any other.
     // - _next/static (static files)
     // - _next/image (image optimization files)
     // - favicon.ico (favicon file)
-    '/((?!api|_next/static|_next/image|favicon.ico|sentry-tunnel).*)',
+    '/((?!api/(?:ip-ranges|source-map|platform-content|aws-lambda-layers)|_next/static|_next/image|favicon.ico|sentry-tunnel).*)',
   ],
 };
 
 // This function can be marked `async` if using `await` inside
-export function middleware(request: NextRequest) {
+export function middleware(request: NextRequest, event?: NextFetchEvent) {
   const buildUrlRedirect = redirectProductionBuildUrlToCanonical(request);
   if (buildUrlRedirect) {
     return buildUrlRedirect;
@@ -64,7 +71,36 @@ export function middleware(request: NextRequest) {
 
   annotateMiddlewareSpan(request, classification, response);
 
+  reportToProfound(request, response, event);
+
   return response;
+}
+
+/**
+ * Reports every page view, people and agents alike, to Profound Agent Analytics,
+ * which classifies the visitor itself. Docs' own code is Profound's only source
+ * for docs; a Vercel log drain to Profound would count each visit twice.
+ *
+ * Production only, so previews don't count. A redirect the middleware issues is
+ * reported with its status; anything else as 200, because the page isn't
+ * rendered yet. The report runs after the response.
+ */
+function reportToProfound(
+  request: NextRequest,
+  response: NextResponse,
+  event: NextFetchEvent | undefined
+): void {
+  const token = process.env.PROFOUND_LOG_TOKEN;
+  if (!token || process.env.VERCEL_ENV !== 'production' || !isPageRequest(request)) {
+    return;
+  }
+
+  // Docs has no proxy in front, so X-Sentry-Connecting-IP would come from the
+  // client. Vercel sets X-Real-IP to the address it saw.
+  const ip = request.headers.get('x-real-ip') ?? '';
+  event?.waitUntil(
+    sendToProfound([profoundEntry(request, {status: response.status, ip})], {token})
+  );
 }
 
 /** Redirects page requests on noncanonical production hosts, leaving previews public. */
@@ -286,54 +322,34 @@ function mdToCanonicalPath(mdPathname: string): string {
 
 /**
  * Serves a page URL as HTML or Markdown (content negotiation), and advertises
- * the other representation on each response.
+ * the other representation on each response. `decideFormat` lets a ranked
+ * `Accept` header decide, gives a known AI agent that names neither format
+ * Markdown, and never treats an in-app browser or a page's own `fetch()`
+ * (`Sec-Fetch-Dest: empty`) as an agent.
  */
-/** The Claude and Cursor desktop apps (Electron) and the Gemini iOS app. */
-const IN_APP_BROWSER_PATTERN = /\b(?:Claude|Cursor)\/[\d.]+ Chrome\/|\bGeminiiOS\//;
-
 const handleAIClientRedirect = (
   request: NextRequest,
   classification: TrafficClassification
 ) => {
-  const acceptHeader = request.headers.get('accept') || '';
   const url = request.nextUrl;
 
   // Determine if this will be served as markdown
   const forceMarkdown = url.searchParams.get('format') === 'md';
-  // In-app browsers name the app in their user agent (Claude, Cursor, Gemini), so
-  // they match AI_AGENT_PATTERN but must get the normal page. Any browser also marks
-  // the router's background fetch for the next page `Sec-Fetch-Dest: empty` (Next.js
-  // strips the `RSC` header before middleware runs). `document` isn't enough: some
-  // crawlers, such as PerplexityBot, send it on every request.
-  const secFetchDest = request.headers.get('sec-fetch-dest');
-  const isBrowserRequest =
-    secFetchDest === 'empty' ||
-    IN_APP_BROWSER_PATTERN.test(request.headers.get('user-agent') || '');
-  const clientWantsMarkdown = shouldServeMarkdown(
-    acceptHeader,
-    classification.trafficType === 'ai_agent' && !isBrowserRequest
-  );
+  const decision = decideFormat(request);
+  const clientWantsMarkdown = decision.format === 'markdown';
   const willServeMarkdown =
     (clientWantsMarkdown || forceMarkdown) && !url.pathname.endsWith('.md');
 
   // Determine detection method for logging
-  const detectionMethod = !clientWantsMarkdown
-    ? 'Manual'
-    : formatPreference(acceptHeader) === 'markdown'
-      ? 'Accept header'
-      : 'User-agent';
+  const detectionMethod = clientWantsMarkdown ? decision.reason : 'Manual';
 
   // Log user agent for debugging (only for non-static assets)
-  if (
-    !url.pathname.startsWith('/_next/') &&
-    !url.pathname.includes('.') &&
-    !url.pathname.startsWith('/api/')
-  ) {
+  if (!url.pathname.startsWith('/_next/') && !url.pathname.includes('.')) {
     Sentry.logger.info(`Middleware request processed: ${url.pathname}`, {
       urlPath: url.pathname,
       acceptHeader: request.headers.get('accept') || '',
       userAgent: request.headers.get('user-agent') || '',
-      secFetchDest: secFetchDest || '',
+      secFetchDest: request.headers.get('sec-fetch-dest') || '',
       contentType: willServeMarkdown ? 'markdown' : 'html',
       detectionMethod: willServeMarkdown ? detectionMethod : null,
     });
@@ -354,10 +370,10 @@ const handleAIClientRedirect = (
     return response;
   }
 
-  // Skip API routes and static assets (should already be filtered by matcher)
-  // Pass through with classification headers
+  // Skip static assets. Pass through with classification headers.
+  // `/api/...` isn't skipped: it's the API reference docs, and the matcher
+  // already keeps the API route handlers out.
   if (
-    url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/_next/') ||
     /\.(js|json|png|jpg|jpeg|gif|ico|pdf|css|woff|woff2|ttf|map|xml|txt|zip|svg)$/i.test(
       url.pathname
@@ -389,7 +405,7 @@ const handleAIClientRedirect = (
     setMarkdownResponseHeaders(
       response,
       canonicalPath(url.pathname),
-      'Accept, User-Agent'
+      markdownHeaders(decision).Vary
     );
     return response;
   }
@@ -492,6 +508,10 @@ type Redirect = {
 
 /** Note: if you want to set redirects for developer docs, set them below in `DEVELOPER_DOCS_REDIRECTS` */
 const USER_DOCS_REDIRECTS: Redirect[] = [
+  {
+    from: '/integrations/compliance/vanta-eu/',
+    to: '/integrations/compliance/vanta/',
+  },
   {
     from: '/platforms/python/http_errors/',
     to: '/platforms/python/integrations/django/http_errors/',
@@ -2178,19 +2198,15 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/learn/cli/configuration/',
-    to: '/cli/configuration/',
+    to: 'https://cli.sentry.dev/configuration/?from=sentry-docs',
   },
   {
     from: '/learn/cli/',
-    to: '/cli/',
+    to: 'https://cli.sentry.dev/?from=sentry-docs',
   },
   {
     from: '/learn/cli/releases/',
-    to: '/cli/releases/',
-  },
-  {
-    from: '/cli/metrics/',
-    to: '/cli/send-event/',
+    to: 'https://cli.sentry.dev/commands/release/?from=sentry-docs',
   },
   {
     from: '/workflow/alerts-notifications/',
@@ -3308,7 +3324,19 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/user-feedback/',
-    to: '/concepts/search/searchable-properties/user-feedback/',
+    to: '/concepts/search/searchable-properties/feedback/',
+  },
+  {
+    from: '/concepts/search/searchable-properties/user-feedback/',
+    to: '/concepts/search/searchable-properties/feedback/',
+  },
+  {
+    from: '/product/user-feedback/',
+    to: '/product/feedback/',
+  },
+  {
+    from: '/product/user-feedback/setup/',
+    to: '/product/feedback/setup/',
   },
   {
     from: '/product/sentry-basics/search/searchable-properties/events/',
@@ -4738,10 +4766,6 @@ const DEVELOPER_DOCS_REDIRECTS: Redirect[] = [
   {
     from: '/organization/integrations/telegram-alerts-bot/',
     to: '/integrations/notification-incidents/telegram-alerts-bot/',
-  },
-  {
-    from: '/organization/integrations/vanta-eu/',
-    to: '/integrations/compliance/vanta-eu/',
   },
   {
     from: '/organization/integrations/sourcery/',

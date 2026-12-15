@@ -135,17 +135,18 @@ LogManager.Configuration.AddSentry(
     o.IncludeEventDataOnBreadcrumbs <- true // Optionally include event properties with breadcrumbs
 
     //Optionally specify user properties via NLog (here using MappedDiagnosticsLogicalContext as an example)
-    o.User <-
+    let user =
       SentryNLogUser(
         Id = "${mdlc:item=id}",
         Username = "${mdlc:item=username}",
         Email = "${mdlc:item=email}",
-        IpAddress = "${mdlc:item=ipAddress}",
-        Other = [ TargetPropertyWithContext("mood", "joyous") ]
+        IpAddress = "${mdlc:item=ipAddress}"
       )
+    user.Other.Add(TargetPropertyWithContext("mood", "joyous"))
+    o.User <- user
 
     o.AddTag("logger", "${logger}")  // Send the logger name as a tag
 
     // Other configuration
-)
+) |> ignore
 ```

@@ -118,7 +118,7 @@ The Native SDK ships for `x86_64` and `ARM64`, and the build picks the one that 
 
 ## Debug Symbols
 
-Sentry requires [debug information files](/platforms/unity/data-management/debug-files/) to symbolicate your crashes. The Unity SDK uploads them for you with [sentry-cli](/cli/), so you don't need to run `sentry-cli` yourself. The SDK package includes `sentry-cli` for Windows, macOS, and Linux.
+Sentry requires [debug information files](/platforms/unity/data-management/debug-files/) to symbolicate your crashes. The Unity SDK uploads them for you with the [Sentry CLI](https://cli.sentry.dev/getting-started/), so you don't need to run it yourself. The SDK package includes the Sentry CLI for Windows, macOS, and Linux.
 
 The automated upload is on by default, but it needs your credentials. Go to **Tools > Sentry**, open the **Debug Symbols** tab, and enter your [Auth Token](https://sentry.io/orgredirect/organizations/:orgslug/settings/auth-tokens/) and the Project Name. Enter the Org Slug too, unless the auth token is an organization token. The SDK stores this configuration in `Assets/Plugins/Sentry/SentryCliOptions.asset`. Don't make this file publicly available. To set the auth token from code instead, for example from an environment variable in CI, see [Sentry CLI Options](/platforms/unity/configuration/options/cli-options/#programmatic-configuration).
 
@@ -133,7 +133,7 @@ Where the upload runs depends on the platform:
 | iOS                                                | In an Xcode build phase              | Sentry configured in **Tools > Sentry**, also when Sentry or iOS native support is disabled | `sentry-symbols-upload.log` in the root of the Xcode project                                                           |
 | WebGL                                              | No upload                            |                                                                                             |                                                                                                                        |
 
-If you export a Gradle or Xcode project instead of building the app in Unity, the upload runs when you build the exported project. For exported Gradle projects, the SDK doesn't write the log files; the upload output is in the Gradle build output. The exported Gradle project contains the `sentry-cli` for the operating system you exported it from, so build it on that operating system. The exported Xcode project contains the macOS `sentry-cli`.
+If you export a Gradle or Xcode project instead of building the app in Unity, the upload runs when you build the exported project. For exported Gradle projects, the SDK doesn't write the log files; the upload output is in the Gradle build output. The exported Gradle project contains the Sentry CLI for the operating system you exported it from, so build it on that operating system. The exported Xcode project contains the macOS Sentry CLI.
 
 <Alert level="warning">
 
@@ -149,17 +149,17 @@ Debug information files on Apple platforms are called dSYMs. The SDK adds a buil
 
 The SDK adds its ProGuard rules, `proguard-sentry-unity.pro`, to the Gradle project. If you enable **Minify** in **Player Settings > Publishing Settings**, the Gradle build also uploads the ProGuard mapping file, so Sentry can deobfuscate Java stack traces. With [Unity as a Library](/platforms/unity/native-support/unity-as-a-library/), the app that embeds the game minifies the code, so upload the mapping file from that app's build.
 
-### Manual Upload Using sentry-cli
+### Manual Upload Using the Sentry CLI
 
-If you don't want to rely on the automated upload for desktop and console builds, you can run `sentry-cli` from the command line. Use the executables in the SDK package, or follow the [sentry-cli documentation](/cli/installation/) to install it globally. To upload your game's debug symbols, run:
+If you don't want to rely on the automated upload for desktop and console builds, you can run the Sentry CLI from the command line. Follow the [Sentry CLI documentation](https://cli.sentry.dev/getting-started/) to install it. To upload your game's debug symbols, run:
 
 <OrgAuthTokenNote />
 
 ```bash
-sentry-cli --auth-token ___ORG_AUTH_TOKEN___ debug-files upload --il2cpp-mapping --org ___ORG_SLUG___ --project ___PROJECT_SLUG___ PATH_TO_BUILD_OUTPUT
+SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___ sentry debug-files upload --il2cpp-mapping PATH_TO_BUILD_OUTPUT
 ```
 
-`sentry-cli` scans `PATH_TO_BUILD_OUTPUT` recursively. Point it at the folder that contains your build and the `<Product>_BackUpThisFolder_ButDontShipItWithYourGame` and `<Product>_BurstDebugInformation_DoNotShip` folders that Unity creates next to it. These folders hold the IL2CPP output and the Burst debug information.
+The Sentry CLI scans `PATH_TO_BUILD_OUTPUT` recursively. Point it at the folder that contains your build and the `<Product>_BackUpThisFolder_ButDontShipItWithYourGame` and `<Product>_BurstDebugInformation_DoNotShip` folders that Unity creates next to it. These folders hold the IL2CPP output and the Burst debug information.
 
 - `--il2cpp-mapping` uploads the line mapping that Sentry needs for [C# line numbers in IL2CPP builds](/platforms/unity/configuration/il2cpp/). Leave it out for Mono builds.
 - `--include-sources` is optional. It uploads your source code so Sentry can show [source context](/platforms/unity/data-management/debug-files/source-context/).

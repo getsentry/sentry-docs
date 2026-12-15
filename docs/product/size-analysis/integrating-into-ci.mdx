@@ -130,9 +130,9 @@ By default, status checks appear as neutral and won't block pull requests. You c
 
 ### Accessing Status Check Settings
 
-1. Go to [**Settings > Projects**](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/), then select your project
+1. Go to [**Organization Settings > Projects**](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/), then select your project
 2. In the left sidebar, click on [**Mobile Builds**](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/mobile-builds/)
-3. Toggle **Enable Status Checks** if not already enabled
+3. Toggle **Status Checks & Approval** if not already enabled
 4. Click **Create Status Check Rule** to create a new status check rule
 
 ![Status Checks Settings Page =600x](./images/status-check-enabled.png)
@@ -201,9 +201,43 @@ If you're consuming the `preprod_artifact.size_analysis_completed` webhook in yo
 GET /api/0/projects/{organization_id_or_slug}/{project_id_or_slug}/preprod/size-analysis/status-check-rules/
 ```
 
+To gate merges, read the build's `status` instead, as described in [Gating Merges Without GitHub](#gating-merges-without-github). Use this API only if you need the thresholds themselves.
+
 Use this when you want external CI to evaluate the same thresholds that Sentry uses for Size Analysis status checks, without duplicating rule configuration outside Sentry.
 
 The endpoint returns the **current project configuration**, not a historical snapshot from when the webhook was emitted. If rules change between webhook delivery and your API request, you'll receive the updated rules.
+
+## Gating Merges Without GitHub
+
+You can use Sentry's API and webhooks to gate merges in any CI or version control system. For the API reference, see the [Size Analysis API](/api/mobile-builds/retrieve-size-analysis-results-for-a-given-artifact/) and the [`preprod_artifact.status_changed` webhook](/integrations/integration-platform/webhooks/preprod-artifacts/#status-changed).
+
+### Before You Start
+
+- In [**Settings > Projects > Mobile Builds**](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/mobile-builds/), turn on **Status Checks & Approval** and add [status check rules](#configuring-status-check-rules). While the toggle is off, `status` is always `null`, and Sentry doesn't send the webhook.
+- Upload with `--head-sha` and `--head-repo-name`. Without them, Sentry doesn't send the webhook, so your gate has to poll.
+
+### Status Values
+
+- A build's API response includes its own unique `status`. If you upload multiple builds per commit, check each build.
+- Sentry calculates `status` from the project's current rules and settings each time you read it. Changing them can change the `status` of builds you already uploaded.
+
+| `status`          | Meaning                                                                                                                                                                                                          | Gate                 |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| `success`         | No status check rule triggered, or someone approved the build.                                                                                                                                                   | Allow                |
+| `in_progress`     | The build is still uploading or being analyzed.                                                                                                                                                                  | Wait                 |
+| `action_required` | A status check rule triggered.                                                                                                                                                                                   | Block until approved |
+| `failure`         | Sentry couldn't process the build.                                                                                                                                                                               | Block                |
+| `null`            | No result: status checks are off, the build was skipped, results aren't ready yet, or a rule's base build has no results. Approving a skipped build, or one whose base build has no results, makes it `success`. | Block                |
+
+A size threshold breach is `action_required`, not `failure`.
+
+### Approving a Build
+
+To unblock an `action_required` build, review it in Sentry and approve it if the change is expected. On the build's details page, click **Approve**. The build's `status` becomes `success`.
+
+### Getting Notified When the Status Changes
+
+You can poll the [API response](/api/mobile-builds/retrieve-size-analysis-results-for-a-given-artifact/) for the uploaded build or subscribe to the [`preprod_artifact.status_changed` webhook](/integrations/integration-platform/webhooks/preprod-artifacts/#status-changed). Sentry sends the webhook whenever it reevaluates a build's status, for example when analysis finishes or someone approves the build. The webhook fires for both Size Analysis and Snapshots builds. Check `featureType`, which is `size` for Size Analysis and `snapshots` for Snapshots. The payload doesn't include the status. The webhook can arrive more than once for the same build, so fetch `status` from the API each time.
 
 ## Troubleshooting
 
