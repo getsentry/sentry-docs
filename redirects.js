@@ -1518,6 +1518,10 @@ const userDocsRedirects = [
     source: '/organization/integrations/inspect/',
     destination: '/integrations/third-party-integrations/',
   },
+  {
+    source: '/organization/integrations/beepo/',
+    destination: '/integrations/third-party-integrations/',
+  },
   // DOCS-2426: WorkOS is an SSO provider; no dedicated page exists
   {
     source: '/organization/integrations/workos/',
@@ -1831,6 +1835,10 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/inspect/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/beepo/',
     destination: '/integrations/third-party-integrations/',
   },
   {
