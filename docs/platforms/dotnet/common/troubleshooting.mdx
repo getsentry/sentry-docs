@@ -116,8 +116,8 @@ If your project has an assembly-level attribute that MSBuild can't load, the bui
 for example `App@1.0.0.0`. `<UserSecretsId>` causes this, as do packages such as `Microsoft.Identity.Web` that make the Web SDK
 generate an `ApplicationPartAttribute`.
 
-In these versions, `SentryCreateRelease` and `SentrySetCommits` also do nothing unless `UseSentryCLI` is set to `true` explicitly,
-or `SENTRY_RELEASE` is set.
+In these versions, `SentryCreateRelease` also does nothing unless `UseSentryCLI` is set to `true` explicitly. `SentrySetCommits`
+does nothing unless `SentryCreateRelease` and `UseSentryCLI` are both set to `true` explicitly.
 
 Upgrade to version 6.12.1 or later to fix both problems. If you can't upgrade, set `SENTRY_RELEASE` for the build, and give your app the
 same value at runtime.
@@ -126,8 +126,9 @@ same value at runtime.
 
 On Windows, the build may not be able to tell which version your app will report. This only affects builds that run on Windows, for
 non-SDK-style projects, or SDK-style projects that set `GenerateAssemblyInfo` or `GenerateAssemblyInformationalVersionAttribute` to `false`.
-If the assembly has no informational version and its file version differs from its assembly version, the build picks one and logs
-a warning that names both:
+
+This can happen when the assembly's file version differs from its assembly version, and the assembly has no informational version
+or one that's the same as its file version. If the build can't tell, it uses the file version and logs a warning that names both:
 
 > Using 1.2.3.0 for the Sentry release, but App may report 1.0.0.0 at runtime. Set SENTRY_RELEASE to choose the release explicitly.
 
