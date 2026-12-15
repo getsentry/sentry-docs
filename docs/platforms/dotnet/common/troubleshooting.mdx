@@ -331,6 +331,14 @@ SentrySdk.Init(options => {
 
 This factory is experimental and more limited than the default one. Only enable it if you're not getting useful stack traces with the default configuration.
 
+## Native Crashes in Libraries Loaded Later Aren't Symbolicated in Native AOT Apps
+
+In Native AOT apps on Windows, Linux, and Android, the list of loaded native libraries (debug images) is read once, the first time the SDK builds a stack trace for an event, such as a captured exception or message. Native crash events reuse that list. If the app loads a native library after that and then crashes in it, the crash event has no debug image for that library, so Sentry can't symbolicate those frames. The SDK doesn't offer a way to refresh the list.
+
+To avoid this, load the native libraries your app uses before the SDK captures its first event, for example with `NativeLibrary.Load` at startup. On Android 12 and later, you can also turn on [`Native.TombstoneEnabled`](/platforms/dotnet/guides/android/configuration/native-options/#Native.TombstoneEnabled). Crash events then get the list from Android's tombstone instead.
+
+This doesn't happen on macOS, iOS, or Mac Catalyst, where the list stays up to date.
+
 ## Proxy Server
 
 Often, your server can only access the internet through a proxy server.
