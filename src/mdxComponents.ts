@@ -52,7 +52,12 @@ import {PlatformLinkWithLogo} from './components/platformLinkWithLogo';
 import {PlatformOrGuideName} from './components/platformOrGuideName';
 import {PlatformSdkPackageName} from './components/platformSdkPackageName';
 import {PlatformSection} from './components/platformSection';
-import {QuickStartCard, QuickStartRow} from './components/quickStartCard';
+import {
+  PageSummary,
+  PageSummaryRow,
+  QuickStartCard,
+  QuickStartRow,
+} from './components/quickStartCard';
 import {RelayMetrics} from './components/relayMetrics';
 import {SandboxLink} from './components/sandboxLink';
 import {SdkApi} from './components/sdkApi';
@@ -128,6 +133,8 @@ export function mdxComponents(
     OnboardingOption,
     OnboardingOptionButtons,
     OnboardingSteps,
+    PageSummary,
+    PageSummaryRow,
     QuickStartCard,
     QuickStartRow,
     RelayMetrics,
