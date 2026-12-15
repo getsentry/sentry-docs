@@ -8,6 +8,44 @@ A session represents the interaction between the user and the application. Sessi
 
 <PlatformContent includePath="configuration/auto-session-tracking" />
 
+## Manual Session Tracking
+
+<AvailableSince version="2.32.0" />
+
+Outside of web frameworks, the SDK doesn't know where a unit of work starts and ends, so it doesn't create sessions on its own. For example, background workers, CLI tools, and scripts don't get sessions automatically. To get release health data for this kind of code, start and end sessions yourself with `sentry_sdk.start_session()` and `sentry_sdk.end_session()`.
+
+Any error the SDK captures while a session is active counts toward that session: handled errors mark it as errored and unhandled errors mark it as crashed. When you call `end_session()`, the SDK sends the session to Sentry.
+
+This example tracks one session per job in a background worker:
+
+```python
+import sentry_sdk
+
+sentry_sdk.init(
+    dsn="___PUBLIC_DSN___",
+    release="my-worker@1.0.0",
+)
+
+def process_job(job):
+    with sentry_sdk.isolation_scope():
+        sentry_sdk.start_session()
+        try:
+            handle(job)
+        except Exception as exc:
+            sentry_sdk.capture_exception(exc)
+        finally:
+            sentry_sdk.end_session()
+```
+
+Keep in mind:
+
+- Sessions are stored on the current isolation scope. Wrap each unit of work in `sentry_sdk.isolation_scope()`, so that work running at the same time doesn't share a session.
+- Calling `start_session()` while a session is active ends the active session first. A new isolation scope starts out with its parent's session, so don't keep a session open on the outer scope while you start sessions for units of work.
+- By default, the SDK sends every session to Sentry individually. For many short units of work, like jobs in a queue, pass `session_mode="request"` to `start_session()`. The SDK then sends aggregated session counts instead, like it does for web requests.
+- When the SDK shuts down, it ends the session that's active on the current isolation scope.
+- In code that runs inside a web request, the SDK already tracks a session for the request, and starting a session manually replaces it. If you want to control sessions in requests yourself, disable automatic session tracking with `auto_session_tracking=False`.
+- Sessions without a release are discarded. See [Tracking Release Health With Sessions](#tracking-release-health-with-sessions).
+
 ## Tracking Release Health With Sessions
 
 Sessions are used to monitor the [health of releases](/product/releases/health/) by observing user adoption, usage of the application, percentage of [crashes](/product/releases/health/#crashes--unhandled), and [session data](/product/releases/health/#sessions). Release health will provide insight into the impact of crashes and bugs as it relates to user experience, and reveal trends with each new issue through the [Release Details](/product/releases/release-details/) graphs and filters.
