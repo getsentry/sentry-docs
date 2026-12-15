@@ -12,19 +12,15 @@ A session represents the interaction between the user and the application. Sessi
 
 <AvailableSince version="2.32.0" />
 
-Outside of web frameworks, the SDK doesn't know where a unit of work starts and ends, so it doesn't create sessions on its own. For example, background workers, CLI tools, and scripts don't get sessions automatically. To get release health data for this kind of code, start and end sessions yourself with `sentry_sdk.start_session()` and `sentry_sdk.end_session()`.
+To track sessions in code that doesn't get them automatically, like background workers or scripts, use these APIs:
 
-Any error the SDK captures while a session is active counts toward that session: handled errors mark it as errored and unhandled errors mark it as crashed. When you call `end_session()`, the SDK sends the session to Sentry.
+- `sentry_sdk.start_session(session_mode="application")`: Starts a session on the current isolation scope. If a session is already active, it's ended first. Use `session_mode="request"` for many short-lived sessions, which the SDK sends to Sentry as aggregates.
+- `sentry_sdk.end_session()`: Ends the active session and sends it to Sentry.
 
-This example tracks one session per job in a background worker:
+Errors captured while a session is active mark it as errored, or as crashed if they're unhandled.
 
 ```python
 import sentry_sdk
-
-sentry_sdk.init(
-    dsn="___PUBLIC_DSN___",
-    release="my-worker@1.0.0",
-)
 
 def process_job(job):
     with sentry_sdk.isolation_scope():
@@ -36,15 +32,6 @@ def process_job(job):
         finally:
             sentry_sdk.end_session()
 ```
-
-Keep in mind:
-
-- Sessions are stored on the current isolation scope. Wrap each unit of work in `sentry_sdk.isolation_scope()`, so that work running at the same time doesn't share a session.
-- Calling `start_session()` while a session is active ends the active session first. A new isolation scope starts out with its parent's session, so don't keep a session open on the outer scope while you start sessions for units of work.
-- By default, the SDK sends every session to Sentry individually. For many short units of work, like jobs in a queue, pass `session_mode="request"` to `start_session()`. The SDK then sends aggregated session counts instead, like it does for web requests.
-- When the SDK shuts down, it ends the session that's active on the current isolation scope.
-- In code that runs inside a web request, the SDK already tracks a session for the request, and starting a session manually replaces it. If you want to control sessions in requests yourself, disable automatic session tracking with `auto_session_tracking=False`.
-- Sessions without a release are discarded. See [Tracking Release Health With Sessions](#tracking-release-health-with-sessions).
 
 ## Tracking Release Health With Sessions
 
