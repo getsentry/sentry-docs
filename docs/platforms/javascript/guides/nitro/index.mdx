@@ -1,7 +1,7 @@
 ---
 title: Nitro
 description: Learn how to set up Sentry in your Nitro app, capture your first events, and monitor performance.
-sdk: sentry.javascript.nitro
+sdk: sentry.javascript.node
 fallbackGuide: javascript.node
 categories:
   - server
@@ -10,7 +10,7 @@ categories:
 
 <Alert>
 
-This SDK is currently in **BETA**. Beta features are still in progress and may have bugs. Please reach out on [GitHub](https://github.com/getsentry/sentry-javascript/issues/new/choose) if you have any feedback or concerns.
+Nitro support is currently in **BETA**. Beta features are still in progress and may have bugs. Please reach out on [GitHub](https://github.com/getsentry/sentry-javascript/issues/new/choose) if you have any feedback or concerns.
 
 </Alert>
 
@@ -19,7 +19,7 @@ This SDK is currently in **BETA**. Beta features are still in progress and may h
 You need:
 
 - A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
-- A Nitro application (`3.0.260415-beta` or newer)
+- A Nitro application (`3.0.260415-beta` or newer) running on Node.js
 - Node.js `20.19.0+`
 
 <StepConnector selector="h2" showNumbers={true}>
@@ -28,22 +28,24 @@ You need:
 
 ### Install the Sentry SDK
 
-Run the command for your preferred package manager to add the Sentry SDK to your application:
+Run the command for your preferred package manager to add the Sentry Node.js SDK to your application:
 
 ```bash {tabTitle:npm}
-npm install @sentry/nitro --save
+npm install @sentry/node --save
 ```
 
 ```bash {tabTitle:yarn}
-yarn add @sentry/nitro
+yarn add @sentry/node
 ```
 
 ```bash {tabTitle:pnpm}
-pnpm add @sentry/nitro
+pnpm add @sentry/node
 ```
 
 <Alert>
-The SDK is a wrapper around `@sentry/node` and re-exports its full API. All Node.js instrumentation from `@sentry/node` (HTTP clients, databases, etc.) works out of the box, and the Nitro-specific tracing channels add parameterized routes and middleware spans on top.
+  All Node.js instrumentation from `@sentry/node` (HTTP clients, databases, and
+  more) works out of the box. The Nitro setup below adds parameterized routes,
+  middleware spans, and error capturing for your routes and tasks on top.
 </Alert>
 
 ## Configure
@@ -53,50 +55,46 @@ This guide also enables **Tracing**.
 
 <Include name="quick-start-features-expandable" />
 
-The Nitro SDK is configured in two places: a build-time wrapper that registers a Nitro module, and a runtime file that initializes the SDK before your server starts.
+You configure Sentry in two places: your build config, which sets up Sentry in your Nitro app, and a `sentry.server.config.ts` file, which initializes the SDK when your server starts.
 
-### Configure the Nitro Build
+### Configure the Build
 
-Wrap your Nitro config with `withSentryConfig` so the Sentry module is registered during the build. Provide your auth token, organization, and project slugs so that source maps are automatically uploaded during production builds.
+Set up the build in one of two ways, depending on how you run Nitro:
 
-```typescript {filename: nitro.config.ts}
+- **Nitro CLI** (`nitro dev`, `nitro build`): Add the `sentryNitro()` module to `modules` in your Nitro config.
+- **Nitro as a Vite plugin** (`nitro/vite`): Add `sentryVitePlugin()` to your Vite plugins.
+
+Provide your auth token, organization, and project slugs so that source maps are automatically uploaded during production builds.
+
+```typescript {tabTitle:Nitro CLI} {filename:nitro.config.ts} {mdExpandTabs}
 import { defineNitroConfig } from "nitro/config";
-import { withSentryConfig } from "@sentry/nitro";
+import { sentryNitro } from "@sentry/node/nitro";
 
-const config = defineNitroConfig({
-  serverDir: "./server",
+export default defineNitroConfig({
+  modules: [
+    sentryNitro({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ],
   // your Nitro options...
-});
-
-export default withSentryConfig(config, {
-  org: "___ORG_SLUG___",
-  project: "___PROJECT_SLUG___",
-  authToken: process.env.SENTRY_AUTH_TOKEN,
 });
 ```
 
-If you use Nitro as a Vite plugin, wrap the options you pass to `nitro()` instead:
-
-```typescript {filename: vite.config.ts}
+```typescript {tabTitle:Vite} {filename:vite.config.ts}
 import { defineConfig } from "vite";
 import { nitro } from "nitro/vite";
-import { withSentryConfig } from "@sentry/nitro";
+import { sentryVitePlugin } from "@sentry/node/vite";
 
 export default defineConfig({
   plugins: [
-    nitro(
-      withSentryConfig(
-        {
-          serverDir: "./server",
-          // your Nitro options...
-        },
-        {
-          org: "___ORG_SLUG___",
-          project: "___PROJECT_SLUG___",
-          authToken: process.env.SENTRY_AUTH_TOKEN,
-        }
-      )
-    ),
+    nitro(),
+    sentryVitePlugin({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
   ],
 });
 ```
@@ -111,7 +109,7 @@ SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 
 ### Initialize the Sentry SDK
 
-Create an `instrument.mjs` file in your project root:
+Create a `sentry.server.config.ts` file in the root directory of your Nitro app. Sentry imports it before your other Nitro plugins, so the SDK is initialized before your app code runs. You don't need Node's `--import` flag: run `nitro dev`, `vite dev`, and your production build as usual.
 
 The snippet also turns on:
 
@@ -119,8 +117,8 @@ The snippet also turns on:
 
 Don't need a feature? Remove its options from the snippet.
 
-```javascript {filename: instrument.mjs}
-import * as Sentry from "@sentry/nitro";
+```typescript {filename:sentry.server.config.ts}
+import * as Sentry from "@sentry/node";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
@@ -131,23 +129,11 @@ Sentry.init({
 });
 ```
 
+If the file is somewhere else, point Sentry to it with the `serverConfigFile` option, relative to Nitro's root directory. Pass it to `sentryNitro({ serverConfigFile })`, or to `sentryVitePlugin({ nitro: { serverConfigFile } })` with Vite.
+
 ### Source Maps
 
-By default, `withSentryConfig` generates hidden source maps, uploads them to Sentry, and deletes the `.map` files after the build. This gives you readable stack traces in Sentry without shipping source maps to production. If you already set `sourcemap` in your Nitro config, the SDK respects your setting.
-
-### Run Your Application
-
-Load the instrumentation file with Node's `--import` flag before any Nitro command. This works for `nitro dev`, `nitro preview`, and your production start script:
-
-```json {filename: package.json}
-{
-  "scripts": {
-    "dev": "NODE_OPTIONS='--import ./instrument.mjs' nitro dev",
-    "preview": "NODE_OPTIONS='--import ./instrument.mjs' nitro preview",
-    "start": "NODE_OPTIONS='--import ./instrument.mjs' node .output/server/index.mjs"
-  }
-}
-```
+By default, Sentry generates hidden source maps for your server build, uploads them to Sentry, and deletes the `.map` files after the upload. This gives you readable stack traces in Sentry without shipping source maps to production. If you already set `sourcemap` in your Nitro config, Sentry respects your setting.
 
 ### Control the Data You Send to Sentry
 
@@ -157,29 +143,40 @@ Load the instrumentation file with Node's `--import` flag before any Nitro comma
 
 ### Automatic Error Capturing
 
-The SDK registers a Nitro `error` hook that captures unhandled errors from route handlers and middleware. `HTTPError`s with 3xx or 4xx status codes are skipped.
+Sentry captures unhandled errors from your route handlers, middleware, and Nitro tasks. h3 `HTTPError`s with a 3xx or 4xx status code that your app throws are skipped.
 
-To disable the built-in error hook, set `enableNitroErrorHandler: false` in `Sentry.init`:
+To decide which errors to send, pass `shouldHandleError` (route and middleware errors) or `shouldHandleTaskError` (task errors) to `nitroIntegration`. Set either option to `false` to turn off that capture, for example to capture errors with your own error handler:
 
-```javascript {filename: instrument.mjs}
+```typescript {filename:sentry.server.config.ts}
+import * as Sentry from "@sentry/node";
+import { HTTPError } from "nitro/h3";
+
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
-  enableNitroErrorHandler: false,
+  integrations: [
+    Sentry.nitroIntegration({
+      // Only send server errors
+      shouldHandleError: (error) =>
+        !HTTPError.isError(error) || error.status >= 500,
+      shouldHandleTaskError: (error, task) => task.name !== "cleanup",
+    }),
+  ],
 });
 ```
 
 ### Automatic Tracing
 
-The SDK creates transactions for incoming requests using Nitro's tracing channels (`h3.request` and `srvx.request`). `withSentryConfig` enables `tracingChannel: true` on your Nitro config automatically.
+Sentry turns on Nitro's `tracingChannel` option and creates spans from its tracing channels. If you already set `tracingChannel` in your Nitro config, Sentry keeps your setting.
 
-- Root request spans use `op: 'http.server'` with parameterized route names (e.g. `GET /users/:id`)
-- Middleware spans use `op: 'middleware.nitro'`
+- Incoming requests get a transaction with a parameterized route name (for example `GET /users/:id`)
+- Middleware gets its own spans
 - Path parameters are attached as `url.path.parameter.<key>` attributes
-- 3xx/4xx `HTTPError`s do not mark the span as errored
+- Cache storage and database (`db0`) operations get spans
+- 3xx and 4xx `HTTPError`s don't mark the span as errored
 
 ### Distributed Tracing
 
-The SDK appends `sentry-trace` and `baggage` values to `Server-Timing` response headers so the browser SDK can link pageload traces to their server trace. Incoming `sentry-trace` and `baggage` headers are honored by the underlying `@sentry/node` SDK. No additional configuration needed.
+Sentry appends `sentry-trace` and `baggage` values to `Server-Timing` response headers so the browser SDK can link pageload traces to their server trace. Incoming `sentry-trace` and `baggage` headers are continued automatically. No additional configuration needed.
 
 ### Manual Spans
 
@@ -187,7 +184,7 @@ You can create manual spans inside your route handlers:
 
 ```javascript
 import { defineHandler } from "nitro/h3";
-import * as Sentry from "@sentry/nitro";
+import * as Sentry from "@sentry/node";
 
 export default defineHandler(() => {
   return Sentry.startSpan({ name: "process-payment" }, () => {
@@ -195,7 +192,6 @@ export default defineHandler(() => {
   });
 });
 ```
-
 
 ## Send Logs
 

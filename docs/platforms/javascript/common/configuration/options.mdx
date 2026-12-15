@@ -203,6 +203,70 @@ For more on what data Sentry collects and how to control it, see <PlatformLink t
 | `stackFrameVariables` | `CollectBehavior`            | `true`        | Capture local variable values in stack frames. Allow/deny lists match variable names. |
 | `frameContextLines`   | `number`                     | `5`           | Number of source code lines captured above and below each stack frame. |
 
+<PlatformSection notSupported={["javascript.capacitor", "javascript.electron"]}>
+
+<Expandable permalink title="Decide on each data category with TypeScript">
+
+If a later SDK version adds a `dataCollection` category, the SDK collects it by default. Most apps need no change. If you'd rather decide on each category yourself, check your config with the `ExhaustiveDataCollection` type, available in SDK version `11.26.0` and above:
+
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.wasm"]}>
+
+```typescript
+import type { ExhaustiveDataCollection } from "___SDK_PACKAGE___";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  dataCollection: {
+    userInfo: false,
+    genAI: { inputs: false, outputs: false },
+    // ...and every other category
+  } satisfies ExhaustiveDataCollection,
+});
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.wasm"]}>
+
+```typescript
+import type { ExhaustiveDataCollection } from "@sentry/browser";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  dataCollection: {
+    userInfo: false,
+    genAI: { inputs: false, outputs: false },
+    // ...and every other category
+  } satisfies ExhaustiveDataCollection,
+});
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.cloudflare"]}>
+
+```typescript {filename:src/instrument.server.ts}
+import { defineCloudflareOptions } from "@sentry/cloudflare";
+import type { ExhaustiveDataCollection } from "@sentry/cloudflare";
+
+export default defineCloudflareOptions((env) => ({
+  dsn: "___PUBLIC_DSN___",
+  dataCollection: {
+    userInfo: false,
+    genAI: { inputs: false, outputs: false },
+    // ...and every other category
+  } satisfies ExhaustiveDataCollection,
+}));
+```
+
+</PlatformSection>
+
+The type requires every category to be set explicitly, including nested fields. If an SDK update adds a category, even in a minor release, your build fails until you set a value for it.
+
+</Expandable>
+
+</PlatformSection>
+
 The `cookies`, `httpHeaders`, `urlQueryParams`, and `stackFrameVariables` categories accept a `CollectBehavior` value:
 
 ```typescript
@@ -440,7 +504,9 @@ See <PlatformLink to="/configuration/integrations/">integration docs</PlatformLi
 
 This can be used to disable or replace integrations that are added by default. When set to `false`, no default integrations are added. Pass an array to replace the default integrations.
 
-See <PlatformLink to="/configuration/integrations/#modifying-default-integrations">integration docs</PlatformLink> to see how you can modify the default integrations.
+<Include name="javascript-disable-default-integrations-warning.mdx" />
+
+See <PlatformLink to="/configuration/integrations/#removing-all-default-integrations">integration docs</PlatformLink> to see how you can modify the default integrations.
 
 </SdkOption>
 
@@ -1308,7 +1374,7 @@ Set this option to `false` to disable [out of memory](/platforms/apple/guides/io
 
 <SdkOption name="enableNativeCrashHandling" type='boolean' defaultValue='true'>
 
-Set this option to `false` to disable hard crash handling from the native layer. Doing so means that the SDK won't capture events for hard crashes on Android and iOS if the error was caused by native code.
+Set this option to `false` to disable hard crash handling from the native layer. Doing so means that the SDK won't capture events for hard crashes on Android and iOS if the error was caused by native code. Keep it enabled unless another native crash reporter in your app conflicts with Sentry.
 
 </SdkOption>
 
