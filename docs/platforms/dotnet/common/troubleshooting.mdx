@@ -331,13 +331,13 @@ SentrySdk.Init(options => {
 
 This factory is experimental and more limited than the default one. Only enable it if you're not getting useful stack traces with the default configuration.
 
-## Frames From Native Libraries Loaded Later Aren't Symbolicated in Native AOT Apps
+## Native Crashes in Libraries Loaded Later Aren't Symbolicated in Native AOT Apps
 
-In Native AOT apps on Windows, Linux, macOS, and Android, the SDK reads the list of loaded native libraries (debug images) once, the first time it builds a stack trace. It reuses that list for every stack trace after that.
+In Native AOT apps on Windows, Linux, and Android, the list of loaded native libraries (debug images) is read once, the first time the SDK builds a stack trace for an event, such as a captured exception or message. Native crash events reuse that list. If the app loads a native library after that and then crashes in it, the crash event has no debug image for that library, so Sentry can't symbolicate those frames. The SDK doesn't offer a way to refresh the list.
 
-Native libraries that are loaded after the first read aren't in the list, so Sentry may not symbolicate frames from them. The SDK doesn't offer a way to refresh the list.
+To avoid this, load the native libraries your app uses before the SDK captures its first event, for example with `NativeLibrary.Load` at startup.
 
-This doesn't apply on iOS and Mac Catalyst, where the SDK reads the list each time it builds a stack trace.
+This doesn't happen on macOS, iOS, or Mac Catalyst, where the list stays up to date.
 
 ## Proxy Server
 
