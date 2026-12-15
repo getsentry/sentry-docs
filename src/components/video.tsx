@@ -68,13 +68,13 @@ export function ProductTour({src, title, poster}: ProductTourProps) {
     }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
+        if (entry.intersectionRatio >= 0.5) {
           video.play().catch(() => {});
         } else {
           video.pause();
         }
       },
-      {threshold: 0.5}
+      {threshold: [0, 0.5]}
     );
     observer.observe(video);
     return () => observer.disconnect();
