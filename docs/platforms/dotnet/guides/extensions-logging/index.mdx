@@ -175,13 +175,17 @@ options.TagFilters.Add("PROC_");
 
 ## Add Data to Events
 
+Two things you pass to `ILogger` add data to events: the properties in a message template, and the state you pass to `BeginScope`.
+
 ### Message Template Properties
 
-When a log entry becomes an event, each property in its message template is added to the event as a tag. Only values that are a `string`, an `enum`, a non-empty `Guid` or a primitive such as `int` or `bool` become tags. Other values aren't sent. To send a complex object, serialize it to a string first.
+When a log entry becomes an event, each property in its message template is added to the event as a tag:
 
 ```csharp
 logger.LogError("Payment failed for order {OrderId} in {Region}", orderId, region);
 ```
+
+Only `string`, `enum`, non-empty `Guid` and primitive values such as `int` or `bool` become tags. Other values, such as `decimal` or `DateTime`, only appear in the formatted message. Tag values are limited to 200 characters, so attach a complex object as [context](enriching-events/context/) instead.
 
 ### Logger Scopes
 
@@ -212,7 +216,7 @@ To change this mapping, set `SentryScopeStateProcessor` in `SentrySdk.Init` to y
 
 <Alert>
 
-With `IsGlobalModeEnabled`, which is the default in MAUI, Blazor WebAssembly and mobile apps, `BeginScope` doesn't add anything to the scope.
+When `IsGlobalModeEnabled` is `true`, the default in MAUI, Blazor WebAssembly and mobile apps, `BeginScope` doesn't add anything to the scope.
 
 </Alert>
 
