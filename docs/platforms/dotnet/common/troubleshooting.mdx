@@ -101,6 +101,19 @@ will not be sent to Sentry. If Sentry cannot locate symbols, then it cannot perf
 This means that for some types of projects (depending on configuration), you may not see filenames and line numbers
 to help you locate the source of an exception.
 
+## Could Not Download the Sentry CLI
+
+With [`SentryUseCLIv4`](../configuration/msbuild/#SentryUseCLIv4), the following warning may appear in your build output:
+
+> Could not download the Sentry CLI. Skipping Sentry uploads and release creation.
+
+The build downloads Sentry CLI v4 from `downloads.sentry-cdn.com` the first time it needs it, and the download failed. The build doesn't upload debug files or create a release.
+To build without downloading Sentry CLI, get the file that the warning names, and set [`SentryCLIDirectory`](../configuration/msbuild/#SentryCLIDirectory)
+to the folder that contains it. On Linux and macOS, make the file executable with `chmod +x`.
+
+If the build instead warns that there is no Sentry CLI for your build machine, the machine is likely 32-bit. Sentry CLI v4 has no 32-bit builds.
+Build on a 64-bit machine, or remove `SentryUseCLIv4` to use the Sentry CLI v3 that the `Sentry` NuGet package includes.
+
 ## Missing Source Context
 
 If your stack traces have file names and line numbers but no source code, even though you turned on
@@ -118,6 +131,8 @@ As of version 7.1.0 of the Sentry SDK, these are the known causes:
   This depends on timing, so it only affects some builds ([sentry-dotnet#6116](https://github.com/getsentry/sentry-dotnet/issues/6116)).
 - **Trimming**: If you publish a trimmed app, the uploaded PDBs may not match it. Version 7.2.0 fixes this
   ([sentry-dotnet#6101](https://github.com/getsentry/sentry-dotnet/issues/6101)).
+
+Starting with version 7.2.0, you can opt in to [Sentry CLI v4](/platforms/dotnet/configuration/msbuild/#using-sentry-cli-v4), which fixes the SourceLink and deleted source bundle causes.
 
 If your build output says `Resolved source code for 0 debug information files`, or `skipped <path to PDB> (no files found)` when only `SentryUploadSources` is on, the cause is usually SourceLink or mapped source paths.
 
