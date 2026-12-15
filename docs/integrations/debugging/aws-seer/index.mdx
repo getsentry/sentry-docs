@@ -19,7 +19,7 @@ You don't create or share access keys. You create an AWS Identity and Access Man
 
 Sentry Owner, Manager, or Admin permissions are required to install this integration.
 
-You also need AWS permissions to create a CloudFormation stack and the IAM role it defines. An AWS administrator can complete the AWS steps for you.
+You also need AWS permissions to create a CloudFormation stack and the IAM role it defines, including `iam:CreateRole`, `iam:PutRolePolicy`, and `iam:TagRole`. To roll back or delete the stack, CloudFormation also needs `iam:DeleteRole` and `iam:DeleteRolePolicy`. The `AdministratorAccess` and `IAMFullAccess` managed policies include these permissions. `PowerUserAccess` doesn't, because it excludes most IAM actions. An AWS administrator can complete the AWS steps for you.
 
 </Alert>
 
@@ -118,6 +118,7 @@ To remove access, uninstall the integration in Sentry, then delete the CloudForm
 
 If the connection needs attention:
 
+- **The stack failed to create (`ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`):** Open the stack's **Events** tab. The first `CREATE_FAILED` event's **Status reason** explains why. A message such as `not authorized to perform: iam:CreateRole` means your AWS identity can't create IAM roles; see the permissions [above](#install-the-aws-for-seer-integration), or ask an AWS administrator to create the stack. A failed stack can't be updated. Delete it, and if CloudFormation can't delete the role, choose to retain it and delete the role in IAM yourself. Then create the stack again from the same template.
 - **Enter the ARN of an AWS IAM role created under the /sentry-seer/ path:** The value isn't the role ARN created by the template. Copy **RoleArn** from the stack's **Outputs** tab. A role you created yourself, or a role created for another integration, can't be used unless it's under `/sentry-seer/`.
 - **Could not assume the AWS role:** Check that the stack finished creating, that the ARN is correct, and that the role's trust policy still names the **Sentry Workload Role** and **External ID** shown in Sentry. If you edited the trust policy, deploy the template from Sentry again. If you just created the role, wait a few minutes and try again.
 - **The AWS role must require the Sentry external ID in its trust policy:** The role can be assumed without the external ID. Restore the `sts:ExternalId` condition from the template.
