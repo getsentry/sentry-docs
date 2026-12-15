@@ -33,6 +33,9 @@ import remarkDefList from './mdx-deflist';
 import {DocMetrics} from './metrics';
 import rehypeOnboardingLines from './rehype-onboarding-lines';
 import rehypeSlug from './rehype-slug.js';
+import rehypeSpecSectionAnchors, {
+  SPEC_SECTION_ANCHORS_CACHE_VERSION,
+} from './rehype-spec-section-anchors';
 import remarkCodeTabs from './remark-code-tabs';
 import remarkCodeTitles from './remark-code-title';
 import remarkComponentSpacing from './remark-component-spacing';
@@ -705,7 +708,11 @@ export async function getFileBySlug(slug: string): Promise<SlugFile> {
 
   // Check cache in CI environments
   if (process.env.CI) {
-    const sourceHash = md5(source);
+    // A cached page keeps the output of the plugins that compiled it, so pages
+    // with a SpecSection get a new key when rehype-spec-section-anchors changes.
+    const sourceHash = source.includes('<SpecSection')
+      ? md5(`${source}\n${SPEC_SECTION_ANCHORS_CACHE_VERSION}`)
+      : md5(source);
 
     // Include registry hash in cache key for registry-dependent files
     if (dependsOnRegistry) {
@@ -831,6 +838,7 @@ export async function getFileBySlug(slug: string): Promise<SlugFile> {
       options.rehypePlugins = [
         ...(options.rehypePlugins ?? []),
         rehypeSlug,
+        rehypeSpecSectionAnchors,
         [
           rehypeAutolinkHeadings,
           {

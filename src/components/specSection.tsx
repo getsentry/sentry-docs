@@ -7,6 +7,7 @@ type SpecSectionProps = {
   id: string;
   since: string;
   status: SpecStatus;
+  anchorId?: string;
   superseded_by?: string;
 };
 
@@ -25,6 +26,7 @@ const STATUS_CONFIG: Record<SpecStatus, {borderColor: string; label: string}> = 
 };
 
 export function SpecSection({
+  anchorId,
   id,
   status,
   since,
@@ -42,7 +44,9 @@ export function SpecSection({
 
   return (
     <section id={`spec-${id}`} className="mt-8 mb-8">
-      <div className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-2">{heading}</div>
+      <div id={anchorId} className="[&>*:first-child]:mt-0 [&>*:last-child]:mb-2">
+        {heading}
+      </div>
       <div className={`border-l-4 ${borderColor} pl-5 py-1`}>
         <div className="flex items-center gap-2 mb-3">
           <span className={`text-xs font-medium px-2 py-0.5 rounded ${badgeClass}`}>
