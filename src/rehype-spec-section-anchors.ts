@@ -2,13 +2,6 @@ import type {Root} from 'hast';
 import type {Plugin} from 'unified';
 import {visit} from 'unist-util-visit';
 
-/**
- * Part of the MDX cache key of every page with a SpecSection (see `mdx.ts`).
- * Change it whenever this plugin's output changes, or CI and Vercel builds keep
- * serving those pages as the previous version compiled them.
- */
-export const SPEC_SECTION_ANCHORS_CACHE_VERSION = 'spec-section-anchors-1';
-
 type JsxAttribute = {name?: string; type: string; value?: unknown};
 type JsxElement = {name: string | null; attributes?: JsxAttribute[]};
 
