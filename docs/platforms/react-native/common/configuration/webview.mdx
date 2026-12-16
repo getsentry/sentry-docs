@@ -90,7 +90,7 @@ The `webViewTracing` option is available from React Native SDK version `8.40.0`.
 
 </Alert>
 
-Instead of calling `sentryWebViewProps` for each web view, you can set the `webViewTracing` option. The native SDKs then inject the current trace into every web view page whose host is in `allowedHosts`, and the Browser SDK in the page continues it the same way:
+Instead of calling `sentryWebViewProps` for each web view, you can set the `webViewTracing` option. Every `react-native-webview` `<WebView>` in your app then injects the trace for pages on the allowed hosts, without changes to the code that renders it:
 
 ```javascript
 import * as Sentry from "@sentry/react-native";
@@ -103,21 +103,12 @@ Sentry.init({
 });
 ```
 
-Hosts are matched the same way as the ones passed to `sentryWebViewProps`. Every web view in your app is covered, including web views created by third-party libraries such as ad, payment, or sign-in SDKs, so only list hosts whose content you control.
+This option requires [Sentry's Metro config](/platforms/react-native/manual-setup/metro/), which the [Sentry wizard](/platforms/react-native/#install) sets up: `withSentryConfig` in `metro.config.js`, or `getSentryExpoConfig` in Expo projects. It resolves `react-native-webview` to a version of its `WebView` that applies the option. No native setup is needed, and it works the same on Android and iOS. Restart Metro after upgrading the SDK.
 
-The web view receives the trace of the React Native navigation or interaction that's active when the page loads.
-
-**iOS**: No other setup is needed. Every `WKWebView` is connected, including pages loaded from an HTML string. Swizzling must be enabled in the native SDK, which is the default.
-
-**Android**: The [Sentry Android Gradle Plugin](/platforms/react-native/manual-setup/manual-setup/#enable-sentry-agp) version `6.29.0` or newer must be applied with its WebView instrumentation enabled, which is the default. In Expo projects, enable it with the [`enableWebViewInstrumentation`](/platforms/react-native/guides/expo/manual-setup/expo/gradle/#enablewebviewinstrumentation) option of the Expo plugin. The plugin connects pages that `react-native-webview` loads from a URL, `source={{ uri: "https://..." }}`. Pages loaded from an HTML string (`source={{ html }}`), with a `POST` request, or over plain HTTP don't receive the trace. Use `sentryWebViewProps` for those web views. For details, see [Connect Web Views Automatically](/platforms/android/configuration/webview/#connect-web-views-automatically) in the Android docs.
-
-<Alert level="info">
-
-Use either `webViewTracing` or `sentryWebViewProps` for a given web view, not both. When both inject the trace, the script that runs first wins, and on Android that's always the native one. The SDK logs a warning when `sentryWebViewProps` is called while `webViewTracing` is set.
-
-</Alert>
-
-The injected trace doesn't always carry a sampling decision, so the Browser SDK in the page can make its own sampling decision for the web page.
+- Hosts are matched the same way as the ones passed to `sentryWebViewProps`. Every `<WebView>` is covered, including the ones in your dependencies, so only list hosts whose content you control.
+- Each web view gets the trace that's active when it mounts.
+- A web view that uses `sentryWebViewProps` keeps the hosts passed to it.
+- Only `react-native-webview` is supported, as with `sentryWebViewProps`. For web views created in native code, use the [Apple](/platforms/apple/configuration/webview/) or [Android](/platforms/android/configuration/webview/) SDK directly.
 
 The trace is connected on the web page's initial load. Client-side navigations within a single-page app in the web view start their own traces, as they do in a regular browser.
 
