@@ -50,7 +50,7 @@ type BannerType = {
 const BANNERS: BannerType[] = [
   {
     appearsOn: ['^/pricing/$'],
-    text: 'On December 8, Seer moves from active-contributor pricing to usage-based credits.',
+    text: 'On December 8, Seer moves from active-contributor pricing to usage-based billing with Seer credit.',
     linkURL: '/pricing/#seer-pricing',
     linkText: 'Seer pricing',
     expiresOn: '2026-12-22T00:00:00Z',
@@ -162,7 +162,7 @@ export function Banner() {
       </div>
       <button
         className={styles['promo-banner-dismiss']}
-        role="button"
+        aria-label="Dismiss banner"
         onClick={() => {
           const manifest = readOrResetLocalStorage() || [];
           const payload = JSON.stringify([...manifest, banner.hash]);

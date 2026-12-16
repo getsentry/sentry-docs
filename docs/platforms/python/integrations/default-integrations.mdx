@@ -8,8 +8,13 @@ sidebar_order: 999999
 
 System integrations are integrations enabled by default that integrate into the
 standard library or the interpreter itself. Sentry documents them so you can see
-what they do and that they can be disabled if they cause issues. To disable
-all system integrations, set `default_integrations=False` when calling `init()`.
+what they do. Keep them enabled: several of them, like `Excepthook` and `Threading`,
+are how the SDK captures unhandled exceptions automatically.
+
+If one of them conflicts with your setup, turn off just that one with
+[`disabled_integrations`](/platforms/python/configuration/options/#disabled_integrations).
+Setting `default_integrations=False` is rarely needed and turns off automatic capture
+of unhandled exceptions and crashes, along with all auto-enabling integrations.
 
 ## Atexit
 
@@ -64,7 +69,9 @@ Python 3.7.
 
 _Import name: `sentry_sdk.integrations.dedupe.DedupeIntegration`_
 
-This integration deduplicates certain events. The Sentry Python SDK enables it by default, and it should not be disabled except in rare circumstances. Disabling this integration, for instance, will cause duplicate error logging in the Flask framework.
+This integration deduplicates events for the same exception. Once an exception has been captured, any later event for the same exception instance is dropped, regardless of where it's captured. This also applies if the first event was dropped, for example by `before_send` or sampling. In SDK versions prior to `3.0`, only consecutive captures of the same exception in the same context are deduplicated.
+
+The Sentry Python SDK enables this integration by default, and it should not be disabled except in rare circumstances.
 
 ## Stdlib
 

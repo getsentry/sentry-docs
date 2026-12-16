@@ -9,7 +9,7 @@ description: "Learn how to enable Session Replay in your mobile app."
 
 [Session Replay](/product/session-replay/) helps you get to the root cause of an error or latency issue faster by providing you with a reproduction of what was happening in the user's device before, during, and after the issue. You can rewind and replay your application's state and see key user interactions, like taps, swipes, network requests, and console entries, in a single UI.
 
-By default, our Session Replay SDK masks all text content, images, and user input, giving you heightened confidence that no sensitive data will leave the device. To learn more, see [product docs](/product/session-replay/).
+By default, our Session Replay SDK masks the components listed in <PlatformLink to="/session-replay/privacy/#supported-components">Supported Components</PlatformLink> on a best-effort basis. To learn more, see [product docs](/product/session-replay/).
 
 ## Pre-requisites
 
@@ -167,6 +167,25 @@ Sentry.getReplay()?.resume();
 
 </Alert>
 
+### Pause Touch Tracking on Sensitive Screens
+
+Starting with version 8.37.0, the SDK can stop recording touches while it continues to record the screen. Use this on screens where masking hides the content, but the touch positions could reveal the input, such as a custom PIN pad or a masked `WebView`.
+
+Call `pauseTouchTracking()` before showing the sensitive content and `resumeTouchTracking()` after the content is hidden. Touch tracking stays paused for all replays in the same app process, including new replays and replays restarted with `stop()` and `start()`, until you call `resumeTouchTracking()`. Calling `resume()` doesn't resume touch tracking, and `resumeTouchTracking()` doesn't record touches while the replay is paused with `pause()`. You can call `pauseTouchTracking()` before a replay starts. Breadcrumbs aren't affected; use [`beforeBreadcrumb`](/platforms/react-native/enriching-events/breadcrumbs/#customize-breadcrumbs) to filter them.
+
+```javascript
+Sentry.getReplay()?.pauseTouchTracking();
+
+// Record touches again after leaving the sensitive screen.
+Sentry.getReplay()?.resumeTouchTracking();
+```
+
+<Alert>
+
+`pauseTouchTracking()` and `resumeTouchTracking()` are supported on iOS and Android only. On React Native Web they are no-ops (a debug message is logged).
+
+</Alert>
+
 ### Stop or Flush Recording
 
 Call `stop()` to end the current replay. In session mode, the SDK sends any pending segment before stopping. In buffer mode, it discards the unsent buffer. A later call to `start()` or `startBuffering()` creates a new replay session.
@@ -199,7 +218,7 @@ This returns the current replay ID, or a nullish value if no replay is active.
 
 ## Privacy
 
-The SDK is recording and aggressively masking all text, images, and webviews by default. If your app has any sensitive data, you should only turn the default masking off after explicitly masking out any sensitive data, using the APIs described below.
+By default, the SDK masks the components listed in <PlatformLink to="/session-replay/privacy/#supported-components">Supported Components</PlatformLink> on a best-effort basis. If your app has any sensitive data, you should only turn the default masking off after explicitly masking out any sensitive data, using the APIs described below.
 However, if you're working on a mobile app that doesn't contain any PII or private data, you can opt out of the default text and image-masking settings. To learn more about Session Replay privacy, [read our docs](/platforms/react-native/session-replay/privacy/).
 
 

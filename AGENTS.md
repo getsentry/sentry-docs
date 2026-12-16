@@ -98,13 +98,13 @@ When writing requirements in `develop-docs/`:
 - **ALWAYS** run `/brand-guidelines` to audit any user-facing content before committing. See `.agents/skills/brand-guidelines/SKILL.md`
 - Use `docs-review` skill for Sentry style and voice review. See `.claude/skills/docs-review/SKILL.md`
 - Use `technical-docs` skill when writing or reviewing SDK documentation. See `.claude/skills/technical-docs/SKILL.md`
-- Quick starts set `runtime` (for example `node` or `cloudflare`) in their frontmatter. The page then shows a runtime selector at the top that links the quick starts of the same guide for the other runtimes
+- Quick starts set `runtime` (for example `node` or `cloudflare`) in their frontmatter. The page then shows a runtime selector at the top that links the quick starts of the same guide for the other runtimes. Manual setups work the same way: `manual-setup/index.mdx` sets one runtime, its child pages (for example `manual-setup/cloudflare.mdx`) set the others, and the sidebar lists each runtime below "Manual Setup"
 
 ## LLM-Friendly MD Exports
 
 - Every page at `docs.sentry.io/<path>` has a `.md` export at `docs.sentry.io/<path>.md`
 - `scripts/generate-md-exports.mjs` generates these as a post-build step
-- Frontmatter metadata (title, description, URL) is emitted as a YAML frontmatter block in MD exports — pages missing descriptions lose LLM relevance signal
+- Frontmatter metadata (title, description, URL, last updated) is emitted as a YAML frontmatter block in MD exports — pages missing descriptions lose LLM relevance signal
 - MDX override templates live in `md-overrides/`
 - Architecture spec: `specs/llm-friendly-docs.md`
 
@@ -114,6 +114,7 @@ When writing requirements in `develop-docs/`:
 - Auto-generated from `public/doctree.json` by `scripts/generate-llms-txt.mjs`
 - Run `pnpm generate-llms-txt` to regenerate, or it runs automatically as part of `pnpm build`
 - Includes: product description, AI agent instructions, platform/section index, links to agent skills at `skills.sentry.dev`
+- The same script generates `/sitemap.md`, which lists every page with its description
 
 ## Sentry Product Skills (sentry-for-ai)
 

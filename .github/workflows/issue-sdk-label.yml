@@ -4,10 +4,14 @@ on:
   issues:
     types: [opened]
 
+permissions: {}
+
 jobs:
   add_labels:
     name: Add package label
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     if: ${{ !github.event.issue.pull_request }}
     steps:
       - name: Get SDK name from issue body
@@ -113,6 +117,8 @@ jobs:
       - name: Add package label if applicable
         # Note: We only add the label if the issue is still open
         if: steps.packageLabel.outputs.label != ''
-        uses: actions-ecosystem/action-add-labels@18f1af5e3544586314bbe15c0273249c770b2daf # v1
-        with:
-          labels: ${{ steps.packageLabel.outputs.label }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          LABEL: ${{ steps.packageLabel.outputs.label }}
+        run: gh issue edit "$ISSUE_URL" --add-label "$LABEL"
