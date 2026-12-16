@@ -17,16 +17,14 @@ keywords:
   ]
 ---
 
-<Include name="feature-available-open-beta-tracing.mdx" />
-
 The Claude Platform exports OpenTelemetry traces for Claude Managed Agents sessions and Messages API requests. Add Sentry as a destination in the Claude Console, and each agent turn, model request, and tool call shows up in [Agents](/product/agents/) in the same Sentry project as your errors and backend spans. You don't need to install a Sentry SDK or change any code.
 
-OpenTelemetry export on the Claude Platform is in beta, so span names and attributes can change. Console destinations work with the Claude API and Claude Platform on AWS. Requests sent through Amazon Bedrock or Google Cloud Vertex AI aren't traced this way. To trace those, use the Claude SDK instead (see [Trace Your Own Code](#trace-your-own-code)).
+Export works on the Claude API, Claude Platform on AWS, and Claude Models on Google Cloud (Anthropic managed). It doesn't cover Amazon Bedrock, Google Vertex AI, or Microsoft Foundry. To trace requests there, use the Anthropic SDK, which works on all of these platforms (see [Trace Your Own Code](#trace-your-own-code)). For more, see Anthropic's [OpenTelemetry overview](https://platform.claude.com/docs/en/manage-claude/opentelemetry).
 
 ## Prerequisites
 
 - A Sentry project for your agent
-- The admin role in a [Claude Console](https://platform.claude.com/) organization
+- The admin role in a [Claude Console](https://platform.claude.com/) organization. An API key, including an Admin API key, can only view and test destinations.
 
 ## Copy Your Sentry DSN
 
@@ -34,22 +32,23 @@ Go to [Project settings > Client Keys (DSN)](https://sentry.io/orgredirect/organ
 
 ## Add Sentry as a Destination
 
-In the [Claude Console](https://platform.claude.com/), open the **OpenTelemetry** settings page for your organization and click **Add destination**. One destination covers both Claude Managed Agents sessions and Messages API requests.
+In the Claude Console, open the [Add destination page](https://platform.claude.com/settings/opentelemetry/new?provider=sentry). It opens with **Sentry** selected as the **Provider**. One destination covers both Claude Managed Agents sessions and Messages API requests.
 
-- **Provider**: Select **Sentry**.
 - **DSN**: Paste the DSN that you copied.
-- **Content mode**: Select **Full content** to see prompts, responses, and tool input and output in Sentry. Select **Metadata only** to send only timing, status, and token counts.
-- **Set as organization default**: Select this for your first destination.
+- **Span content**: In the **Traces** section, select **Full content** to see prompts, responses, and tool input and output in Sentry. Select **Metadata only** to send only identifiers, timing, status, and token counts.
+- **Workspaces**: Select **All** for your first destination.
 
-![Add destination dialog in the Claude Console with Sentry selected as the provider =500x](./img/claude-platform-otel-console-sentry-destination.jpg)
+Click **Add destination** to save. The destination's page opens. Click **Send test** to check that Sentry receives the test span.
 
-To send a workspace's traces to a different Sentry project, add a destination to that workspace. A workspace destination replaces the organization default for that workspace.
+To send some workspaces to a different Sentry project, add a destination with that project's DSN, and set **Workspaces** to **Selected** or **All except** on each destination. The Claude Platform sends spans to every enabled destination that covers the workspace.
 
-See the [Claude Console docs](https://platform.claude.com/docs/en/manage-claude/opentelemetry#add-a-destination) for all destination options.
+To change a destination later, click it in the list on the [OpenTelemetry settings page](https://platform.claude.com/settings/opentelemetry). If the list has a **Workspace** filter, set it to **All** first.
+
+To add or change destinations without the Console, use the CLI signed in as an admin, an `org:admin` token for a service account with the admin role, or, on AWS or Google Cloud, your cloud credentials. See the [Claude Console docs](https://platform.claude.com/docs/en/manage-claude/opentelemetry/api#add-a-destination) for all destination options.
 
 ## Verify Your Setup
 
-Send a Messages API request with an API key from a workspace that uses the destination, or run a Claude Managed Agents session. After the first traces are sent, the **Delivery** column on the Claude Console OpenTelemetry settings page changes to **Healthy**.
+Send a Messages API request with an API key from a workspace that the destination covers, or run a Claude Managed Agents session. After the first traces are sent, the **Delivery** column on the Claude Console [OpenTelemetry settings page](https://platform.claude.com/settings/opentelemetry) changes to **Healthy**.
 
 Then open [**Explore > Agents**](https://sentry.io/orgredirect/organizations/:orgslug/explore/agents/) in Sentry. Your session or request shows up on the **Conversations**, **Traces**, and **LLM Calls** tabs. Select a conversation and open the **Timeline** tab to see each turn, model request, and tool call with its duration and token usage.
 
@@ -59,13 +58,13 @@ The Claude Platform puts the conversation on agent spans, and tool input and out
 
 ## Data and Privacy
 
-Prompts and responses are only sent to Sentry if you select **Full content** for the destination. Sentry stores what it receives under your project's retention and [data scrubbing](/security-legal-pii/scrubbing/) settings. Spans are billed the same way as other Sentry tracing data.
+Prompts and responses are only sent to Sentry if you set **Span content** to **Full content** for the destination. Organizations with a HIPAA or FERPA data-handling restriction with Anthropic export only metadata. Sentry stores what it receives under your project's retention and [data scrubbing](/security-legal-pii/scrubbing/) settings. Spans are billed the same way as other Sentry tracing data.
 
 ## Trace Your Own Code
 
-The Claude Platform export covers the requests that Claude handles. To also see your application code and the tools it runs for Claude in the same trace, instrument your app with the Claude SDK or a Sentry SDK:
+The Claude Platform export covers the requests that Claude handles. To also see your application code and the tools it runs for Claude in the same trace, instrument your app with the Anthropic SDK or a Sentry SDK:
 
-- [Trace the Claude TypeScript SDK with OpenTelemetry](https://sentry.io/cookbook/trace-claude-typescript-sdk-with-opentelemetry/)
-- [Trace the Claude Python SDK with OpenTelemetry](https://sentry.io/cookbook/trace-claude-python-sdk-with-opentelemetry/)
+- [Trace the Anthropic TypeScript SDK with OpenTelemetry](https://sentry.io/cookbook/trace-claude-typescript-sdk-with-opentelemetry/)
+- [Trace the Anthropic Python SDK with OpenTelemetry](https://sentry.io/cookbook/trace-claude-python-sdk-with-opentelemetry/)
 - [Sentry Anthropic integration for JavaScript](/platforms/javascript/guides/node/configuration/integrations/anthropic/)
 - [Sentry Anthropic integration for Python](/platforms/python/agent-tracing/anthropic/)
