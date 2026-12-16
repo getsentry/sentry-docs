@@ -35,10 +35,20 @@ Go to [Project settings > Client Keys (DSN)](https://sentry.io/orgredirect/organ
 In the Claude Console, open the [Add destination page](https://platform.claude.com/settings/opentelemetry/new?provider=sentry). It opens with **Sentry** selected as the **Provider**. One destination covers both Claude Managed Agents sessions and Messages API requests.
 
 - **DSN**: Paste the DSN that you copied.
-- **Span content**: In the **Traces** section, select **Full content** to see prompts, responses, and tool input and output in Sentry. Select **Metadata only** to send only identifiers, timing, status, and token counts.
 - **Workspaces**: Select **All** for your first destination.
+- **Span content**: In the **Traces** section, select **Full content** to see prompts, responses, and tool input and output in Sentry. The default is **Metadata only**, which sends only identifiers, timing, status, and token counts.
 
-Click **Add destination** to save. The destination's page opens. Click **Send test** to check that Sentry receives the test span.
+![Create OpenTelemetry destination page in the Claude Console, with Sentry as the provider and the Full content option for span content highlighted =700x](./img/claude-platform-otel-console-sentry-destination.jpg)
+
+<Alert level="warning">
+
+With **Full content**, the Claude Platform sends prompts, responses, and tool input and output to Sentry, including those of requests in a Message Batch. Check that this fits your organization's data policies first. See [Data and Privacy](#data-and-privacy).
+
+</Alert>
+
+Click **Add destination** to save. The destination's page opens. Click **Send test**, and check that an `anthropic.test` span shows up in [**Explore > Traces**](https://sentry.io/orgredirect/organizations/:orgslug/explore/traces/) in Sentry.
+
+![Sentry destination page in the Claude Console with the Send test button highlighted =700x](./img/claude-platform-otel-console-send-test.jpg)
 
 To send some workspaces to a different Sentry project, add a destination with that project's DSN, and set **Workspaces** to **Selected** or **All except** on each destination. The Claude Platform sends spans to every enabled destination that covers the workspace.
 
@@ -54,11 +64,11 @@ Then open [**Explore > Agents**](https://sentry.io/orgredirect/organizations/:or
 
 ![Sentry conversation timeline for a Claude Managed Agents session, showing model request and tool call spans =700x](./img/claude-platform-otel-conversation-timeline.jpg)
 
-The Claude Platform puts the conversation on agent spans, and tool input and output on tool spans. To read prompts and tool results, select a tool span or open the **Transcript** tab. Model request spans don't include prompts.
+The Claude Platform puts prompts and responses on the request span (`anthropic.messages.create`) for Messages API requests and on turn spans for Claude Managed Agents sessions. Tool input and output are on tool spans. Model request spans don't include prompts. To read a whole conversation, open the **Transcript** tab.
 
 ## Data and Privacy
 
-Prompts and responses are only sent to Sentry if you set **Span content** to **Full content** for the destination. Organizations with a HIPAA or FERPA data-handling restriction with Anthropic export only metadata. Sentry stores what it receives under your project's retention and [data scrubbing](/security-legal-pii/scrubbing/) settings. Spans are billed the same way as other Sentry tracing data.
+Prompts and responses are only sent to Sentry if you set **Span content** to **Full content** for the destination. The default is **Metadata only**. Organizations with a HIPAA or FERPA data-handling restriction with Anthropic export only metadata. Sentry stores what it receives under your project's retention and [data scrubbing](/security-legal-pii/scrubbing/) settings. Spans are billed the same way as other Sentry tracing data.
 
 ## Trace Your Own Code
 
