@@ -65,6 +65,26 @@ The SDK instruments different operations depending on where your code runs:
 | **Server** | API routes, Server Components, `getServerSideProps`, `use cache` functions and components |
 | **Edge** | Middleware, edge API routes |
 
+```tsx
+// All of these create spans automatically
+
+// Client: navigation creates a span
+<Link href="/dashboard">Dashboard</Link>
+
+// Server: API route creates a span
+export async function GET() {
+  return Response.json({ data });
+}
+
+// Server Component: creates a span
+export default async function Page() {
+  const data = await fetchData();
+  return <div>{data}</div>;
+}
+```
+
+For configuration options like timeouts, INP settings, and filtering spans, see <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/">Automatic Instrumentation</PlatformLink>.
+
 <Alert level="info" title="Go routes and Go proxy are not instrumented">
 
 Next.js 16.5 adds experimental Go route handlers and a Go proxy (`route.go` and `proxy.go`, enabled with `experimental.goRoutes`). This code doesn't run in a JavaScript runtime, so `@sentry/nextjs` can't capture its errors or create spans inside it. When you self-host, the SDK only records the request that Next.js forwards to the Go handler.
@@ -96,34 +116,18 @@ A `cache.get` span that hits links to the `cache.put` span of the request that f
 
 ### Pageloads of Cached Pages
 
+<AvailableSince version="11.11.0" />
+
+This applies only to the App Router.
+
 When Next.js serves a document from its cache, such as an ISR page or a Cache Components shell, the pageload span gets a `page.server_rendering.type` attribute:
 
 - `static`: The whole page came from the cache. The pageload starts its own trace. If the request that rendered the page was sampled, the pageload links to it with `sentry.link.type: cache_origin`.
 - `partially_static`: Only the shell came from the cache, and the rest was rendered for this request. The pageload continues that request's trace and links to the shell's render the same way.
 
-If the attribute isn't set, the page was rendered for this request.
+The <PlatformLink to="/configuration/build/#deterministicPrerenders">`deterministicPrerenders`</PlatformLink> build option turns off these links.
 
-The attribute is set when the span starts, so you can search for it like any other span attribute.
-
-```tsx
-// All of these create spans automatically
-
-// Client: navigation creates a span
-<Link href="/dashboard">Dashboard</Link>
-
-// Server: API route creates a span
-export async function GET() {
-  return Response.json({ data });
-}
-
-// Server Component: creates a span
-export default async function Page() {
-  const data = await fetchData();
-  return <div>{data}</div>;
-}
-```
-
-For configuration options like timeouts, INP settings, and filtering spans, see <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/">Automatic Instrumentation</PlatformLink>.
+Pages and shells prerendered by `next build` don't get the attribute until Next.js revalidates them, because the SDK doesn't run during the build.
 
 ## Server Actions
 
