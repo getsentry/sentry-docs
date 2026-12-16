@@ -225,7 +225,7 @@ scheduleWithCheckIn.scheduleJob(
 
 ### BullMQ
 
-Requires the next SDK release after `11.12.0`, and `bullmq` version `5.16.0` to `6.x`.
+Requires the next SDK release after `11.27.0`, and `bullmq` version `5.16.0` to `6.x`.
 
 Add `bullmqJobSchedulerIntegration` to send check-ins for every job a BullMQ `Worker` runs from a [job scheduler](https://docs.bullmq.io/guide/job-schedulers). Every worker in your app is monitored, without changes to your worker code:
 
@@ -234,7 +234,7 @@ Sentry.init({
   dsn: "___PUBLIC_DSN___",
   integrations: [
     Sentry.bullmqJobSchedulerIntegration({
-      excludeJobSchedulers: ["cache-warmup", /^tmp-/], // Optional.
+      excludeJobs: ["cache-warmup", /^tmp-/], // Optional.
     }),
   ],
 });
@@ -271,15 +271,21 @@ const nextConfig = {
 
 </PlatformSection>
 
-The monitor slug is the queue name and the job scheduler ID joined by `-`, like `reports-daily-report` in this example, and the scheduler's `pattern` or `every` is sent as the monitor schedule. Each monitored job scheduler creates its own monitor, and each monitor is billed. Jobs that weren't created by a job scheduler aren't monitored. `excludeJobSchedulers` skips job schedulers whose ID matches a string exactly or a regular expression.
+The monitor slug is the queue name and the job scheduler ID joined by `-`, like `reports-daily-report` in this example. Sentry keeps the slug's first 50 characters, lowercases them, and drops characters other than letters, numbers, `-` and `_`. Each monitored job scheduler creates its own monitor, and each monitor is billed. Jobs that weren't created by a job scheduler aren't monitored. `excludeJobs` skips job schedulers whose ID matches a string exactly or a regular expression.
 
-Patterns use the scheduler's `tz` time zone, or the server's time zone without one. On BullMQ 5, `utc: true` sends UTC. A job that BullMQ retries shows as one check-in, which fails only if the last attempt fails.
+Each check-in sends the scheduler's `pattern` or `every` as the monitor schedule. Patterns also send the scheduler's `tz` time zone, or the server's time zone without one. On BullMQ 5, `utc: true` sends UTC. A fixed seconds field, like the `30` in `30 0 9 * * *`, is dropped. Other seconds fields, like `*/10`, aren't monitored.
 
-These aren't monitored:
+The schedule and time zone in each check-in overwrite the ones set on the monitor in Sentry. To change them, change the job scheduler. The SDK doesn't send a check-in margin or max runtime, so the values set in Sentry stay.
 
-- Schedules Sentry can't express, like an `every` interval that isn't a whole number of minutes or a pattern that runs every few seconds
+A job that BullMQ retries shows as one check-in, which fails only if the last attempt fails.
+
+These aren't monitored. With `debug: true`, the SDK logs the reason:
+
+- An `every` interval that isn't a whole number of minutes, like 30 seconds
+- Patterns Sentry can't express, like one that runs every few seconds
 - Time zones given as an offset like `UTC+5` rather than an IANA name like `Europe/Vienna`
-- Schedulers with a `limit` or `endDate`
+- Schedulers with a `limit` or `endDate`, because Sentry would report every run after the last one as missed
+- Two schedulers whose slugs end up the same in Sentry, like `Nightly-Sync` and `nightly-sync`
 - On BullMQ 5, patterns with an `nthDayOfWeek` and anything but a single day of the week
 - Patterns on a worker with a custom `repeatStrategy`
 - Repeatable jobs added with `queue.add` and the `repeat` option
