@@ -1522,6 +1522,18 @@ const userDocsRedirects = [
     source: '/organization/integrations/beepo/',
     destination: '/integrations/third-party-integrations/',
   },
+  {
+    source: '/organization/integrations/oblique/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/oblique-eu/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/devintern/',
+    destination: '/integrations/third-party-integrations/',
+  },
   // DOCS-2426: WorkOS is an SSO provider; no dedicated page exists
   {
     source: '/organization/integrations/workos/',
@@ -1839,6 +1851,18 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/beepo/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/oblique/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/oblique-eu/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/devintern/',
     destination: '/integrations/third-party-integrations/',
   },
   {
