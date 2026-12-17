@@ -73,20 +73,30 @@ Pick your AI stack. Each page has install and verify details.
 
 ## Tracking Conversations
 
-[Conversations](/product/agents/conversations/) groups multi-turn AI activity into a single replay of messages and tool calls. Use `set_conversation_id()` so every AI span in a chat session shares the same `gen_ai.conversation.id`.
+[Conversations](/product/agents/conversations/) groups multi-turn AI activity into a single replay of messages and tool calls. Every AI span in a chat session needs the same `gen_ai.conversation.id` attribute.
 
 Integrations don't create a conversation ID on their own. Two of them pass one through when your code already supplies it:
 
 - **OpenAI:** the ID of an [OpenAI conversation](https://platform.openai.com/docs/guides/conversation-state), passed as the `conversation` argument of `responses.create()`. Chat Completions calls never get a conversation ID.
 - **OpenAI Agents SDK:** the `conversation_id` argument of `Runner.run()`.
 
-For everything else, set the ID yourself at the start of **every request or operation that makes AI calls**, before those calls run. Reuse the same session ID across messages in the chat. If your app has no chat session, such as an endpoint that answers one prompt per request, skip the conversation ID: there's nothing to group, and the AI spans still show up in traces and the [Agents Dashboard](/product/agents/dashboards/). The ID is applied to AI-related spans on the current scope. Call `Scope.remove_conversation_id()` to unset it. For ID format recommendations and limitations, see [Choosing a Conversation ID](/product/agents/conversations/#choosing-a-conversation-id).
+For everything else, set the ID yourself, reusing your app's session ID across messages in the chat. If your app has no chat session, such as an endpoint that answers one prompt per request, skip the conversation ID: there's nothing to group, and the AI spans still show up in traces and the [Agents Dashboard](/product/agents/dashboards/). For ID format recommendations and limitations, see [Choosing a Conversation ID](/product/agents/conversations/#choosing-a-conversation-id).
+
+Set it **as an attribute** on each agent, chat, and tool span of the conversation. On spans you create yourself (see <PlatformLink to="/agent-tracing/manual-instrumentation/">manual instrumentation</PlatformLink>), set the attribute directly. In SDK 2.x, use `span.set_data()` instead:
+
+```python
+span.set_attribute("gen_ai.conversation.id", "conv_abc123")
+```
+
+For spans that integrations create, call `set_conversation_id()` before the AI calls run:
 
 ```python
 import sentry_sdk.ai
 
 sentry_sdk.ai.set_conversation_id("conv_abc123")
 ```
+
+`set_conversation_id()` stores the ID on the current scope, not on a conversation. Every AI span that finishes on that scope gets the ID until you call `Scope.remove_conversation_id()`. If one request or job handles more than one conversation, set the attribute on each span instead.
 
 ### Identifying Users in Conversations
 
