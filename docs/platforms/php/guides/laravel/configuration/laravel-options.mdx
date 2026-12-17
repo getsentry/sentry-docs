@@ -198,3 +198,25 @@ These settings have no effect if `SENTRY_TRACES_SAMPLE_RATE` is set to `0.0` or 
 ```
 
 The `gen_ai` option is the master switch for <PlatformLink to="/agent-tracing/">Agent Tracing</PlatformLink>. The more specific `gen_ai_*` options let you disable individual AI span types while keeping the rest of AI tracing enabled.
+
+## Coding Agent Setup Hint
+
+When a coding agent, such as Claude Code, Codex, Cursor, or Gemini CLI, runs an Artisan command in an app where it just added `sentry/sentry-laravel`, and tracing or logs are off, the SDK writes one line to stderr at the end of the command. The line says what Sentry won't receive and points to `SETUP_CHECKLIST.md`, a setup checklist that ships with the package. If no DSN is set, the line also says that the run sends nothing to Sentry.
+
+The hint doesn't show for people running commands, in CI (when `CI` is set), during web requests, or in apps where Sentry was set up earlier.
+
+### `agent_setup_complete`
+
+Set this option to `true` once the setup has been checked against the checklist. The SDK then stops showing the hint:
+
+```php {filename:config/sentry.php}
+'agent_setup_complete' => true,
+```
+
+### Turning the Hint Off
+
+To hide the hint without changing your config, set the `SENTRY_AGENT_HINTS` environment variable to `0`:
+
+```bash
+export SENTRY_AGENT_HINTS=0
+```
