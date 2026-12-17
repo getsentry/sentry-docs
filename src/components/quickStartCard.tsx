@@ -1,3 +1,4 @@
+import {ChevronDownIcon} from '@radix-ui/react-icons';
 import {Fragment, type ReactNode} from 'react';
 
 const ROW_LABELS = {
@@ -82,13 +83,23 @@ function SummaryCard({
   title: string;
 }) {
   return (
-    <section className="my-5 overflow-hidden rounded-xl border border-[var(--gray-6)] bg-[var(--gray-2)] text-sm shadow-sm">
-      <header className="border-b border-[var(--gray-6)] border-l-4 border-l-[var(--accent-purple)] bg-[var(--gray-3)] px-4 py-3">
-        <h2 className="!m-0 !text-lg">{title}</h2>
-        <p className="!mb-0 !mt-1">{summary}</p>
-      </header>
+    <details
+      open
+      className="group my-5 overflow-hidden rounded-xl border border-[var(--gray-6)] bg-[var(--gray-2)] text-sm shadow-sm"
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-3 border-l-4 border-l-[var(--accent-purple)] bg-[var(--gray-3)] px-4 py-3 group-open:pb-0 [&::-webkit-details-marker]:hidden">
+        <h2 className="!m-0 min-w-0 flex-1 !text-lg">{title}</h2>
+        <ChevronDownIcon
+          aria-hidden
+          className="h-5 w-5 shrink-0 -rotate-90 transition-transform group-open:rotate-0"
+        />
+      </summary>
+      {/* Outside <summary> so Markdown exports keep the title and summary as separate blocks. */}
+      <p className="!m-0 border-b border-l-4 border-[var(--gray-6)] border-l-[var(--accent-purple)] bg-[var(--gray-3)] px-4 pb-3 pt-1">
+        {summary}
+      </p>
       <div className="divide-y divide-[var(--gray-6)]">{children}</div>
-    </section>
+    </details>
   );
 }
 
