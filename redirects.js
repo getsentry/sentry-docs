@@ -2343,6 +2343,10 @@ const userDocsRedirects = [
     destination: '/platforms/apple/integrations/:integration/',
   },
   {
+    source: '/platforms/android/configuration/app-not-respond/',
+    destination: '/platforms/android/responsiveness/fatal-anrs/',
+  },
+  {
     source: '/platforms/apple/configuration/metric-kit/',
     destination: '/platforms/apple/metric-kit/',
   },
