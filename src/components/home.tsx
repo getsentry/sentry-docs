@@ -173,8 +173,8 @@ export function Home() {
             />
             <QuickLink
               href="/integrations/coding-agents/cursor/"
-              title="Cursor"
-              desc="Launch Cursor Cloud Agents from Seer."
+              title="Grok Build Cloud Agent"
+              desc="Hand off fixes from Seer."
               icon={<Cursor width={20} height={20} aria-hidden />}
             />
           </div>
