@@ -9,8 +9,8 @@ spec_depends_on:
     version: ">=1.0.0"
 spec_changelog:
   - version: 0.21.0
-    date: 2026-12-14
-    summary: Give data that identifies a person only on some platforms a per-platform default instead of a `dataCollection` option. Define the default for the server name.
+    date: 2026-12-17
+    summary: Add `hostName` to control sending the host name as the server name. It defaults to `true` for server apps and to `false` on a user's device.
   - version: 0.20.0
     date: 2026-12-07
     summary: Require SDKs to list new options in their changelog. Allow SDKs to export a helper type that makes every option required, including the fields of nested options.
@@ -151,7 +151,7 @@ For the canonical list of terms used to detect sensitive values at collection ti
 
 ### Configuration Requirements
 
-All data-collection options reside under a single top-level key: `dataCollection`. Each option has a fixed default and is independent of all other options. Users **MAY** supply only the options they want to override; the SDK **MUST** apply the documented defaults for any omitted fields.
+All data-collection options reside under a single top-level key: `dataCollection`. Each option has a fixed default and is independent of all other options. The default of [`hostName`](#host-name) depends on where the app runs. Users **MAY** supply only the options they want to override; the SDK **MUST** apply the documented defaults for any omitted fields.
 
 SDKs **MUST** support at least the `userInfo` option, key-value collection modes, HTTP header collection, body type collection, and Boolean option types defined in [Option Types](#option-types). SDKs **MAY** omit body types that do not apply to their platform (e.g., a client-only SDK **MAY** omit `"incomingRequest"` and `"outgoingResponse"` from the `httpBodies` array).
 
@@ -163,7 +163,7 @@ SDKs **MUST** support at least the `userInfo` option, key-value collection modes
 
 The three sensitivity levels determine whether data is collected by default:
 
-- **Technical Context Data**: SDKs **SHOULD** collect this data automatically. This level is not gated by any `dataCollection` option. For data that can identify a person on some platforms, see [Data Without a `dataCollection` Option](#data-without-a-datacollection-option).
+- **Technical Context Data**: SDKs **SHOULD** collect technical context data automatically. If a technical category can contain user content or identify a user, it **MAY** have a `dataCollection` option.
 - **PII Data**: SDKs **SHOULD** automatically populate user identity fields (`user.*`) by default. Users can set the `userInfo` option to `false` to opt out. See [`dataCollection` Options](#datacollection-options).
 - **Sensitive Data**: SDKs **MUST** never send sensitive values through automatic instrumentation. Values for keys matching the denylist **MUST** be replaced with `"[Filtered]"`; key names are always retained. Users can use `beforeSend` (or equivalent) to remove or redact keys if needed. See [Sensitive Denylist](#sensitive-denylist).
 
@@ -175,7 +175,7 @@ SDK documentation **MUST** document the default value and behavior of each `data
 
 ### Detecting New Options
 
-By default, `dataCollection` collects everything, including options that a later SDK version adds.
+By default, `dataCollection` collects everything, including options that a later SDK version adds. The exception is [`hostName`](#host-name), which is off by default for apps that run on a user's device.
 
 Users have two ways to detect a new option:
 
@@ -421,24 +421,24 @@ A user ID that the user sets, for example with `Sentry.setUser()`, always takes 
 
 </SpecSection>
 
-<SpecSection id="data-without-a-data-collection-option" status="candidate" since="0.21.0">
+<SpecSection id="host-name" status="candidate" since="0.21.0">
 
-### Data Without a `dataCollection` Option
+### Host Name
 
-For data that describes infrastructure on one platform and identifies a person on another, the SDK **SHOULD** set a default per platform instead of adding a `dataCollection` option. The SDK **MAY** offer a top-level option to change the default.
+SDKs can send the machine's host name as [`server_name`](/sdk/foundations/envelopes/event-payloads/#optional-attributes) on events, and as `server.address` on [logs](/sdk/telemetry/logs/#backend-sdk-attributes) and [metrics](/sdk/telemetry/metrics/#backend-sdk-attributes). On a server, the host name describes infrastructure. On a user's device, it often contains the owner's name, for example `Janes-MacBook-Pro.local`, so it can identify a person.
 
-#### Server Name
+SDKs that send the host name **MUST** gate it with `hostName` on events, logs, and metrics. When `hostName` is `false`, the SDK **MUST NOT** send the host name. An SDK that never reads the host name **MAY** leave the option out.
 
-- When the SDK, package, or build target in use only supports apps on a user's device, such as mobile, desktop, or browser apps, the SDK **SHOULD NOT** send the host name by default. An SDK that supports both server apps and apps on a user's device **MAY** check at run time whether it runs on a user's device, and leave the host name out by default if it does.
-- Otherwise, an SDK that supports server apps **SHOULD** send the host name by default, as the event [`server_name`](/sdk/foundations/envelopes/event-payloads/#optional-attributes).
+The default depends on where the app runs. `hostName` **SHOULD** default to `true` for server apps, and to `false` for apps that run on a user's device: mobile, desktop, and browser apps. That makes the default `false` for an SDK, package, or build target that only supports apps on a user's device. An SDK that can't tell whether it runs on a server or on a user's device, such as a Java SDK on the JVM, **SHOULD** default to `true`.
 
-`dataCollection` options **MUST NOT** gate the server name.
+`hostName` only gates the name that the SDK reads from the machine:
 
-The SDK **MAY** offer a top-level Boolean option to turn the host name on or off. The SDK **SHOULD** name the option `attachServerName`, in the platform's casing, and use the default above. SDKs that already ship an option with another name **MAY** keep it. The default and the option cover `server_name` on events and `server.address` on [logs](/sdk/telemetry/logs/#backend-sdk-attributes) and [metrics](/sdk/telemetry/metrics/#backend-sdk-attributes).
+- A server name that the user sets **MUST** be sent whatever the value of `hostName`. A name from an environment variable, such as `SENTRY_NAME`, counts as set by the user. See [User-Set Data and Scrubbing](#user-set-data-and-scrubbing).
+- A name that the SDK takes from the user's deployment configuration, such as the configured name of a serverless function, is not the machine's host name, and `hostName` doesn't cover it.
 
-The option controls only the host name the SDK reads from the machine. Whatever the option says, the SDK **MUST** attach a server name the user sets, through the `serverName` option or a setting such as the `SENTRY_NAME` environment variable. The option also doesn't cover names the SDK takes from the user's deployment configuration.
+SDKs that have a top-level option for the host name, such as `attachServerName` or `includeServerName`, **MUST** move it to `hostName`. They **MAY** keep the top-level option as a deprecated alias. If the user sets both, `hostName` wins. Setting the alias doesn't count as setting a `dataCollection` option under [Migration in SDKs](#migration-in-sdks).
 
-An SDK that sent the host name only when `sendDefaultPii` was on **MUST** keep that gate while the user sets no `dataCollection` option, as [Migration in SDKs](#migration-in-sdks) requires. Once the user sets one, only the platform default and the option decide. Where the default is off, the SDK **MAY** stop sending the host name right away, even when `sendDefaultPii` is on and the user sets no `dataCollection` option. SDK documentation **SHOULD** tell users who move from `sendDefaultPii: false` to turn the option off if they want to keep the host name out.
+SDKs that sent the host name only when `sendDefaultPii` was on follow [Migration in SDKs](#migration-in-sdks). Where `hostName` defaults to `false`, these SDKs **MAY** leave the host name out even when `sendDefaultPii` is on and the user sets no `dataCollection` option.
 
 </SpecSection>
 
@@ -748,6 +748,7 @@ init({
     databaseQueryData?: boolean,                   // default: true
     queues?: boolean,                              // default: true
     filePaths?: boolean,                           // default: true
+    hostName?: boolean,                            // default: true for server apps, false on a user's device
     stackFrameVariables?: boolean | KeyValueCollectionBehavior, // default: true
     frameContextLines?: integer,                   // default: 5 (see boolean fallback below)
   },
@@ -767,6 +768,7 @@ init({
 | `databaseQueryData` | Boolean | `true` | 0.6.0 | Include data that's associated with database queries. This controls collection of bound query parameters, data payloads for write operations, and returned result data.<br /><br />Sanitized or parameterized DB statements (`db.query.text`) are **not** controlled by this property. Structural metadata such as the database system, query summary, operation name, or the table being acted upon is also **always** collected. |
 | `queues` | Boolean | `true` | 0.7.0 | Include arguments passed to tasks within queues. |
 | `filePaths` | Boolean | `true` | 0.13.0 | Include file and directory paths collected automatically by file-system instrumentation, such as paths passed to file read, write, move, copy, or delete operations. This option does **not** control source-code locations in stack frames, profile frames, or debug images, and it does **not** gate attachment names or paths explicitly supplied by the user. |
+| `hostName` | Boolean | `true` for server apps, `false` for apps on a user's device | 0.21.0 | Send the machine's host name as `server_name` on events and as `server.address` on logs and metrics. Does **not** gate a server name that the user sets, which is always sent. See [Host Name](#host-name). |
 | `stackFrameVariables` | Boolean or key-value collection | `true` | 0.1.0 | Include local variable values captured within stack frames. Accepts a Boolean (`true` collects all variables, `false` collects none) or a `KeyValueCollectionBehavior` to filter which variables are sent by name (see [Filtering Stack Frame Variables](#filtering-stack-frame-variables)). Key-value collection added in 0.9.0. |
 | `frameContextLines` | Integer (`Boolean` fallback) | `5` (`true`) | 0.1.0 | Number of source code lines to include above and below each stack frame. <br/> **`Boolean` fallback:** Not all platforms support integer configuration values. SDKs **MAY** accept a boolean, where `true` is equivalent to the platform default (typically `5`) and `false` is equivalent to `0` (no context lines). SDKs **SHOULD** prefer accepting an integer when their platform supports it. |
 
