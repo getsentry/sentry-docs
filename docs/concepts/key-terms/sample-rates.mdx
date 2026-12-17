@@ -33,40 +33,39 @@ There are two ways to increase confidence in your data:
 
 #### How Sentry Calculates Confidence
 
-For each point on a chart, Sentry calculates a margin of error, a range around the estimate that the real value falls in 95% of the time. If the margin of error is more than half the estimate, the point is low confidence.
+For each point on a chart, Sentry calculates a margin of error, a range around the estimate that the real value falls in 95% of the time. If the margin of error is more than half the estimate, the point is low confidence. If almost all of a chart is low confidence, Explore also adds a **Low confidence** badge next to the chart's title.
 
 Each sample has a weight `w`, which is 1 divided by its sample rate. A span sampled at 10% has a weight of 10, because it stands in for 10 spans. How Sentry turns weights into a range depends on the aggregate.
 
 **Counts and sums** (`count`, `sum`)
 
-Sentry uses the Horvitz-Thompson estimator, a standard method for measuring the error of totals built from weighted samples:
+Sentry uses the Horvitz-Thompson estimator, a standard method for measuring the margin of error of totals built from weighted samples:
 
 ```
-count error = 1.96 × √( Σ (w² − w) )
-sum error   = 1.96 × √( Σ x² × (w² − w) )
+count margin of error = 1.96 × √( Σ (w² − w) )
+sum margin of error   = 1.96 × √( Σ x² × (w² − w) )
 ```
 
 `Σ` adds the term up across every matching sample, `x` is the sample's value (such as its duration), and 1.96 sets the 95% range. At a 100% sample rate, `w² − w` is 0, so data that isn't sampled is always high confidence.
 
-For example, say one point on a chart matches 10 spans, each sampled at 10%. Sentry estimates 100 spans, with a margin of error of about ±59. That means the real count is very likely between 41 and 159. That range is too wide to rely on, so the point is **low confidence**.
+For example, say one point on a chart matches 10 spans, each sampled at 10%. Sentry estimates 100 spans, with a margin of error of about ±59. That means the real count is very likely between 41 and 159. That range is too wide to rely on, so the point is **low confidence**. Here's the math:
 
 - Estimated count: 10 × 10 = 100
-- Error: 1.96 × √(10 × (10² − 10)) = 1.96 × √900 ≈ 59
-- 59 is 59% of 100, so the point is **low confidence**.
+- Margin of error: 1.96 × √(10 × (10² − 10)) = 1.96 × √900 ≈ 59
 
-With 100 matching spans at the same rate, Sentry estimates 1,000 spans, ±186, so the real count is very likely between 814 and 1,186. That's high confidence. The range is purposefully wide to have a 95% chance of capturing the real value.
+With 100 matching spans at the same rate, Sentry estimates 1,000 spans, ±186, so the real count is very likely between 814 and 1,186. Because ±186 is less than half of 1,000, that's **high confidence**. The range is purposefully wide to have a 95% chance of capturing the real value.
 
 **Averages** (`avg`)
 
 An average is a sum divided by a count, so Sentry combines the two ranges above, pairing them the way that gives the widest result:
 
 ```
-upper = (sum + sum error) / (count − count error)
-lower = (sum − sum error) / (count + count error)
-error = (upper − lower) / 2
+upper = (sum + sum margin) / (count − count margin)
+lower = (sum − sum margin) / (count + count margin)
+margin of error = (upper − lower) / 2
 ```
 
-Here, the sum and count errors use 2.24 instead of 1.96 (a 97.5% range), so the combined range still covers 95%.
+Here, the sum and count margins of error use 2.24 instead of 1.96 (a 97.5% range), so the combined range still covers 95%.
 
 **Percentiles** (`p50`, `p75`, `p90`, `p95`, `p99`)
 
@@ -77,11 +76,11 @@ lowest rank  = n × p − 1.96 × √( n × p × (1 − p) )
 highest rank = n × p + 1 + 1.96 × √( n × p × (1 − p) )
 ```
 
-`n` is the number of samples and `p` is the percentile, such as 0.95 for `p95`. The error is the largest gap between the estimate and the values at those ranks. For example, for `p95` with 100 samples, Sentry compares the estimate to the values at about the 91st and 100th ranked samples.
+`n` is the number of samples and `p` is the percentile, such as 0.95 for `p95`. The margin of error is the largest gap between the estimate and the values at those ranks. For example, for `p95` with 100 samples, Sentry compares the estimate to the values at about the 91st and 100th ranked samples.
 
 This method is rougher than the math for counts and sums, so percentiles need more data. A percentile from 50 or fewer samples is always low confidence.
 
-**Aggregates without a confidence calculation** (`count_unique`, `min`, `max`)
+**Aggregates without a confidence calculation** (`count_unique`, `min`, `max`, `p100`)
 
 These can't be reliably estimated from a sample. For example, the single largest value might not be in your sample at all, which changes `max` completely. Sentry doesn't [extrapolate](/concepts/key-terms/extrapolation/#what-can-be-extrapolated) them, so any sampled data is automatically marked as low confidence under these aggregates.
 
