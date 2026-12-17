@@ -50,6 +50,10 @@ const outputFileTracingExcludes = process.env.NEXT_PUBLIC_DEVELOPER_DOCS
         'node_modules/rollup/dist',
         'public/og-images/**/*',
       ],
+      // Only prerendered combinations are served (dynamicParams = false), so the
+      // function never reads docs/ at runtime. Tracing it in pushed the bundle
+      // past Vercel's 250MB limit.
+      '/api/platform-content/**': ['docs/**/*', 'public/og-images/**/*'],
       'sitemap.xml': [
         'public/mdx-images/**/*',
         'public/og-images/**/*',

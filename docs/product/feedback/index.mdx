@@ -1,8 +1,8 @@
 ---
-title: Feedback
+title: User and Agent Feedback
 sidebar_order: 110
 sidebar_section: detect
-description: Learn how you can view and triage feedback submissions.
+description: Learn how you can view and triage feedback from your users and from AI agents that use your MCP server.
 og_image: /og-images/product-user-feedback.png
 ---
 
@@ -10,11 +10,13 @@ Sentry automatically detects errors thrown by your application, such as performa
 
 That's where Sentry's User Feedback Widget and Crash-Report Modal features come in. Setting up one or both lets you collect feedback from your end-users when they run into bugs in your application. Sentry then links that feedback to available rich debugging context, including errors, replays, and tags such as URL, allowing you to get to the root of the problem faster.
 
+If you run an MCP server, the [Agent Feedback MCP Tool](#agent-feedback-mcp-tool) lets AI agents report the problems they run into with your tools, and their reports land in the same place.
+
 For example, using [Session Replay](/product/session-replay/) with the User Feedback Widget could save you time, helping you quickly understand the context of the user problem by seeing exactly what they experienced before submitting their feedback.
 
 ## User Feedback Widget
 
-The User Feedback Widget is an out-of-the-box, persistent widget you can add anywhere on your web application. It allows users to submit feedback quickly and easily any time they encounter something that isn't working as expected. Learn more about how to install and customize it [here](/product/user-feedback/setup/) and recommended best practices [here](/product/sentry-basics/user-feedback-basics/).
+The User Feedback Widget is an out-of-the-box, persistent widget you can add anywhere on your web application. It allows users to submit feedback quickly and easily any time they encounter something that isn't working as expected. Learn more about how to install and customize it [here](/product/feedback/setup/) and recommended best practices [here](/product/sentry-basics/user-feedback-basics/).
 
 ![User Feedback widget.](./img/user-feedback-widget.png)
 
@@ -41,13 +43,21 @@ Feedback collected via the Crash-Report Modal will have the following informatio
 - URL of the page the user was on when they submitted the feedback
 - Tags
 
-## User Feedback API
+## Agent Feedback MCP Tool
 
-We also provide an API to send user feedback programmatically. This allows you to connect your own user interface to Sentry. For more details, see the [set up guide](/product/user-feedback/setup/#supported-sdks-for-user-feedback-api).
+If you run an MCP server, AI agents are users too, and they get stuck on your tools just like people do. The `@sentry/mcp` package adds a `submit_feedback` tool to your server so agents can report a missing tool, a tool that failed, a confusing tool, or an idea.
+
+Each report shows up in Sentry as feedback, tagged with `feedback.kind`, `feedback.impact`, and `feedback.tool`, and linked to the trace of the tool call. The package scrubs tokens and email addresses from each report before sending it.
+
+Agents rarely go looking for a feedback tool on their own, so the package also adds a short hint to errors from your other tools that points the agent at `submit_feedback`. It skips errors that aren't yours to fix, such as upstream 4xx responses and invalid params. For setup and options, see Agent Feedback for [Node.js](/platforms/javascript/guides/node/mcp-monitoring/agent-feedback/) or [Cloudflare](/platforms/javascript/guides/cloudflare/mcp-monitoring/agent-feedback/).
+
+## Feedback API
+
+We also provide an API to send feedback programmatically. This allows you to connect your own user interface to Sentry. For more details, see the [set up guide](/product/feedback/setup/#supported-sdks-for-feedback-api).
 
 ## Where to View Feedback
 
-Whether you choose to collect user feedback via the Feedback Widget, the Crash-Report Modal, or both, you'll be able to view it from the **Feedback** page. The page is chronologically-organized with the most recent, unresolved feedback at the top. You can click on individual feedback to see more details all in one view, similar to your e-mail inbox. The right-hand side shows the **Feedback Details** view, which includes the user's description and any available debugging context.
+Whether you collect feedback via the Feedback Widget, the Crash-Report Modal, the Agent Feedback MCP tool, or a mix, you'll be able to view it from the **Feedback** page. The page is chronologically-organized with the most recent, unresolved feedback at the top. You can click on individual feedback to see more details all in one view, similar to your e-mail inbox. The right-hand side shows the **Feedback Details** view, which includes the description and any available debugging context.
 
 You can narrow down the results in the feedback list by using the project, environment, and date range filters.
 
@@ -91,7 +101,7 @@ You can search by feedbacks using the search box. It can, for example, allow you
 
 Example search: `url:*/payments/*`
 
-For a list of search fields, refer to the [search documentation](/concepts/search/searchable-properties/user-feedback/).
+For a list of search fields, refer to the [search documentation](/concepts/search/searchable-properties/feedback/).
 
 ## Spam Detection for Feedback
 

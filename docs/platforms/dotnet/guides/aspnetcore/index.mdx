@@ -31,7 +31,7 @@ This guide also enables **Tracing**.
 
 The simplest way to initialize Sentry in ASP.NET Core is by using the `UseSentry` extension method from the `Sentry.AspNetCore` package in conjunction with the [framework configuration system](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/configuration/).
 
-`Sentry.AspNetCore` requires .NET 8 or later. Call `UseSentry` with your DSN and the options you want. For .NET 6 or 7, use `Sentry.AspNetCore` 4.x.
+`Sentry.AspNetCore` requires .NET 8 or later. Call `UseSentry` with your DSN and the options you want. For .NET 6 or 7, use `Sentry.AspNetCore` 4.x. For `Sentry.AspNetCore` versions before 6.13.0, call `builder.WebHost.UseSentry` instead.
 
 The snippet also turns on:
 
@@ -42,7 +42,7 @@ Don't need a feature? Remove its options from the snippet.
 
 ```csharp {tabTitle:WebApplication} {mdExpandTabs}
 var builder = WebApplication.CreateBuilder(args);
-builder.WebHost.UseSentry(options =>
+builder.UseSentry(options =>
 {
     options.Dsn = "___PUBLIC_DSN___";
     options.EnableLogs = true;
@@ -145,7 +145,7 @@ Finally, any settings that can be configured via `appsettings.json` or environme
 ```
 
 ```fsharp
-.UseSentry (fun options ->
+.UseSentry (fun (options: Sentry.AspNetCore.SentryAspNetCoreOptions) ->
     options.SendDefaultPii <- true // Adds request URL and headers, IP and name for users, etc.
     // Enables Tracing.
     // Set to 1.0 to capture 100% of spans for tracing.
@@ -213,7 +213,7 @@ member this.ConfigureServices(services: IServiceCollection) =
 var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
-builder.WebHost.UseSentry();
+builder.UseSentry();
 ```
 
 If the app has to clear the providers after `UseSentry`, call `builder.Logging.AddSentry()` after `ClearProviders()`. It adds Sentry's providers back, with the options of `UseSentry`. Leave it out if NLog, Serilog, or log4net already sends your `ILogger` entries to Sentry, because each entry would then arrive twice.
