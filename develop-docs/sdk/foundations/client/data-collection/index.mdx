@@ -151,7 +151,7 @@ For the canonical list of terms used to detect sensitive values at collection ti
 
 ### Configuration Requirements
 
-All data-collection options reside under a single top-level key: `dataCollection`. Each option has a fixed default and is independent of all other options. The default of [`hostName`](#host-name) depends on where the app runs. Users **MAY** supply only the options they want to override; the SDK **MUST** apply the documented defaults for any omitted fields.
+All data-collection options reside under a single top-level key: `dataCollection`. Each option has a fixed default and is independent of all other options. The one exception is [`hostName`](#host-name), whose default depends on where the app runs. Users **MAY** supply only the options they want to override; the SDK **MUST** apply the documented defaults for any omitted fields.
 
 SDKs **MUST** support at least the `userInfo` option, key-value collection modes, HTTP header collection, body type collection, and Boolean option types defined in [Option Types](#option-types). SDKs **MAY** omit body types that do not apply to their platform (e.g., a client-only SDK **MAY** omit `"incomingRequest"` and `"outgoingResponse"` from the `httpBodies` array).
 
@@ -427,18 +427,18 @@ A user ID that the user sets, for example with `Sentry.setUser()`, always takes 
 
 SDKs can send the machine's host name as [`server_name`](/sdk/foundations/envelopes/event-payloads/#optional-attributes) on events, and as `server.address` on [logs](/sdk/telemetry/logs/#backend-sdk-attributes) and [metrics](/sdk/telemetry/metrics/#backend-sdk-attributes). On a server, the host name describes infrastructure. On a user's device, it often contains the owner's name, for example `Janes-MacBook-Pro.local`, so it can identify a person.
 
-SDKs that send the host name **MUST** gate it with `hostName` on events, logs, and metrics. When `hostName` is `false`, the SDK **MUST NOT** send the host name. An SDK that never reads the host name **MAY** leave the option out.
+SDKs **MUST** gate the host name with `hostName` wherever they send it as `server_name` or `server.address`. When `hostName` is `false`, the SDK **MUST NOT** send the host name in these fields. An SDK that never sends the host name in these fields **MAY** leave the option out.
 
-The default depends on where the app runs. `hostName` **SHOULD** default to `true` for server apps, and to `false` for apps that run on a user's device: mobile, desktop, and browser apps. That makes the default `false` for an SDK, package, or build target that only supports apps on a user's device. An SDK that can't tell whether it runs on a server or on a user's device, such as a Java SDK on the JVM, **SHOULD** default to `true`.
+The default depends on where the app runs. `hostName` **SHOULD** default to `true` for server apps, and to `false` for apps that run on a user's device, such as mobile, desktop, and browser apps. That makes the default `false` for an SDK, package, or build target that only supports apps on a user's device. When an SDK can't tell whether the app runs on a server or on a user's device, as with a Java SDK on the JVM, `hostName` **SHOULD** default to `true`.
 
 `hostName` only gates the name that the SDK reads from the machine:
 
-- A server name that the user sets **MUST** be sent whatever the value of `hostName`. A name from an environment variable, such as `SENTRY_NAME`, counts as set by the user. See [User-Set Data and Scrubbing](#user-set-data-and-scrubbing).
+- A server name that the user sets, for example with the `serverName` option, **MUST** be sent whatever the value of `hostName`. A name from an environment variable, such as `SENTRY_NAME`, counts as set by the user. See [User-Set Data and Scrubbing](#user-set-data-and-scrubbing).
 - A name that the SDK takes from the user's deployment configuration, such as the configured name of a serverless function, is not the machine's host name, and `hostName` doesn't cover it.
 
-SDKs that have a top-level option for the host name, such as `attachServerName` or `includeServerName`, **MUST** move it to `hostName`. They **MAY** keep the top-level option as a deprecated alias. If the user sets both, `hostName` wins. Setting the alias doesn't count as setting a `dataCollection` option under [Migration in SDKs](#migration-in-sdks).
+SDKs that have a top-level option for the host name, such as `attachServerName` or `includeServerName`, **MUST** move it to `hostName`. They **MAY** keep the top-level option as a deprecated alias, which sets `hostName` unless the user sets `hostName` itself. Under [Migration in SDKs](#migration-in-sdks), a user who sets only the alias hasn't set a `dataCollection` option. When the user sets another `dataCollection` option, the alias still decides `hostName`.
 
-SDKs that sent the host name only when `sendDefaultPii` was on follow [Migration in SDKs](#migration-in-sdks). Where `hostName` defaults to `false`, these SDKs **MAY** leave the host name out even when `sendDefaultPii` is on and the user sets no `dataCollection` option.
+SDKs that sent the host name only when `sendDefaultPii` was on follow [Migration in SDKs](#migration-in-sdks). Where `hostName` defaults to `false`, these SDKs **MAY** leave the host name out even when `sendDefaultPii` is on and the user sets no `dataCollection` option. Their documentation **SHOULD** tell users who move from `sendDefaultPii: false` to set `hostName` to `false` if they want to keep the host name out.
 
 </SpecSection>
 
