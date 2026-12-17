@@ -1,10 +1,6 @@
 If you're using the [`cron`](https://www.npmjs.com/package/cron), [`node-cron`](https://www.npmjs.com/package/node-cron) or [`node-schedule`](https://www.npmjs.com/package/node-schedule) libraries to run your periodic tasks, you can use our integrations or the instrumentation functions in the `Sentry.cron` export to monitor your cron jobs. They send the job's schedule with each check-in, so Sentry creates the monitor for you.
 
-<PlatformSection notSupported={["javascript.bun"]}>
-
 If you run jobs from [BullMQ](https://docs.bullmq.io) job schedulers, add `bullmqJobSchedulerIntegration` to monitor them, as described in [BullMQ](#bullmq) below.
-
-</PlatformSection>
 
 ### Cron
 
@@ -221,8 +217,6 @@ scheduleWithCheckIn.scheduleJob(
 
 `nodeScheduleIntegration` skips jobs created with `instrumentNodeSchedule`, so using both doesn't send duplicate check-ins.
 
-<PlatformSection notSupported={["javascript.bun"]}>
-
 ### BullMQ
 
 Requires the next SDK release after `11.27.0`, and `bullmq` version `5.16.0` to `6.x`.
@@ -253,9 +247,15 @@ await queue.upsertJobScheduler(
 const worker = new Worker("reports", processor, { connection });
 ```
 
-<PlatformSection notSupported={["javascript.nextjs"]}>
+<PlatformSection notSupported={["javascript.nextjs", "javascript.bun"]}>
 
 Like the SDK's other auto-instrumentation, this only works if `Sentry.init()` runs before your app loads `bullmq`. Load your instrument file with `--import`, or in CommonJS, `require("./instrument")` before any other module. If `bullmq` is loaded first, no check-ins are sent.
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.bun"]}>
+
+On Bun, this works with `bun run` on Bun 1.4.6 or later, if `Sentry.init()` runs before your app loads `bullmq`, for example in a file you load with `bun --preload`. Apps built with `@sentry/bun/plugin` aren't monitored.
 
 </PlatformSection>
 
@@ -271,13 +271,17 @@ const nextConfig = {
 
 </PlatformSection>
 
-The monitor slug is the queue name and the job scheduler ID joined by `-`, like `reports-daily-report` in this example. Sentry keeps the slug's first 50 characters, lowercases them, and drops characters other than letters, numbers, `-` and `_`. Each monitored job scheduler creates its own monitor, and each monitor is billed. Jobs that weren't created by a job scheduler aren't monitored. `excludeJobs` skips job schedulers whose ID matches a string exactly or a regular expression.
+The monitor slug is the queue name and the job scheduler ID joined by `-`, like `reports-daily-report` in this example. Sentry keeps the slug's first 50 characters, lowercases them, and drops characters other than ASCII letters, numbers, `-` and `_`. Each monitored job scheduler creates its own monitor, and each monitor is billed. Jobs that weren't created by a job scheduler aren't monitored. `excludeJobs` skips job schedulers whose ID matches a string exactly or a regular expression.
 
 Each check-in sends the scheduler's `pattern` or `every` as the monitor schedule. Patterns also send the scheduler's `tz` time zone, or the server's time zone without one. On BullMQ 5, `utc: true` sends UTC. A fixed seconds field, like the `30` in `30 0 9 * * *`, is dropped. Other seconds fields, like `*/10`, aren't monitored.
 
 The schedule and time zone in each check-in overwrite the ones set on the monitor in Sentry. To change them, change the job scheduler. The SDK doesn't send a check-in margin or max runtime, so the values set in Sentry stay.
 
-A job that BullMQ retries shows as one check-in, which fails only if the last attempt fails.
+BullMQ runs an `every` scheduler at intervals from the time it was upserted, so check-ins can arrive up to a minute after the minute Sentry expects. If that's later than the monitor's margin allows, raise the margin on the monitor in Sentry. Around a daylight saving time change, a pattern that runs in the skipped or repeated hour can show one missed check-in.
+
+A job that BullMQ retries shows as one check-in, which fails only if the last attempt fails. The SDK sends the `in_progress` check-in only for the first attempt. A job you retry with `job.retry()` after its last attempt failed reuses that check-in, which Sentry has already closed, so the retry doesn't change it.
+
+If the worker doesn't use `BullMQTelemetry`, the SDK runs each job in its own trace and captures the error of the last failed attempt, so the failed check-in links to the error. `BullMQTelemetry` captures job errors itself.
 
 These aren't monitored. With `debug: true`, the SDK logs the reason:
 
@@ -285,11 +289,10 @@ These aren't monitored. With `debug: true`, the SDK logs the reason:
 - Patterns Sentry can't express, like one that runs every few seconds
 - Time zones given as an offset like `UTC+5` rather than an IANA name like `Europe/Vienna`
 - Schedulers with a `limit` or `endDate`, because Sentry would report every run after the last one as missed
-- Two schedulers whose slugs end up the same in Sentry, like `Nightly-Sync` and `nightly-sync`
+- Two schedulers whose slugs end up the same in Sentry, like `Nightly-Sync` and `nightly-sync`, or queue `email` with scheduler `digest-daily` and queue `email-digest` with scheduler `daily`. If the monitor already exists, it shows missed check-ins until you give one scheduler a different ID or exclude one with `excludeJobs`.
+- Schedulers whose slug would be empty in Sentry, because the queue name and ID have no ASCII letters or numbers, like queue `задачи` with scheduler `отчёт`
 - On BullMQ 5, patterns with an `nthDayOfWeek` and anything but a single day of the week
 - Patterns on a worker with a custom `repeatStrategy`
 - Repeatable jobs added with `queue.add` and the `repeat` option
 - Workers created without a processor that fetch jobs themselves with `getNextJob`
 - Workers in a server build that bundles BullMQ instead of loading it from `node_modules`
-
-</PlatformSection>
