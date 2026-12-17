@@ -117,9 +117,31 @@ export default defineInstrumentation(
 );
 ```
 
-With this setup, Sentry captures errors thrown by your agent and AI spans for every turn — model calls, tool executions, token usage, and latency — along with outgoing HTTP and `fetch` requests. It also groups every turn in an Eve session into one Sentry conversation. Prompts and model outputs are recorded on your agent spans by default, so the conversation detail shows the full exchange without any extra configuration.
+With this setup, Sentry captures errors thrown by your agent and AI spans for every turn — model calls, tool executions, token usage, and latency — along with outgoing HTTP and `fetch` requests. It also groups every turn in an Eve session into one Sentry conversation.
 
 To also instrument the rest of your Node app, see [Instrument Other Dependencies](#instrument-other-dependencies) below. To review what's captured and turn recording of prompts and responses off, see [Control the Data You Send to Sentry](#control-the-data-you-send-to-sentry-optional).
+
+### Record Prompts and Responses in Production
+
+In development, Eve passes prompts, model outputs, and tool data to Sentry by default. In preview and production, Eve `1.14.0` and later withholds this content unless the session's audience is `public`. Your spans still arrive, but without messages.
+
+To record content in all environments, allow it in `agent/instrumentation/otel.ts`:
+
+```typescript {filename:agent/instrumentation/otel.ts}
+import { otel } from "eve/instrumentation/otel";
+
+export default otel({
+  tracePolicy: () => ({ emit: true, recordInputs: true, recordOutputs: true }),
+});
+```
+
+If you already have this file, add `tracePolicy` to your existing `otel()` call, because Eve allows only one.
+
+<Alert>
+
+This policy applies to your whole app, not only to Sentry. It also affects your other OpenTelemetry destinations, AI Gateway transcripts, and how long Eve keeps workflow data. Learn more in Eve's [OpenTelemetry docs](https://eve.dev/docs/observability/otel).
+
+</Alert>
 
 ## Verify
 
@@ -131,6 +153,8 @@ If no data appears, confirm that:
 - `tracesSampleRate` is greater than `0`.
 - Your app completed at least one agent turn after you added `agent/instrumentation/sentry.ts`.
 - Eve's earlier OTLP instrumentation isn't also initialized in the agent runtime. Running both integrations duplicates AI spans, token totals, and costs.
+
+If spans appear without prompts and responses, see [Record Prompts and Responses in Production](#record-prompts-and-responses-in-production).
 
 </StepConnector>
 
