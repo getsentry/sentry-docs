@@ -33,7 +33,7 @@ There are two ways to increase confidence in your data:
 
 #### How Sentry Calculates Confidence
 
-For each point on a chart, Sentry estimates a range that the true value is 95% likely to fall in. If the estimate could be off by more than half its value, that point is low confidence. If more than 25% of the points on a chart are low confidence, Sentry flags the whole chart.
+For each point on a chart, Sentry calculates a margin of error, a range around the estimate that the real value falls in 95% of the time. If the margin of error is more than half the estimate, the point is low confidence.
 
 Each sample has a weight `w`, which is 1 divided by its sample rate. A span sampled at 10% has a weight of 10, because it stands in for 10 spans. How Sentry turns weights into a range depends on the aggregate.
 
@@ -48,13 +48,13 @@ sum error   = 1.96 × √( Σ x² × (w² − w) )
 
 `Σ` adds the term up across every matching sample, `x` is the sample's value (such as its duration), and 1.96 sets the 95% range. At a 100% sample rate, `w² − w` is 0, so data that isn't sampled is always high confidence.
 
-For example, say one point on a chart matches 10 spans, each sampled at 10%:
+For example, say one point on a chart matches 10 spans, each sampled at 10%. Sentry estimates 100 spans, with a margin of error of about ±59. That means the real count is very likely between 41 and 159. That range is too wide to rely on, so the point is **low confidence**.
 
 - Estimated count: 10 × 10 = 100
 - Error: 1.96 × √(10 × (10² − 10)) = 1.96 × √900 ≈ 59
 - 59 is 59% of 100, so the point is **low confidence**.
 
-With 100 matching spans at the same rate, the estimated count is 1,000 and the error is 1.96 × √(100 × 90) ≈ 186. That's about 19% of 1,000, so the point is **high confidence**. At a 10% sample rate, a point needs about 14 matching spans to reach high confidence.
+With 100 matching spans at the same rate, Sentry estimates 1,000 spans, ±186, so the real count is very likely between 814 and 1,186. That's high confidence. The range is purposefully wide to have a 95% chance of capturing the real value.
 
 **Averages** (`avg`)
 
@@ -83,7 +83,7 @@ This method is rougher than the math for counts and sums, so percentiles need mo
 
 **Aggregates without a confidence calculation** (`count_unique`, `min`, `max`)
 
-These can't be reliably estimated from a sample. For example, the single largest value might not be in your sample at all, which changes `max` completely. Sentry doesn't [extrapolate](/concepts/key-terms/extrapolation/#what-can-be-extrapolated) them or calculate their confidence, so treat them as low confidence whenever your data is sampled.
+These can't be reliably estimated from a sample. For example, the single largest value might not be in your sample at all, which changes `max` completely. Sentry doesn't [extrapolate](/concepts/key-terms/extrapolation/#what-can-be-extrapolated) them, so any sampled data is automatically marked as low confidence under these aggregates.
 
 ## Data Types With Sample Rates
 
