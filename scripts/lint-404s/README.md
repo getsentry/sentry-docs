@@ -62,7 +62,7 @@ Use this flag to verify every rendered page when validating:
 
 For a link with a fragment, such as `/platforms/python/configuration/options/#debug`, the checker loads the target page and reports the link as a missing anchor if no element on it has that `id` (or `<a name>`). Matching is case-sensitive, like in browsers, so `#debug` doesn't match `id="Debug"`. Renaming a heading changes its id, so update the links to it in the same change.
 
-The checker skips `#top`, text fragments (`#:~:text=...`), and links through `/platform-redirect/`, whose target page depends on the platform the reader picks.
+The checker skips `#top`, text fragments (`#:~:text=...`), and links through `/platform-redirect/`, whose target page depends on the platform the reader picks. It also skips anchors in links on `/api/` pages, whose text comes from the API schema in `getsentry/sentry`.
 
 ## Ignore List
 
