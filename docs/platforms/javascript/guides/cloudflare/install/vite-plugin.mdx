@@ -98,13 +98,24 @@ If you deploy with `wrangler` directly, we recommend moving to the Cloudflare CL
 2. Run `cf migrate --dry-run` to preview the changes, then `cf migrate`. It converts your wrangler config to `cloudflare.config.ts` and adds `cf` to your project. For the manual steps it lists afterwards, see Cloudflare's [Migrate a Wrangler project](https://developers.cloudflare.com/cf/wrangler/migrate/) guide.
 3. Use `cf dev` for local development and `cf deploy` to deploy.
 
-<Expandable title="Keep using Wrangler with Vite">
+## Vite With Wrangler
 
-To build with Vite but keep deploying with Wrangler, stay on version 1 of `@cloudflare/vite-plugin`. Version 2 reads only `cloudflare.config.ts`, not your wrangler config.
+To build with Vite but keep deploying with Wrangler, use version 1 of `@cloudflare/vite-plugin`, which reads your wrangler config. Version 2 reads only `cloudflare.config.ts`.
 
-1. Set up the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/get-started/) and add a `vite.config.ts` with the `cloudflare()` and `sentryCloudflareVitePlugin()` plugins as shown above.
-2. Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development.
+1. Set up version 1 of the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/get-started/) (`@cloudflare/vite-plugin@1`), and add a `vite.config.ts` with the `cloudflare()` and `sentryCloudflareVitePlugin()` plugins, as shown in the <PlatformLink to="/">quick start</PlatformLink>.
+2. Put your Sentry options in an `instrument.server.ts` file next to the file that `main` in your wrangler config points at, as described in [Auto-Instrumentation](#auto-instrumentation).
+3. Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development:
 
-Your existing `wrangler.jsonc` becomes the input config, and the plugin generates the deployed output during the build. For the full list of fields that change or become redundant, see Cloudflare's [Migrating from Wrangler](https://developers.cloudflare.com/workers/vite-plugin/reference/migrating-from-wrangler-dev/) guide.
+```bash
+vite dev                       # local development
+vite build && wrangler deploy  # build and deploy
+```
 
-</Expandable>
+Your existing wrangler config becomes the input config, and the plugin generates the deployed output during the build. For the full list of fields that change or become redundant, see Cloudflare's [Migrating from Wrangler](https://developers.cloudflare.com/workers/vite-plugin/reference/migrating-from-wrangler-dev/) guide.
+
+### Wrangler Configuration
+
+<PlatformContent
+  includePath="getting-started-config"
+  platform="javascript.cloudflare"
+/>

@@ -11,7 +11,7 @@ We recommend building your Worker with Vite and the <PlatformLink to="/install/v
 
 If you deploy with `wrangler` directly rather than building with Vite, wrap your Worker entry manually with `Sentry.withSentry()`.
 
-Everything else is the same: install, Wrangler configuration, source maps, and the options reference all carry over from the quick start.
+Everything else is the same: install, source maps, and the options reference all carry over from the quick start.
 
 ## What You Give Up
 
@@ -20,6 +20,13 @@ Everything else is the same: install, Wrangler configuration, source maps, and t
 The Workers runtime doesn't let the SDK patch modules at runtime, so packages like database and AI clients are only traced when something rewrites them during the build. That's what the Vite plugin's `buildTimeInstrumentation` does. Without it, spans from those packages are missing, and you only get the spans the SDK creates itself.
 
 You also have to keep the wrapper in your code, and list your RPC trace propagation bindings by hand, because a plain build can't derive them. See <PlatformLink to="/tracing/distributed-tracing/#rpc-trace-propagation">RPC Trace Propagation</PlatformLink>.
+
+## Wrangler Configuration
+
+<PlatformContent
+  includePath="getting-started-config"
+  platform="javascript.cloudflare"
+/>
 
 ## Configure
 
@@ -48,7 +55,7 @@ export default Sentry.withSentry(
 
 ## Instrument Durable Objects, Workflows, and Agents
 
-Durable Objects, Workflows, and Agents SDK classes each need their own wrapper: `instrumentDurableObjectWithSentry`, `instrumentWorkflowWithSentry`, and `instrumentAgentWithSentry`. Each wrapper takes an options callback like `withSentry` does. Define the callback once to share it, and export each wrapped class under the name that your `cloudflare.config.ts` or wrangler config uses:
+Durable Objects, Workflows, and Agents SDK classes each need their own wrapper: `instrumentDurableObjectWithSentry`, `instrumentWorkflowWithSentry`, and `instrumentAgentWithSentry`. Each wrapper takes an options callback like `withSentry` does. Define the callback once to share it, and export each wrapped class under the name that your wrangler config uses:
 
 ```typescript {filename:index.ts}
 import * as Sentry from "@sentry/cloudflare";
