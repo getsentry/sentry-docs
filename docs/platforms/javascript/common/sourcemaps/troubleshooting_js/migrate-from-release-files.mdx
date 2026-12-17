@@ -1,0 +1,142 @@
+---
+title: Migrate From Release Files
+description: "Move source map uploads and API scripts from deprecated release files to artifact bundles."
+sidebar_order: 6
+---
+
+<Alert level="warning" title="Release files are deprecated">
+
+Uploading source maps as individual release files is deprecated, and so are the release file API endpoints. Both will be removed. Sentry stores source maps in artifact bundles instead. Use this guide to move your uploads and scripts to artifact bundles.
+
+</Alert>
+
+## What's Changing
+
+Sentry stores the minified files and source maps you upload in one of two ways:
+
+- **Release files (deprecated):** Each file is uploaded and stored on its own, as part of a release. Sentry finds a file by its release, `dist`, and name.
+- **Artifact bundles:** All files from one upload are stored together in one compressed archive. Sentry finds a file by its <PlatformLink to="/sourcemaps/troubleshooting_js/debug-ids/">debug ID</PlatformLink>, or, for files without one, by its release, `dist`, and URL.
+
+Sentry CLI's `sourcemap upload` command and the Sentry bundler plugins already create artifact bundles. The deprecation only affects tools and scripts that upload files one at a time, and the API endpoints under `/releases/{version}/files/`.
+
+## Check Whether You Need to Migrate
+
+You don't need to change anything if you upload source maps with:
+
+- A Sentry bundler plugin, such as `@sentry/webpack-plugin` (version `1.7.0` or later), `@sentry/vite-plugin`, `@sentry/rollup-plugin`, or `@sentry/esbuild-plugin`. This includes SDKs that upload source maps with these plugins during your build.
+- Sentry CLI's `sentry sourcemap upload` (v4) or `sentry-cli sourcemaps upload` (v2 and v3).
+- Sentry CLI's `sentry-cli releases files <release> upload-sourcemaps`, on Sentry CLI `1.44.2` or later.
+
+You need to migrate if you:
+
+- Upload files one at a time with `sentry-cli releases files <release> upload <file>` or `sentry-cli files upload <file>`. These commands create release files in every version of Sentry CLI.
+- Use a Sentry CLI version older than `1.44.2`.
+- Call the release file API endpoints, for example from a script or a CI job. See [Update API Scripts](#update-api-scripts).
+- Use `sentry-cli files list`, `sentry-cli files delete`, or `sentry-cli sourcemaps explain`. See [Sentry CLI Commands That Stop Working](#sentry-cli-commands-that-stop-working).
+
+## Switch to `sourcemap upload`
+
+1. Install the latest version of [Sentry CLI](https://cli.sentry.dev/getting-started/).
+
+2. Optionally, inject debug IDs into your files before you upload them. With debug IDs, Sentry matches files to events without relying on the release, `dist`, or file URL. To learn more, see <PlatformLink to="/sourcemaps/uploading/cli/">Sentry CLI</PlatformLink>.
+
+   ```bash
+   sentry sourcemap inject ./dist
+   ```
+
+3. Replace the commands that upload single files with one upload of your build output directory.
+
+With `releases files upload`, you gave each file its name in Sentry. With `sourcemap upload`, a file's name is the `--url-prefix` value followed by the file's path relative to the directory you upload. If you don't inject debug IDs, pass the same `--release` and `--dist` values you used before, so events still match your files.
+
+For example, these commands upload two release files:
+
+```bash
+sentry-cli releases files 1.2.3 upload dist/app.min.js '~/static/app.min.js'
+sentry-cli releases files 1.2.3 upload dist/app.min.js.map '~/static/app.min.js.map'
+```
+
+This command uploads the same files, with the same names, as one artifact bundle:
+
+```bash {tabTitle:Sentry CLI v4}
+sentry sourcemap upload --release 1.2.3 --url-prefix '~/static' ./dist
+```
+
+```bash {tabTitle:Sentry CLI v2 and v3}
+sentry-cli sourcemaps upload --release 1.2.3 --url-prefix '~/static' ./dist
+```
+
+`sourcemap upload` uploads every JavaScript and source map file in the directory. Use `--ext` or `--ignore` to upload fewer files.
+
+Artifact bundles belong to projects, not to releases, so make sure Sentry CLI knows which project to upload to, for example with the `SENTRY_PROJECT` environment variable.
+
+### If Sentry CLI Still Uploads Release Files
+
+Before it uploads source maps, Sentry CLI `1.44.2` through `2.x` requests `/api/0/organizations/{organization_id_or_slug}/chunk-upload/` to check that your Sentry server supports chunked uploads. If that request fails with a 404, Sentry CLI falls back to uploading each file as a release file. Sentry CLI `2.56.1` and later log a deprecation notice when this happens. Earlier versions fall back without one.
+
+This usually means that the request didn't reach Sentry, for example because a proxy or firewall blocks it, or because the configured Sentry URL (the `url` setting or the `SENTRY_URL` environment variable) doesn't point to your Sentry server. Make sure Sentry CLI can reach that endpoint. Sentry CLI `3.0.0` and later never fall back to release files.
+
+### Sentry CLI Commands That Stop Working
+
+These Sentry CLI v2 commands read or change release files, so they stop working when the release file endpoints are removed. Sentry CLI `3.0.0` removed all of them.
+
+- `sentry-cli files list`, `sentry-cli files delete`, `sentry-cli releases files <release> list`, and `sentry-cli releases files <release> delete`: To view or delete artifact bundles, go to **Project Settings > Processing > [Source Maps](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/source-maps/)**, or use the [API](#update-api-scripts).
+- `sentry-cli sourcemaps explain`: This command only reads release files, so it can't explain problems with artifact bundles. Instead, open the issue in Sentry and click **Unminify Code** on its stack trace. Sentry shows this button on JavaScript issues whose stack traces couldn't be unminified, and it walks you through what's missing.
+
+Sentry CLI `2.57.0` and earlier also use the release file API in `sourcemaps upload`, to skip files that Sentry already has. Once the endpoints are removed, these versions still upload successfully but send every file again.
+
+## Update API Scripts
+
+In the table below, `{base}` is either `/api/0/organizations/{organization_id_or_slug}/releases/{version}` or `/api/0/projects/{organization_id_or_slug}/{project_id_or_slug}/releases/{version}`. The changes apply to both.
+
+| Deprecated endpoint                      | Replacement                                                                                                                                                                                                                                                     |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST {base}/files/`                     | Upload an artifact bundle with Sentry CLI's `sourcemap upload` command. To upload with the API instead, see [Upload an Artifact Bundle With the API](#upload-an-artifact-bundle-with-the-api).                                                                  |
+| `GET {base}/files/`                      | `GET /api/0/projects/{organization_id_or_slug}/{project_id_or_slug}/files/artifact-bundles/?query={version}` to find bundles, then `GET /api/0/projects/{organization_id_or_slug}/{project_id_or_slug}/artifact-bundles/{bundle_id}/files/` to list their files |
+| `GET {base}/files/{file_id}/`            | The bundle's file list above. Each file has an `id`, `filePath` (the file's URL), `fileType`, `fileSize`, `debugId`, and `sourcemap`.                                                                                                                           |
+| `GET {base}/files/{file_id}/?download=1` | `GET /api/0/projects/{organization_id_or_slug}/{project_id_or_slug}/artifact-bundles/{bundle_id}/files/{file_id}/`, with the `id` from the bundle's file list                                                                                                   |
+| `PUT {base}/files/{file_id}/`            | No replacement. Artifact bundles can't be changed, so upload a new bundle instead.                                                                                                                                                                              |
+| `DELETE {base}/files/{file_id}/`         | No replacement for single files. Delete the whole bundle with `DELETE /api/0/projects/{organization_id_or_slug}/{project_id_or_slug}/files/artifact-bundles/?bundleId={bundle_id}`.                                                                             |
+
+### What's Different With Artifact Bundles
+
+- **Identity:** A bundle has a `bundleId` (a UUID). Releases and distributions are optional labels on a bundle, and one bundle can have several.
+- **Search:** The bundle list's `query` parameter matches a release name, `dist`, bundle ID, or debug ID exactly. The file list's `query` parameter matches part of a file URL or debug ID. There's no checksum filter.
+- **Projects:** Bundles belong to projects, and you list them per project. Deleting a bundle that other projects also use only removes it from the project in the request.
+- **No changes after upload:** You can't rename a file, change a bundle's `dist`, or delete a single file. Upload a new bundle instead, and delete the old one if you need to.
+- **Lifetime:** Sentry deletes artifact bundles that haven't been used for 90 days.
+
+### Upload an Artifact Bundle With the API
+
+We recommend uploading with Sentry CLI's `sourcemap upload` command. If you can't use Sentry CLI, upload a bundle in chunks:
+
+1. Create a ZIP archive with your files and a `manifest.json` file at its root. The manifest lists every file by its path in the archive, with the file's `url`, its `type` (`source`, `minified_source`, `source_map`, or `indexed_ram_bundle`), and optional `headers`, such as `debug-id` and `sourcemap` (the file's `sourceMappingURL`). You can also set `release` and `dist` in the manifest, instead of in the assemble request.
+
+   ```json {filename:manifest.json}
+   {
+     "files": {
+       "files/app.min.js": {
+         "url": "~/static/app.min.js",
+         "type": "minified_source",
+         "headers": {
+           "debug-id": "2b69e5bd-2e98-4c57-8ce1-b58da19110ae",
+           "sourcemap": "app.min.js.map"
+         }
+       },
+       "files/app.min.js.map": {
+         "url": "~/static/app.min.js.map",
+         "type": "source_map",
+         "headers": {
+           "debug-id": "2b69e5bd-2e98-4c57-8ce1-b58da19110ae"
+         }
+       }
+     }
+   }
+   ```
+
+2. [Retrieve the chunk upload options](/api/organizations/retrieve-chunk-upload-options/) with `GET /api/0/organizations/{organization_id_or_slug}/chunk-upload/`. The response has the `url` to upload chunks to, the `chunkSize`, and the limits for each request.
+3. Split the archive into chunks of `chunkSize` bytes. Compute the SHA-1 checksum of each chunk and of the whole archive.
+4. [Assemble the artifact bundle](/api/releases/assemble-an-artifact-bundle/) with `POST /api/0/organizations/{organization_id_or_slug}/artifactbundle/assemble/`. Send the archive's `checksum`, the `chunks` checksums in order, the `projects` the bundle belongs to, and optionally a `version` (release) and `dist`. The response has the bundle's `state` and the `missingChunks` that Sentry doesn't have yet.
+5. [Upload the missing chunks](/api/organizations/upload-file-chunks/) with `POST` requests to the chunk upload `url`.
+6. Repeat the assemble request until `state` is `ok` or `error`.
+
+A bundle needs debug IDs or a release. Sentry rejects a bundle whose files have no debug IDs if you don't set a release.

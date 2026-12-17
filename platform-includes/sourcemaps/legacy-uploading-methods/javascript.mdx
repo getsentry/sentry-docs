@@ -15,6 +15,12 @@ If all of your Sentry dependencies are on more up-to-date versions than in the l
 
 If you're using one or more of these older versions of the tools, you can still upload source maps; however, the process will be different. Instead of using debug IDs, you'll use [Releases](/product/releases/) to match an event's stack frame with its corresponding minified source and source map file (known as artifacts).
 
+<Alert level="warning">
+
+Uploading files one at a time as release files, for example with `sentry-cli releases files <release> upload` or the release file API, is deprecated. To move those uploads to artifact bundles, see <PlatformLink to="/sourcemaps/troubleshooting_js/migrate-from-release-files/">Migrate From Release Files</PlatformLink>.
+
+</Alert>
+
 To use this guide, scroll down to the section that corresponds to the tooling you're using, and follow the steps in that section:
 
 - Sentry CLI
@@ -387,16 +393,7 @@ sentry-cli sourcemaps upload --url-prefix 'http://localhost:8000/scripts' .
 
 #### Using the API
 
-You can alternately [use our API](/api/releases/update-an-organization-release-file/) to upload artifacts, following the same naming convention explained here.
-
-```shell
-curl -X POST \
-  https://sentry.io/api/0/organizations/ORG_SLUG/releases/VERSION/files/ \
-  -H 'Authorization: Bearer AUTH_TOKEN' \
-  -H 'content-type: multipart/form-data' \
-  -F file=@script.min.js.map \
-  -F 'name=~/scripts/script.min.js.map'
-```
+You can alternately upload artifacts with the API, following the same naming convention explained here: use each file's name as its `url` in the artifact bundle's manifest. The release file endpoints, which upload one file at a time, are deprecated. To learn how to upload an artifact bundle with the API, see <PlatformLink to="/sourcemaps/troubleshooting_js/migrate-from-release-files/#upload-an-artifact-bundle-with-the-api">Migrate From Release Files</PlatformLink>.
 
 #### Using the `~`
 
