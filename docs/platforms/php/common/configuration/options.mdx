@@ -465,6 +465,46 @@ A number between `0` and `1`, controlling the percentage chance a given profile 
 
 </SdkOption>
 
+<PlatformSection supported={["php.symfony"]}>
+
+<SdkOption name="profiler_factory" type="string" defaultValue="null" availableSince="5.18.0">
+
+The ID of a service that creates a custom profiler for each transaction selected for profiling. For example, when concurrent requests share a PHP process, your profiler can keep only the samples that belong to its request. When this option is `null`, the SDK uses its default Excimer profiler.
+
+The service must be a callable that receives the client's `\Sentry\Options` and returns a new `\Sentry\Profiling\ProfilerInterface` instance each time it's called. With Symfony's default service configuration, an invokable class in `src/` is registered automatically under its class name:
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    options:
+        profiles_sample_rate: 1.0
+        profiler_factory: 'App\Sentry\ProfilerFactory'
+```
+
+```php {filename:src/Sentry/ProfilerFactory.php}
+<?php
+
+namespace App\Sentry;
+
+use Sentry\Options;
+use Sentry\Profiling\ProfilerInterface;
+
+class ProfilerFactory
+{
+    public function __invoke(Options $options): ProfilerInterface
+    {
+        // Your own implementation of ProfilerInterface
+        return new RequestProfiler($options);
+    }
+}
+```
+
+The SDK calls the profiler's `start()` method when profiling begins and `stop()` when the transaction finishes. Return a `\Sentry\Profiling\Profile` from `getProfile()`, or `null` if no profile is available.
+
+</SdkOption>
+
+</PlatformSection>
+
 <PlatformSection notSupported={["php.symfony"]}>
 
 <SdkOption name="profile_session_sample_rate" type="float" defaultValue="null">
