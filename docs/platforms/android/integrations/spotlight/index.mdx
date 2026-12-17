@@ -1,15 +1,15 @@
 ---
-title: Spotlight
-description: "Learn how to use Sentry Spotlight for local development observability on Android."
+title: Sentry Local (Spotlight)
+description: "Learn how to send Sentry events from your Android app to Sentry Local (Spotlight) on your development machine."
 ---
 
-[Sentry Spotlight](https://spotlightjs.com/) is a local development tool that provides real-time observability for errors, traces, logs, and performance data during development. It allows you to see Sentry events in real-time without sending them to Sentry's servers, making it ideal for local debugging.
+Sentry Local (Spotlight) lets you inspect your app's errors, traces, and logs on your development machine while you develop. The SDK sends a copy of every Sentry event to [`sentry local`](https://cli.sentry.dev/commands/local/), a local server from Sentry CLI that prints events in your terminal and shows them in the [Sentry Local](https://local.sentry.dev) viewer.
 
-The `sentry-spotlight` module provides a `SpotlightIntegration` that sends a copy of all Sentry events to your local Spotlight instance. By using `debugImplementation`, you can ensure Spotlight is excluded from release builds, preventing insecure HTTP URLs from leaking into production APKs.
+The `sentry-spotlight` module provides a `SpotlightIntegration` that sends a copy of all Sentry events to the local server. By using `debugImplementation`, you can ensure the integration is excluded from release builds, preventing insecure HTTP URLs from leaking into production APKs.
 
 ## Install
 
-We recommend using `debugImplementation` so the Spotlight dependency is excluded from release builds:
+We recommend using `debugImplementation` so the `sentry-spotlight` dependency is excluded from release builds:
 
 ```groovy {filename:app/build.gradle}
 debugImplementation 'io.sentry:sentry-spotlight:{{@inject packages.version('sentry.java.spotlight', '8.32.0') }}'
@@ -19,7 +19,7 @@ debugImplementation 'io.sentry:sentry-spotlight:{{@inject packages.version('sent
 debugImplementation("io.sentry:sentry-spotlight:{{@inject packages.version('sentry.java.spotlight', '8.32.0') }}")
 ```
 
-If you need Spotlight in all build types, use `implementation` instead of `debugImplementation`.
+If you need Sentry Local in all build types, use `implementation` instead of `debugImplementation`.
 
 ## Configure
 
@@ -56,13 +56,21 @@ SentryAndroid.init(this) { options ->
 
 <Alert level="info">
 
-The default Spotlight URL is `http://10.0.2.2:8969/stream`. The `10.0.2.2` address is the Android emulator's bridge to the host machine's `localhost`. If you're running on a physical device, replace this with your machine's local IP address.
+The default URL is `http://10.0.2.2:8969/stream`. The `10.0.2.2` address is the Android emulator's bridge to the host machine's `localhost`. If you're running on a physical device, replace this with your machine's local IP address and start the server with `sentry local serve --host 0.0.0.0`, so it accepts connections from your network. With a non-loopback host, `--open` isn't available.
 
 </Alert>
 
+## Start the Local Server
+
+<Include name="sentry-local-serve.mdx" />
+
+`sentry local serve` listens on port `8969`, which matches the default URL. Add `--open` to open the Sentry Local viewer in your browser.
+
+Don't add `--session`. A session server refuses events sent to `/stream` on its root, and it rejects requests addressed to `10.0.2.2`, where the emulator sends them.
+
 ## Verify
 
-To verify the integration is working, capture a test exception and check the Spotlight UI:
+To verify the integration is working, capture a test exception:
 
 ```java
 import io.sentry.Sentry;
@@ -76,4 +84,4 @@ import io.sentry.Sentry
 Sentry.captureException(Exception("Spotlight test from Android!"))
 ```
 
-Open the Spotlight UI and confirm that the error event appears.
+Confirm that the error appears in the terminal running `sentry local serve` or in the Sentry Local viewer.

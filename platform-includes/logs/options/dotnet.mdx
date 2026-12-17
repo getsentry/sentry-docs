@@ -18,7 +18,7 @@ In earlier versions, `EnableLogs` was an option on `SentryOptions`, and the Seri
 
 #### Configure Microsoft.Extensions.Logging Filters
 
-Sentry's `Microsoft.Extensions.Logging` provider defines the alias `Sentry`.
+Sentry's `Microsoft.Extensions.Logging` provider defines the alias `Sentry`, so you can use `Sentry` as the provider name in your filters. A `LogLevel` section under `Logging:Sentry` applies only to the logs Sentry sends. Its keys are categories, the same as in the top-level `LogLevel` section.
 
 Logs emitted through `ILogger<T>` are sent to Sentry according to your configured provider/category filters and log levels.
 
@@ -63,9 +63,13 @@ For background on provider/category filtering, see [Logging in C# and .NET](http
 
 </PlatformSection>
 
-<PlatformSection supported={["dotnet.nlog"]}>
+<PlatformSection supported={["dotnet.nlog", "dotnet.log4net"]}>
 
 #### MinimumLogLevel
+
+</PlatformSection>
+
+<PlatformSection supported={["dotnet.nlog"]}>
 
 The NLog target sends entries at `Info` or higher as logs. To also send `Debug` entries, lower `MinimumLogLevel` when you add the target:
 
@@ -76,6 +80,25 @@ LogManager.Configuration = config;
 ```
 
 In `NLog.config`, set the `minimumLogLevel` attribute on the target instead. Set it to `Off` to send no logs from NLog.
+
+</PlatformSection>
+
+<PlatformSection supported={["dotnet.log4net"]}>
+
+<AvailableSince version="7.2.0" />
+
+The log4net appender sends every entry that passes its `threshold` as a log. To send only higher levels as logs, set `MinimumLogLevel` on the appender:
+
+```xml {filename:app.config}
+<appender name="SentryAppender" type="Sentry.Log4Net.SentryAppender, Sentry.Log4Net">
+  <MinimumEventLevel value="ERROR" />
+  <!--Sends Warn and higher as logs-->
+  <MinimumLogLevel value="WARN" />
+  <threshold value="INFO" />
+</appender>
+```
+
+Set it to `OFF` to send no logs from log4net. `threshold` and `MinimumEventLevel` still decide which entries become events and breadcrumbs.
 
 </PlatformSection>
 

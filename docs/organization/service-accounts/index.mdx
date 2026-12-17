@@ -1,0 +1,125 @@
+---
+title: Service Accounts
+sidebar_order: 15
+keywords: ["service account", "bot", "automation", "token", "SENTRY_AUTH_TOKEN"]
+description: >-
+  Learn how to create service accounts and service account tokens, so CI,
+  scripts, and agents can call the Sentry API without a person's credentials.
+---
+
+A service account is a non-human account that belongs to your organization. Use one to give CI pipelines, scripts, agents, and other tools their own credentials, instead of a [personal token](/account/auth-tokens/#personal-tokens) tied to whoever set them up.
+
+Each service account has:
+
+- A **name**, which Sentry shows in audit logs and activity wherever the account acts.
+- **Permissions**, the [scopes](/api/permissions/) the account holds. They're the ceiling for everything the account and its tokens can do.
+- **Project access**, either all projects in the organization or a list of specific projects.
+- **Access tokens**, which tools use to call the [Sentry API](/api/) as the account.
+
+A service account never acts as the person who created it. Requests made with its tokens act as the service account, with only the permissions given to the account.
+
+## Who Can Manage Service Accounts
+
+Service accounts are listed in [**Organization Settings > Service Accounts**](https://sentry.io/orgredirect/organizations/:orgslug/settings/service-accounts/). What you can do there depends on your [organization-level role](/organization/membership/#organization-level-roles):
+
+| Role              | View service accounts | Create, edit, and delete service accounts and tokens |
+| ----------------- | --------------------- | ---------------------------------------------------- |
+| Member and Admin  | Yes                   | No                                                   |
+| Manager and Owner | Yes                   | Yes                                                  |
+
+Only Managers and Owners can create, edit, and delete service accounts and tokens.
+
+You can only give service accounts the same or fewer permissions as your own role holds, and only for projects that you can access.
+
+## Create a Service Account
+
+1. Go to [**Organization Settings > Service Accounts**](https://sentry.io/orgredirect/organizations/:orgslug/settings/service-accounts/) and click **New Service Account**.
+2. Enter a **Name**, such as `ci-deploy`. Names must be unique among service accounts (names of deleted accounts can be reused) in your organization and can be up to 64 characters long.
+3. Under **Project Access**, choose one:
+   - **All projects**: The account can access every project in the organization, including projects created later.
+   - **Specific projects**: The account can only access the projects you select. Pick at least one.
+4. Under **Permissions**, set the access level for each resource. It is always recommended to be conservative and set only the level of permissions needed for the account to successfully accomplish its tasks. A service account does not have permission to create or manage other service accounts.
+
+   | Resource      | Default   | Access levels                        |
+   | ------------- | --------- | ------------------------------------ |
+   | Issue & Event | Read      | No Access, Read, Read & Write, Admin |
+   | Project       | Read      | No Access, Read, Read & Write, Admin |
+   | Organization  | Read      | No Access, Read, Read & Write, Admin |
+   | Team          | Read      | No Access, Read, Read & Write, Admin |
+   | Member        | Read      | No Access, Read, Read & Write, Admin |
+   | Alerts        | No Access | No Access, Read, Read & Write        |
+   | Release       | No Access | No Access, Admin                     |
+   | Seer          | No Access | No Access, Read, Read & Write        |
+
+   A default is only preselected if your own role holds that permission.
+
+5. Save the service account.
+
+![New Service Account form with name, project access, and permissions =700x](./img/service-account-create.png)
+
+Once the account is created, Sentry opens the new account's page, where you can create its tokens.
+
+## Create a Service Account Token
+
+A service account doesn't do anything until you give it a token. To create one:
+
+1. Open the service account from [**Organization Settings > Service Accounts**](https://sentry.io/orgredirect/organizations/:orgslug/settings/service-accounts/).
+2. Under **Access Tokens**, click **Create Token**.
+3. Enter a **Name** that says where you'll use the token, such as `CI: production deploys`.
+4. Under **Scopes**, keep **All available scopes** or click **Choose scopes** to pick a subset. A token can only have scopes the service account has. Because you see the token when it's created, you'll only see permissions in the list of scope options that you hold. In most cases, **All available scopes** is everything you gave the service account.
+5. Pick an **Expiration**: 7 days, 30 days (the default), 90 days, 1 year, or no expiration.
+6. Click **Create Token**, then copy the token.
+
+**Note:** Tokens always have access to all projects the service account has access to. Because of this, you must have access to all projects the service account has access to in order to create a token.
+
+![Create Token dialog with name, scopes, and expiration](./img/service-account-token-create.png)
+
+<Alert level="warning">
+
+Sentry shows the token only once, right after you create it. Store it somewhere secret, such as your CI provider's secrets. If you lose it, create a new token.
+
+</Alert>
+
+Avoid tokens that never expire. They're riskier if they leak, so only use one for a system that can't rotate tokens.
+
+Sentry checks your permissions when it issues the token, so a token can't do more than you could when you created it.
+
+On each request, a token can only use the scopes it was issued with that the service account still holds. See [Edit or Delete a Service Account](#edit-or-delete-a-service-account) for how changes to the account affect its existing tokens.
+
+## Use a Service Account Token
+
+Send the token in the `Authorization` header as a Bearer token. Service account tokens start with `sntrym_`.
+
+This example lists your organization's projects, so the token needs the `org:read` scope. `project:read` alone isn't enough.
+
+```bash
+curl https://sentry.io/api/0/organizations/{organization_id_or_slug}/projects/ \
+  -H "Authorization: Bearer $SENTRY_AUTH_TOKEN"
+```
+
+The service account's page shows when each token was last used, so you can spot tokens nobody uses anymore.
+
+## Rotate or Revoke a Token
+
+To rotate a token without downtime, create a new token, switch your tools to it, then revoke the old one.
+
+To revoke a token, open the service account, find the token under **Access Tokens**, and click **Revoke**. Revocation can take a short time to take effect, and you can't undo it.
+
+![Service account page with its access tokens and permissions =700x](./img/service-account-details.png)
+
+## Edit or Delete a Service Account
+
+Open the service account and click **Edit** to change its name, project access, or permissions. Here's how edits affect the account's existing tokens:
+
+- **Adding a project** gives existing tokens access to that project.
+- **Removing a scope** takes it away from existing tokens. If you add it back, it will automatically be added back to existing tokens that originally had it.
+- **Adding a scope** only gives an existing token that permission if the token already had it when it was created. To give a token a new scope, create a new token.
+
+To delete a service account, open it and click **Delete**, then type the account's name to confirm. Deleting an account revokes all of its tokens, so anything that uses them will fail. The change can take a short time to reach every region. The account's history stays in the [audit log](https://sentry.io/orgredirect/organizations/:orgslug/settings/audit-log/). You can't undo a delete.
+
+## Audit Log
+
+Sentry records these service account events in your organization's audit log:
+
+- A service account is created, edited, or deleted.
+- A service account token is created or revoked.

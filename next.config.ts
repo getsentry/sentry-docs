@@ -50,6 +50,10 @@ const outputFileTracingExcludes = process.env.NEXT_PUBLIC_DEVELOPER_DOCS
         'node_modules/rollup/dist',
         'public/og-images/**/*',
       ],
+      // Only prerendered combinations are served (dynamicParams = false), so the
+      // function never reads docs/ at runtime. Tracing it in pushed the bundle
+      // past Vercel's 250MB limit.
+      '/api/platform-content/**': ['docs/**/*', 'public/og-images/**/*'],
       'sitemap.xml': [
         'public/mdx-images/**/*',
         'public/og-images/**/*',
@@ -125,8 +129,9 @@ const nextConfig = {
     remotePatterns: REMOTE_IMAGE_PATTERNS,
   },
   env: {
-    // Inline this per-deployment value into the edge middleware at build time.
-    // The edge runtime can't read server env vars at request time.
+    // Inline this per-deployment value into the edge middleware at build time,
+    // since it never changes within a deployment. Middleware can still read other
+    // env vars at request time through direct `process.env.NAME` access.
     VERCEL_ENV: process.env.VERCEL_ENV,
   },
   redirects,
