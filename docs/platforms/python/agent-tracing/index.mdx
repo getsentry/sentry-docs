@@ -82,21 +82,17 @@ Integrations don't create a conversation ID on their own. Two of them pass one t
 
 For everything else, set the ID yourself, reusing your app's session ID across messages in the chat. If your app has no chat session, such as an endpoint that answers one prompt per request, skip the conversation ID: there's nothing to group, and the AI spans still show up in traces and the [Agents Dashboard](/product/agents/dashboards/). For ID format recommendations and limitations, see [Choosing a Conversation ID](/product/agents/conversations/#choosing-a-conversation-id).
 
-Set it **as an attribute** on each agent, chat, and tool span of the conversation. On spans you create yourself (see <PlatformLink to="/agent-tracing/manual-instrumentation/">manual instrumentation</PlatformLink>), set the attribute directly. In SDK 2.x, use `span.set_data()` instead:
+Set it as the `gen_ai.conversation.id` attribute on a new scope, and make the AI calls inside it. Every span started in the scope, including spans that integrations create, gets the attribute. Scope attributes apply to streamed spans, so this needs SDK `3.x`, or SDK `2.x` in <PlatformLink to="/tracing/streamed-spans/">stream mode</PlatformLink>.
 
 ```python
-span.set_attribute("gen_ai.conversation.id", "conv_abc123")
+import sentry_sdk
+
+with sentry_sdk.new_scope() as scope:
+    scope.set_attribute("gen_ai.conversation.id", "conv_abc123")
+    # Make the AI calls for this conversation here
 ```
 
-For spans that integrations create, call `set_conversation_id()` before the AI calls run:
-
-```python
-import sentry_sdk.ai
-
-sentry_sdk.ai.set_conversation_id("conv_abc123")
-```
-
-`set_conversation_id()` stores the ID on the current scope, not on a conversation. Every AI span that finishes on that scope gets the ID until you call `Scope.remove_conversation_id()`. If one request or job handles more than one conversation, set the attribute on each span instead.
+Use one scope per conversation, so a request or job that handles more than one conversation keeps their spans apart.
 
 ### Identifying Users in Conversations
 
