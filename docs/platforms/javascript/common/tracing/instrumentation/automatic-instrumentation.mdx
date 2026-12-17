@@ -78,11 +78,31 @@ Most apps only need these options:
 
 ### Distributed Tracing Targets
 
-<SdkOption name="tracePropagationTargets" type='Array<string | RegExp>' defaultValue={'[\'localhost\', /^\\\/$/]'}>
+<SdkOption name="tracePropagationTargets" type='Array<string | RegExp>'>
 
 Controls which outgoing requests include tracing headers (`sentry-trace` and `baggage`). **Required for connecting frontend spans to backend spans.**
 
-By default, tracing headers are only attached to requests containing `localhost` or starting with `/`. Add your API domains to trace requests across services:
+<PlatformCategorySection supported={["browser"]}>
+<PlatformSection notSupported={["javascript.cordova"]}>
+
+By default, tracing headers are only attached to requests to the same origin as the current page. For example, on `https://example.com`, requests to `https://example.com/api` get tracing headers, but requests to `https://api.example.com` don't. SDK versions before 8.0.0 defaulted to `['localhost', /^\/(?!\/)/]` instead.
+
+</PlatformSection>
+</PlatformCategorySection>
+
+<PlatformCategorySection supported={["server", "serverless"]}>
+
+By default, tracing headers are attached to all outgoing requests.
+
+</PlatformCategorySection>
+
+<PlatformSection supported={["javascript.cordova"]}>
+
+By default, tracing headers are only attached to requests containing `localhost` or starting with `/`.
+
+</PlatformSection>
+
+Add your API domains to trace requests across services:
 
 <PlatformContent includePath="performance/tracePropagationTargets-example" />
 
