@@ -218,6 +218,14 @@ describe('redirects for .md exports', () => {
       '/pricing/quotas/manage-event-stream-guide/adjusting-quotas.md',
       '/pricing/quotas/manage-event-stream-guide.md#adjusting-quotas',
     ],
+    [
+      '/platforms/javascript/guides/nextjs/manual.md',
+      '/platforms/javascript/guides/nextjs/set-up-tutorial.md',
+    ],
+    [
+      '/platforms/javascript/guides/cloudflare/frameworks/nextjs.md',
+      '/platforms/javascript/guides/nextjs/environment-setup/cloudflare.md',
+    ],
   ])('redirects %s to %s', async (from, to) => {
     const {middleware} = await importMiddleware({});
     const res = middleware(makeRequest(from));

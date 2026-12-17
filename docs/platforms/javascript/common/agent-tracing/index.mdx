@@ -64,9 +64,60 @@ integration_grid:
     icon: "pi-durable"
 ---
 
+<PlatformSection supported={["javascript.nextjs"]}>
+
+<QuickStartCard
+  feature="Agent Tracing"
+  summary="Trace model calls, tool calls, token usage, and cost from your Next.js server code."
+  doneWhen="the Sentry CLI lists AI spans and the conversation from your test request."
+>
+<QuickStartRow name="configure">
+
+Agent tracing is on once <PlatformLink to="/tracing/">tracing is enabled</PlatformLink> with `@sentry/nextjs` 11.0.0 or later. Sentry then instruments supported AI SDKs, such as the Vercel AI SDK, OpenAI, and Anthropic, without extra integrations. Check that yours is listed in [Supported Instrumentation](#supported-instrumentation). Make AI calls from the Node.js runtime. The Vercel AI SDK integration captures no spans in the Edge runtime.
+
+</QuickStartRow>
+<QuickStartRow name="send">
+
+In each route handler or server action that makes AI calls, set the conversation ID and user before the calls run. Use IDs your handler already has. Then send a test message through your app. With a coding agent, give it the prompt instead.
+
+```typescript {tabTitle:Route Handler} {mdExpandTabs}
+import * as Sentry from "@sentry/nextjs";
+
+Sentry.setConversationId(chatId);
+Sentry.setUser({ id: userId });
+```
+
+```text {tabTitle:Coding Agent}
+Add Sentry agent tracing to this app's AI calls. Check that tracing is on and that each AI SDK the app uses is supported, using `sentry docs`. In every handler that makes AI calls, set the Sentry conversation ID and user before the calls run.
+```
+
+</QuickStartRow>
+<QuickStartRow name="verify">
+
+Sign in with `sentry auth login` if you haven't, then replace `my-org/my-project` with your Sentry organization and project slugs. Look for `gen_ai` spans from your test request and its conversation. If they haven't arrived, wait a few seconds and retry.
+
+```bash
+sentry span list my-org/my-project --period 1h --query "span.op:gen_ai.*"
+sentry agent-conversation list my-org/my-project --period 1h
+```
+
+</QuickStartRow>
+<QuickStartRow name="links">
+
+[Supported Instrumentation](#supported-instrumentation) · [Tracking Conversations](#tracking-conversations) · [Privacy Controls](#privacy-controls) · [Manual Instrumentation](#manual-instrumentation) · [MCP Server Monitoring](#mcp-server-monitoring)
+
+</QuickStartRow>
+</QuickStartCard>
+
+</PlatformSection>
+
 With <Link to="/product/agents/">Sentry Agent Tracing</Link>, you can debug how an agent run flows through your application, and where it fails or slows down. Token usage, latency, and errors show up on that same trace, next to your requests, jobs, and logs. Multi-turn chats are grouped in <Link to="/product/agents/conversations/">Conversations</Link>.
 
+<PlatformSection notSupported={["javascript.nextjs"]}>
+
 <AgentSetupCallout skill="sentry-setup-ai-monitoring" />
+
+</PlatformSection>
 
 ## Supported Instrumentation
 
