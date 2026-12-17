@@ -1,5 +1,6 @@
 import {
   decideFormat,
+  type Decision,
   isPageRequest,
   markdownHeaders,
   profoundEntry,
@@ -10,6 +11,7 @@ import type {NextFetchEvent, NextRequest} from 'next/server';
 import {NextResponse, userAgent} from 'next/server';
 import {canonicalPath, markdownExportPath} from 'sentry-docs/canonical';
 import {DOCS_ORIGIN, isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
+import {MARKDOWN_AGENTS} from 'sentry-docs/lib/markdownAgents';
 import {
   AI_AGENT_PATTERN,
   matchPattern,
@@ -215,6 +217,26 @@ function recordClassification(
   });
 }
 
+/**
+ * Counts every Markdown response (unsampled), so the share of traffic served as
+ * Markdown, and which agents get it, can be tracked over time. `agent` is the
+ * token from MARKDOWN_AGENTS, so its values are bounded.
+ */
+function recordMarkdownServed(
+  detectionMethod: 'md_url' | 'format_param' | Decision['reason'],
+  decision: Decision
+): void {
+  Sentry.metrics.count('docs.markdown.served', 1, {
+    attributes: {
+      detection_method: detectionMethod,
+      ...(decision.agent && {
+        agent: decision.agent.token.toLowerCase(),
+        agent_kind: decision.agent.kind,
+      }),
+    },
+  });
+}
+
 // don't send Permanent Redirects (301) in dev mode - it gets cached for "localhost" by the browser
 const redirectStatusCode = process.env.NODE_ENV === 'development' ? 302 : 301;
 
@@ -335,7 +357,7 @@ const handleAIClientRedirect = (
 
   // Determine if this will be served as markdown
   const forceMarkdown = url.searchParams.get('format') === 'md';
-  const decision = decideFormat(request);
+  const decision = decideFormat(request, {agents: MARKDOWN_AGENTS});
   const clientWantsMarkdown = decision.format === 'markdown';
   const willServeMarkdown =
     (clientWantsMarkdown || forceMarkdown) && !url.pathname.endsWith('.md');
@@ -360,6 +382,7 @@ const handleAIClientRedirect = (
   // engine crawlers consolidate ranking to the human-readable URL instead of indexing the
   // raw markdown. AI agents don't act on this header, so LLM ingestion is unaffected.
   if (url.pathname.endsWith('.md')) {
+    recordMarkdownServed('md_url', decision);
     const response = nextWithClassification(request, classification);
     setMarkdownResponseHeaders(
       response,
@@ -393,6 +416,8 @@ const handleAIClientRedirect = (
       detectionMethod: forceMarkdown ? 'Manual format=md' : detectionMethod,
       targetUrl: newUrl.pathname,
     });
+
+    recordMarkdownServed(forceMarkdown ? 'format_param' : decision.reason, decision);
 
     // Clean up the format query parameter if it was used
     if (forceMarkdown) {

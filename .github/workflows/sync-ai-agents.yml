@@ -1,0 +1,100 @@
+name: Sync AI Agent User Agents
+
+on:
+  # Run weekly on Mondays at 9:30am UTC
+  schedule:
+    - cron: '30 9 * * 1'
+  # Allow manual trigger
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync-ai-agents:
+    runs-on: ubuntu-latest
+    name: 'Sync AI agent user agents from ai-robots-txt'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version: '22'
+
+      - name: Sync user agents
+        id: sync
+        run: |
+          node scripts/sync-ai-agents.mjs
+
+          if git diff --quiet; then
+            echo "has_changes=false" >> $GITHUB_OUTPUT
+            echo "No changes detected"
+          else
+            echo "has_changes=true" >> $GITHUB_OUTPUT
+            git diff -U0 src/data/ai-robots-txt.json | grep -E '^[+-]    "' > agent-changes.txt || true
+          fi
+
+      # Created after the sync script runs, so it never sees a write token.
+      - name: Get sentry-docs write token
+        if: steps.sync.outputs.has_changes == 'true'
+        id: token
+        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
+        with:
+          client-id: ${{ vars.SENTRY_INTERNAL_APP_ID }}
+          private-key: ${{ secrets.SENTRY_INTERNAL_APP_PRIVATE_KEY }}
+          owner: getsentry
+          repositories: sentry-docs
+          permission-contents: write
+          permission-pull-requests: write
+
+      # Push the sync branch as the app so the PR triggers CI.
+      - name: Configure git credentials
+        if: steps.sync.outputs.has_changes == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: gh auth setup-git
+
+      - name: Create Pull Request
+        if: steps.sync.outputs.has_changes == 'true'
+        env:
+          GITHUB_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          git config user.email "bot@getsentry.com"
+          git config user.name "getsentry-bot"
+
+          # Create branch with timestamp to avoid collisions on same-day runs
+          branch="bot/sync-ai-agents-$(date +%Y%m%d-%H%M%S)"
+          git checkout -b "$branch"
+
+          git add src/data/ai-robots-txt.json
+          git commit -m "Sync AI agent user agents from ai-robots-txt"
+          git push --set-upstream origin "$branch"
+
+          gh pr create \
+            --title "Sync AI agent user agents from ai-robots-txt" \
+            --body "$(cat <<EOF
+          ## Summary
+
+          Automated weekly sync of [ai-robots-txt](https://github.com/ai-robots-txt/ai.robots.txt) into \`src/data/ai-robots-txt.json\`. Nothing reads this snapshot at runtime, so merging it doesn't change which agents get Markdown.
+
+          ### Changes
+
+          \`\`\`diff
+          $(cat agent-changes.txt)
+          \`\`\`
+
+          Each line shows the name and what upstream says it does.
+
+          ### Review Checklist
+
+          - [ ] Checked each added name: should it get Markdown?
+
+          Names already in the shared [\`@sentry/agent-markdown\`](https://www.npmjs.com/package/@sentry/agent-markdown) list need nothing. To serve Markdown to a new one on docs, add it to \`DOCS_AGENTS\` in \`src/lib/markdownAgents.ts\` on this branch, with its \`kind\`. Agents that drive a browser (\`browser-agent\`) get HTML. Names every Sentry site should know belong in the shared package instead.
+
+          ---
+          *This PR was automatically created by the [AI Agent Sync workflow](https://github.com/getsentry/sentry-docs/actions/workflows/sync-ai-agents.yml).*
+          EOF
+          )"
