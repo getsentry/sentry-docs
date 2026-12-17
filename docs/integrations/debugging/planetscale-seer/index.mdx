@@ -25,16 +25,16 @@ You also need access to the PlanetScale organizations you're connecting. PlanetS
 
 </Alert>
 
-We recommend approving the connection with a service account: a PlanetScale user created for this integration, for example on a shared team mailbox, that belongs to every PlanetScale organization you want to connect. The connection then keeps working when people leave those organizations. PlanetScale [service tokens](https://planetscale.com/docs/concepts/service-tokens) can't approve the connection, because PlanetScale requires a signed-in user to authorize it.
+We recommend approving the connection with a service account: a PlanetScale user created for this integration, for example on a shared team mailbox, that belongs to every PlanetScale organization you want to connect. The connection then keeps working when people leave those organizations. PlanetScale [service tokens](https://planetscale.com/docs/api/service-tokens) can't approve the connection, because PlanetScale requires a signed-in user to authorize it.
 
 1. Navigate to [Seer Connector Settings](https://sentry.io/orgredirect/organizations/:orgslug/settings/seer/connectors/).
 2. Select the PlanetScale for Seer integration and click **Add Organization**.
-3. Click **Authorize PlanetScale**. A PlanetScale authorization window opens. If it doesn't, allow popups from Sentry in your browser and click **Authorize PlanetScale** again.
+3. Check the box acknowledging that a PlanetScale service account is recommended, then click **Authorize PlanetScale**. A PlanetScale authorization window opens. If it doesn't, allow popups from Sentry in your browser and click **Authorize PlanetScale** again. If you close the window before approving, click **Reopen authorization window**.
 4. In the PlanetScale window, select the organizations Seer should read, review the requested access, and approve it.
 
    Sentry's app requests read-only access to your organizations, databases, branches, and query insights. The connection covers each selected organization's current and future databases; you don't select individual databases during setup.
 
-5. After you approve, Sentry checks which organizations it can read before completing installation. PlanetScale lists every organization you belong to, so Sentry keeps only the ones whose databases it can list, which are the ones you selected. Seer only queries those organizations. The new connection appears as **PlanetScale (_Organization Names_)**.
+5. After you approve, Sentry checks which organizations it can read before completing installation. PlanetScale lists every organization your PlanetScale user belongs to, including ones you didn't select, so Sentry keeps only the ones whose databases it can list: the ones you selected. Sentry checks up to 100 organizations, so the approving user must belong to 100 or fewer. Seer only queries the organizations Sentry keeps. The new connection appears as **PlanetScale (_Organization Names_)**, or as **PlanetScale (_N_ organizations)** when the names are too long to show.
 
    This check doesn't test every database's insights, metrics, or schemas. If setup fails, the error appears in the setup modal. Correct the problem and click **Authorize PlanetScale** again. You can retry in the same setup modal.
 
@@ -42,25 +42,28 @@ We recommend approving the connection with a service account: a PlanetScale user
 
 The integration has no settings to edit. Sentry refreshes the PlanetScale access token automatically, so you don't need to create or rotate API keys or service tokens.
 
-PlanetScale grants belong to the user who approved them, not to the PlanetScale organization. If that user leaves an organization or loses access to it, Seer can no longer read that organization, and Sentry may not detect this. The other connected organizations keep working. Reconnect using another user who has access, ideally a service account.
+PlanetScale grants belong to the user who approved them, not to the PlanetScale organization. If that user leaves an organization or loses access to it, Seer can no longer read that organization, and Sentry may not detect this. The other connected organizations keep working. Reconnect using another user who has access to every connected organization, ideally a service account. If that user can't list databases in one of them, Sentry sees a different set of organizations and asks you to uninstall and install again instead.
 
-To reauthorize the connection, open the [**Configurations** tab in PlanetScale for Seer settings](https://sentry.io/orgredirect/organizations/:orgslug/settings/integrations/planetscale/?tab=configurations). Click **Configure** for your organization, then **Reconnect PlanetScale**. Click **Authorize PlanetScale** and select the same PlanetScale organizations.
+To reauthorize the connection, open the [**Configurations** tab in PlanetScale for Seer settings](https://sentry.io/orgredirect/organizations/:orgslug/settings/integrations/planetscale/?tab=configurations). Click **Configure** for your organization, then **Reconnect PlanetScale**. Check the service account acknowledgement, click **Authorize PlanetScale**, and select the same PlanetScale organizations. This also works when the connection has been disabled.
 
-To add or remove PlanetScale organizations, uninstall the current connection first, then install the integration again and select the new set.
+To add or remove PlanetScale organizations, uninstall the current connection, then install the integration again and select the new set. Sentry takes up to 15 minutes to remove the old connection, which shows as **pending deletion** until then. Wait until it's gone before installing again.
 
-When you uninstall the integration, Sentry attempts to revoke its access in PlanetScale. If another Sentry organization is connected through the same grant, Sentry keeps it so that organization's connection keeps working.
+Sentry organizations that connect the same set of PlanetScale organizations share one connection, which uses the grant most recently approved from any of them. When you uninstall the integration, Sentry attempts to revoke its grant in PlanetScale. If another Sentry organization still shares the connection, Sentry keeps the grant so that organization's connection keeps working.
 
 ## Troubleshooting
 
 If the connection needs attention:
 
-- **PlanetScale authorization was canceled:** You closed or declined the PlanetScale authorization window. Click **Authorize PlanetScale** to try again.
+- **PlanetScale authorization was canceled:** You declined access on PlanetScale's authorization screen. Click **Authorize PlanetScale** to try again.
 - **The authorization popup was blocked:** Allow popups from Sentry in your browser, then click **Authorize PlanetScale** again.
 - **Could not reach PlanetScale:** PlanetScale could not be reached during setup. Wait a moment, then try again.
 - **PlanetScale authorization failed:** Confirm that you have access to the PlanetScale organization and approved the requested access, then authorize it again.
+- **The previous PlanetScale connection is still being removed:** You uninstalled the integration recently, and Sentry is still removing the old connection. Try again in about 15 minutes.
+- **Your PlanetScale user belongs to too many organizations for Sentry to check which ones you selected:** Sentry checks up to 100 organizations. Connect with a PlanetScale user that belongs to fewer, such as a service account that belongs only to the organizations you want to connect.
 - **On the PlanetScale authorization screen, select at least one organization whose databases you can access, then connect again:** Sentry couldn't list databases in any of the organizations you selected, so Seer would have nothing to read. Authorize again and select an organization where your PlanetScale user can view databases, or ask a member with that access to connect it, ideally with a service account.
+- **In the PlanetScale OAuth app settings, grant only these access scopes:** PlanetScale granted Sentry different access than Sentry's app is set up for. You can't fix this from your PlanetScale account. Contact Sentry support with the error shown.
 - **Could not verify the connection to PlanetScale:** Retry authorization. If the error persists, contact Sentry support with the error shown.
-- **To change which PlanetScale organizations Seer can read, uninstall the current PlanetScale integration, then install it again:** Your Sentry organization is already connected to a different set of PlanetScale organizations, and a connection's set can't be changed in place. To keep the current connection, select the same organizations when you reauthorize.
-- **The integration was disabled:** Sentry disables the connection if PlanetScale rejects its refresh token, for example after the grant is revoked. Click **Reconnect PlanetScale** in the integration settings and select the same organizations again.
-- **Seer says it can't access PlanetScale, but the integration is active:** The user who approved the connection may have left the PlanetScale organization or lost access to it. Reconnect with a user who has access, ideally a service account.
+- **To change which PlanetScale organizations Seer can read, uninstall the current PlanetScale integration, then install it again:** Your Sentry organization is already connected to a different set of PlanetScale organizations, and a connection's set can't be changed in place. To keep the current connection, select the same organizations when you reauthorize, with a user who can list databases in all of them.
+- **The integration was disabled:** Sentry disables the connection if PlanetScale rejects its refresh token, for example after the grant is revoked. In the **Configurations** tab, click **Configure**, then **Reconnect PlanetScale**, and select the same organizations again.
+- **Seer says it can't access PlanetScale, but the integration is active:** The user who approved the connection may have left the PlanetScale organization or lost access to it. Reconnect with a user who has access to every connected organization, ideally a service account.
 - **Setup succeeds, but Seer can't read insights, metrics, or schemas:** Setup verifies the organizations, not every database. Confirm that the database belongs to one of the connected PlanetScale organizations and that the authorizing user can read it in PlanetScale.
