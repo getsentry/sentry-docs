@@ -1,0 +1,133 @@
+---
+title: TanStack AI
+description: "Adds instrumentation for TanStack AI. (default)"
+supportedCategories:
+  - server
+  - serverless
+notSupported:
+  - javascript.cloudflare
+---
+
+<Alert>
+
+Requires SDK version `11.21.0` or higher. The integration is enabled by default from SDK version `11.26.0`.
+
+</Alert>
+
+_Import name: `Sentry.tanstackAIIntegration`_
+
+This integration is enabled by default when tracing is enabled. If you'd like to modify your default integrations, read [this](./../#modifying-default-integrations).
+
+The `tanstackAIIntegration` adds instrumentation for [`@tanstack/ai`](https://www.npmjs.com/package/@tanstack/ai) to capture <PlatformLink to="/agent-tracing/">agent tracing</PlatformLink> `gen_ai` spans, recording model, token usage, latency, tool calls, and (when enabled) inputs and outputs.
+
+```javascript
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  // Tracing must be enabled for agent tracing to work.
+  // `tanstackAIIntegration` is then on by default; add it to `integrations` only to change its options.
+  tracesSampleRate: 1.0,
+});
+```
+
+TanStack AI adapters call provider SDKs such as `openai`, `@anthropic-ai/sdk`, and `@google/genai`. The <PlatformLink to="/configuration/integrations/openai/">OpenAI</PlatformLink>, <PlatformLink to="/configuration/integrations/anthropic/">Anthropic</PlatformLink>, and <PlatformLink to="/configuration/integrations/google-genai/">Google Gen AI</PlatformLink> integrations skip these model calls, so each model call is recorded once and token usage is not counted twice.
+
+If a `chat()` call also uses TanStack AI's `otelMiddleware` with a Sentry tracer, each run is recorded twice. Remove `otelMiddleware` to avoid duplicate spans.
+
+To group multi-turn chats in [Conversations](/product/agents/conversations/) and show who started them, set a conversation ID and user in every request that makes AI calls. See <PlatformLink to="/agent-tracing/#tracking-conversations">Tracking Conversations</PlatformLink>. A `threadId` passed to `chat()` is recorded as the conversation ID.
+
+<PlatformSection supported={["javascript.deno"]}>
+
+On Deno, preload Sentry's import hook so TanStack AI can be instrumented:
+
+```bash
+deno run --allow-net --allow-env --allow-read --allow-sys --allow-write --preload=npm:@sentry/deno/import app.ts
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.bun", "javascript.elysia"]}>
+
+<PlatformSection supported={["javascript.elysia"]}>
+
+With the Node.js adapter, no build step is needed. The integration is enabled by default when tracing is enabled.
+
+</PlatformSection>
+
+On Bun, add `sentryBunPlugin()` to your build so the plugin can instrument the bundled TanStack AI package:
+
+```typescript {filename:build.ts}
+import { sentryBunPlugin } from "@sentry/bun/plugin";
+
+await Bun.build({
+  entrypoints: ["./src/index.ts"],
+  outdir: "./dist",
+  target: "bun",
+  plugins: [sentryBunPlugin()],
+});
+```
+
+`@tanstack/ai` must be part of the bundle. The plugin only runs during a build, so applications started with `bun run` without a build step are not instrumented.
+
+</PlatformSection>
+
+## Supported Operations
+
+By default, tracing support is added to the following TanStack AI calls:
+
+- `chat()` - Agent runs, with a span for each model call and each tool run. Streaming and non-streaming calls are both supported.
+- `embed()` - Embedding requests
+- `decide()` - Evaluation requests
+- `summarize()` - Summarization requests, including streamed summaries
+- `generateImage()`, `generateSpeech()`, `generateTranscription()`, `generateAudio()` - Media generation requests
+
+Tracing for `embed()`, `decide()`, `summarize()`, and the media activities requires SDK version `11.28.0` or higher.
+
+## Supported Versions
+
+- `@tanstack/ai`: `>=1.0.0 <2`
+
+## Options
+
+### `recordInputs`
+
+_Type: `boolean | (call) => boolean | undefined` (optional)_
+
+Records inputs to TanStack AI calls (such as prompts, messages, and tool arguments).
+
+Defaults to `true` if `dataCollection.genAI.inputs` is `true`, which is the default. Pass a function to decide per call. It receives the options object of the call, and returning `undefined` falls back to the default.
+
+### `recordOutputs`
+
+_Type: `boolean | (call) => boolean | undefined` (optional)_
+
+Records outputs from TanStack AI calls (such as generated text, tool calls, and tool results).
+
+Defaults to `true` if `dataCollection.genAI.outputs` is `true`, which is the default. Pass a function to decide per call, like `recordInputs`.
+
+### `onSpanStart`
+
+_Type: `(span, call) => void` (optional)_
+
+Runs after each span starts, with the span and the options object of the call. Use it to add your own attributes from request-scoped state.
+
+### `onSpanEnd`
+
+_Type: `(span, call, result) => void` (optional)_
+
+Runs right before each span ends. `result.error` is set when the call, model call, or tool run failed. This can run in another async context than the call, for example when a stream is read later.
+
+```javascript
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  tracesSampleRate: 1.0,
+  integrations: [
+    Sentry.tanstackAIIntegration({
+      recordInputs: false,
+      recordOutputs: false,
+      onSpanStart: (span) => {
+        span.setAttribute("app.feature", "support-chat");
+      },
+    }),
+  ],
+});
+```
