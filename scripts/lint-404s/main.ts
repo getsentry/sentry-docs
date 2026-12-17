@@ -196,7 +196,11 @@ async function main() {
     );
   }
 
-  async function checkLink(link: Link, pageUrl: URL): Promise<LinkProblem | null> {
+  async function checkLink(
+    link: Link,
+    pageUrl: URL,
+    checkAnchors: boolean
+  ): Promise<LinkProblem | null> {
     const resolvedUrl = resolveLinkUrl(link.href, pageUrl);
     if (!resolvedUrl) {
       return 'not-found';
@@ -209,7 +213,7 @@ async function main() {
     // `/platform-redirect/` sends readers to the page in `next` for the platform
     // they pick, so the anchor belongs to a page this check cannot know.
     const anchor =
-      trimSlashes(fullUrl.pathname) === 'platform-redirect'
+      !checkAnchors || trimSlashes(fullUrl.pathname) === 'platform-redirect'
         ? null
         : getLinkAnchor(fullUrl);
 
@@ -261,10 +265,13 @@ async function main() {
             links.push({href, innerText: toString(node)});
           }
         });
+        // API reference text comes from the API schema in getsentry/sentry, so
+        // anchors there can't be fixed in this repo.
+        const checkAnchors = !slug.startsWith('api/');
         const brokenLinks = (
           await Promise.all(
             links.map(async link => {
-              const problem = await checkLink(link, pageUrl);
+              const problem = await checkLink(link, pageUrl, checkAnchors);
               return problem ? {...link, problem} : null;
             })
           )
