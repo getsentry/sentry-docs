@@ -198,7 +198,7 @@ Controls which categories of data the SDK's integrations collect automatically. 
 
 Calling `ConfigureDataCollection` opts you in to Data Collection. Every category you don't set uses the default below, which collects it, including user identity, and `SendDefaultPii` stops controlling those categories. If you haven't set `SendDefaultPii` to `true`, the SDK then starts sending data it didn't send before, such as IP addresses, cookies, and the headers of failed HTTP requests. Turn off the categories you don't need.
 
-Starting with version 7.2.0, that also includes the machine name, except on Android and iOS. To leave it out, set <PlatformLink to="/configuration/options/#AttachServerName">`AttachServerName`</PlatformLink> to `false`. ASP.NET Core and ASP.NET apps ignore this option and always send it.
+Starting with version 7.2.0, that also includes the machine name, except on Android, iOS, and Mac Catalyst, and in MAUI and Blazor WebAssembly apps. To leave it out, set `HostName` to `false`.
 
 </Alert>
 
@@ -231,6 +231,7 @@ options.ConfigureDataCollection(dataCollection =>
 | `GraphQL.Variables`    | `bool`                       | `true`              | The variables of failed GraphQL client requests. GraphQL servers can echo variable values in error messages, which this option doesn't filter.                                |
 | `GenAI.Inputs`         | `bool`                       | `true`              | AI inputs recorded by `Sentry.Extensions.AI`: system instructions, prompt messages, tool definitions, and tool call arguments.                                                |
 | `GenAI.Outputs`        | `bool`                       | `true`              | AI outputs recorded by `Sentry.Extensions.AI`: response text and tool call results.                                                                                           |
+| `HostName`             | `bool`                       | `true`              | The machine name, sent as the server name. See below.                                                                                                                         |
 
 `HttpBodies` is a set of flags:
 
@@ -248,6 +249,12 @@ Combine flags with `|`, or use `HttpBodyTypes.None` to collect no bodies.
 - `KeyValueCollectionBehavior.AllowList(...)`: Collect every key, but send values only for keys that match the terms you pass. All other values are replaced with `[Filtered]`.
 
 You can also assign `true` (the same as `DenyList()`) or `false` (the same as `Off`).
+
+`HostName` controls the machine name (`Environment.MachineName`), which the SDK sends as the server name of events, as `SERVER_NAME` in the request data of ASP.NET Core events, and as `server.address` on logs and metrics. If you set <PlatformLink to="/configuration/options/#ServerName">`ServerName`</PlatformLink>, the SDK always sends that as the server name instead. `HostName` is available starting with version 7.2.0.
+
+`HostName` defaults to `false` on Android, iOS, and Mac Catalyst, and in MAUI and Blazor WebAssembly apps, where the machine name is the name of the user's device. On desktop, the machine name often includes the user's name, so set `HostName` to `false` if you don't want to send it. Before version 7.2.0, apps on a user's device sent the machine name when `SendDefaultPii` was `true`. To keep sending it, set `HostName` to `true`, or set `ServerName` to `Environment.MachineName`.
+
+Until you call `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`, and never where `HostName` defaults to `false`. ASP.NET Core events and ASP.NET request events are the exception: they always include it.
 
 Terms match key names as case-insensitive substrings. The built-in sensitive terms are `auth`, `token`, `secret`, `password`, `passwd`, `pwd`, `key`, `jwt`, `bearer`, `sso`, `saml`, `csrf`, `xsrf`, `credentials`, `session`, `sid`, and `identity`. They always apply, even to keys that match an allow-list term. Cookie names are also matched against extra terms for common session and sign-in cookies, such as `remember`, `__secure-`, and `.aspnetcore.`.
 
@@ -333,15 +340,15 @@ options.ConfigureDataCollection(dataCollection =>
     dataCollection.HttpBodies = HttpBodyTypes.IncomingRequest;
     dataCollection.GraphQL.Document = false;
     dataCollection.GraphQL.Variables = false;
+    dataCollection.HostName = false;
 });
-options.AttachServerName = false;
 ```
 
 It still differs from `SendDefaultPii = false` in a few ways:
 
 - Failed outgoing HTTP requests include their headers, which follow `HttpHeaders`, and their URL fragment, which follows `UrlQueryParams`.
 - SQL statements are sanitized.
-- ASP.NET Core and ASP.NET apps ignore `AttachServerName`, so their logs include the machine name. So do ASP.NET events captured outside a request.
+- ASP.NET Core events and ASP.NET request events leave out the machine name, which `SendDefaultPii = false` sent. To keep sending it there, remove `dataCollection.HostName = false`.
 - Credentials in URLs that your app adds to breadcrumbs or span descriptions, such as `https://user:password@example.com`, are sent as they are. The SDK still removes them from the URLs it records itself.
 
 Once you call `ConfigureDataCollection`, `SendDefaultPii` controls only one thing: whether the deprecated <PlatformLink to="/tracing/instrumentation/opentelemetry/">`Sentry.OpenTelemetry`</PlatformLink> integration sets the user from ASP.NET Core. If you rely on that, keep `SendDefaultPii = true` as well.
@@ -352,25 +359,7 @@ Once you call `ConfigureDataCollection`, `SendDefaultPii` controls only one thin
 
 This option can be used to supply a server name. When provided, the name of the server is sent along and persisted in the event. For many integrations, the server name actually corresponds to the device hostname, even in situations where the machine is not actually a server.
 
-If you don't set it, <PlatformLink to="/configuration/options/#AttachServerName">`AttachServerName`</PlatformLink> controls whether the SDK sends the machine name instead.
-
-</SdkOption>
-
-<SdkOption name="AttachServerName" type="bool" defaultValue="true" defaultNote="false on Android and iOS" availableSince="7.2.0">
-
-Whether the SDK sends the machine name (`Environment.MachineName`) as the server name when <PlatformLink to="/configuration/options/#ServerName">`ServerName`</PlatformLink> isn't set. If you set `ServerName`, the SDK sends that as the server name instead.
-
-ASP.NET Core and ASP.NET apps, including those built on them such as Blazor Server and Google Cloud Functions, ignore this option and behave as if it were `true`, since there the machine name identifies a server you run. Worker services and other apps follow it.
-
-On Android and iOS, this option is off by default. Before version 7.2.0, these apps sent it when `SendDefaultPii` was `true`. To keep sending it, turn this option on.
-
-To leave it out, turn this option off:
-
-```csharp
-options.AttachServerName = false;
-```
-
-Until you call <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink>, the SDK sends the machine name only when the deprecated `SendDefaultPii` option is also `true`. Events in ASP.NET Core apps, and events captured during requests in ASP.NET apps, are the exception: they always include it.
+If you don't set it, the `HostName` category of <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink> controls whether the SDK sends the machine name instead.
 
 </SdkOption>
 

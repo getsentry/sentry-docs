@@ -96,11 +96,9 @@ Entity Framework Core also logs each command it runs, and the logging integratio
 
 If you assign a value to <PlatformLink to="/configuration/options/#ServerName">`ServerName`</PlatformLink>, the SDK sends it with every event.
 
-Otherwise, starting with version 7.2.0, <PlatformLink to="/configuration/options/#AttachServerName">`AttachServerName`</PlatformLink> controls whether the SDK sends the machine name (`Environment.MachineName`). It defaults to `true`, except on Android and iOS, where the machine name is the name of the user's device. On desktop, the machine name often includes the user's name, so set `AttachServerName` to `false` if you don't want to send it.
+Otherwise, starting with version 7.2.0, `HostName` controls whether the SDK sends the machine name (`Environment.MachineName`): as the server name of events, as `SERVER_NAME` in the request data of ASP.NET Core events, and as `server.address` on logs and metrics. It defaults to `true`, except on Android, iOS, and Mac Catalyst, and in MAUI and Blazor WebAssembly apps, where the machine name is the name of the user's device. On desktop, the machine name often includes the user's name, so set `HostName` to `false` if you don't want to send it.
 
-ASP.NET Core and ASP.NET apps ignore `AttachServerName` and behave as if it were `true`, since there the machine name identifies a server you run. ASP.NET Core also adds the machine name to the request data of events and transactions, as `SERVER_NAME`, even when you set `ServerName`.
-
-Without `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`. Events in ASP.NET Core apps, and events captured during requests in ASP.NET apps, are the exception: they always include it.
+Without `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`, and never where `HostName` defaults to `false`. ASP.NET Core events and ASP.NET request events are the exception: they always include it.
 
 ## General Device Information
 
