@@ -88,6 +88,8 @@ config.send_client_reports = false
 
 If this flag is enabled, [certain personally identifiable information (PII)](/platforms/ruby/data-management/data-collected/) is added to Sentry events.
 
+Assigning `send_default_pii` rebuilds [`data_collection`](#data_collection) and discards any `data_collection` settings made earlier in the `init` block. Use only one of the two options.
+
 If you enable this option, be sure to manually remove what you don't want to send using our features for managing [_Sensitive Data_](../../data-management/sensitive-data/).
 
 </SdkOption>
@@ -109,20 +111,20 @@ Sentry.init do |config|
 end
 ```
 
-| Key                     | Type                            | Default (7.0.0) | Default (8.0.0) | Description                                                                                                                                              |
-| ----------------------- | ------------------------------- | --------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `user_info`             | `Boolean`                       | `false`         | `true`          | Automatically collect user information, including the IP address inferred from Rack requests. Explicitly set user data is not gated.                     |
-| `cookies`               | `Boolean \| KeyValueCollection` | `:off`          | `:deny_list`    | Collect cookie names and values. Sensitive values are scrubbed.                                                                                          |
-| `http_headers.request`  | `Boolean \| KeyValueCollection` | `:deny_list`    | `:deny_list`    | Collect HTTP request headers.                                                                                                                            |
-| `http_headers.response` | `Boolean \| KeyValueCollection` | `:deny_list`    | `:deny_list`    | Collect HTTP response headers.                                                                                                                           |
-| `http_bodies`           | `Array<Symbol>`                 | `[]`            | all body types  | Body types to collect: `:incoming_request`, `:outgoing_request`, `:incoming_response`, and `:outgoing_response`. Set to `[]` to disable body collection. |
-| `url_query_params`      | `Boolean \| KeyValueCollection` | `:off`          | `:deny_list`    | Collect URL query parameters. Sensitive values are scrubbed.                                                                                             |
-| `database_query_data`   | `Boolean`                       | `false`         | `true`          | Collect data associated with database queries, such as bound parameters and Redis command arguments.                                                     |
-| `queues`                | `Boolean`                       | `false`         | `true`          | Collect Active Job arguments and execution context, and job arguments from Sidekiq, Resque, and Delayed Job (since 7.3.0).                               |
-| `stack_frame_variables` | `Boolean`                       | `false`         | `false`         | Capture local variable values in stack frames.                                                                                                           |
-| `frame_context_lines`   | `Integer`                       | `3`             | `3`             | Source code lines captured around each stack frame.                                                                                                      |
+| Key                     | Type                            | Default (7.0.0) | Default (8.0.0) | Description                                                                                                                                     |
+| ----------------------- | ------------------------------- | --------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `user_info`             | `Boolean`                       | `false`         | `true`          | Automatically collect user information, including the IP address inferred from Rack requests. Explicitly set user data is not gated.            |
+| `cookies`               | `Boolean \| KeyValueCollection` | `:off`          | `:deny_list`    | Collect cookie names and values. Sensitive values are scrubbed.                                                                                 |
+| `http_headers.request`  | `Boolean \| KeyValueCollection` | `:deny_list`    | `:deny_list`    | Collect HTTP request headers.                                                                                                                   |
+| `http_headers.response` | `Boolean \| KeyValueCollection` | `:deny_list`    | `:deny_list`    | Has no effect. The SDK doesn't collect HTTP response headers.                                                                                   |
+| `http_bodies`           | `Array<Symbol>`                 | `[]`            | all body types  | Body types to collect: `:incoming_request` and `:outgoing_request`. Response body types have no effect. Set to `[]` to disable body collection. |
+| `url_query_params`      | `Boolean \| KeyValueCollection` | `:off`          | `:deny_list`    | Collect URL query parameters. Sensitive values are scrubbed.                                                                                    |
+| `database_query_data`   | `Boolean`                       | `false`         | `true`          | Collect data associated with database queries, such as bound parameters and Redis command arguments.                                            |
+| `queues`                | `Boolean`                       | `false`         | `true`          | Collect Active Job arguments and execution context, and job arguments from Sidekiq, Resque, and Delayed Job (since 7.3.0).                      |
+| `stack_frame_variables` | `Boolean \| KeyValueCollection` | `false`         | `false`         | Capture local variable values in stack frames. Sensitive values are scrubbed.                                                                   |
+| `frame_context_lines`   | `Integer`                       | `3`             | `3`             | Source code lines captured around each stack frame.                                                                                             |
 
-The `cookies`, `http_headers.request`, `http_headers.response`, and `url_query_params` categories use `KeyValueCollection`. You can also set these options to a boolean: `true` uses `:deny_list` mode and `false` uses `:off` mode. Set `mode` to control whether values are collected:
+The `cookies`, `http_headers.request`, `http_headers.response`, `url_query_params`, and `stack_frame_variables` categories use `KeyValueCollection`. You can also set these options to a boolean: `true` uses `:deny_list` mode and `false` uses `:off` mode. Set `mode` to control whether values are collected:
 
 ```ruby
 # :off         -> collect no keys or values

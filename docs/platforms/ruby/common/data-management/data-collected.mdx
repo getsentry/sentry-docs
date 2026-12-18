@@ -12,7 +12,7 @@ The category types and amount of data collected vary, depending on the integrati
 
 By default, the Sentry SDK will include non-sensitive HTTP headers from a `Rack` request. Sensitive headers such as IP addresses and `HTTP_AUTHORIZATION` will be filtered out by default.
 
-Use `config.data_collection.http_headers.request` to control request header collection. Request and response headers can be configured independently with `http_headers.request` and `http_headers.response`. Set either option to `true` to collect non-sensitive values, or `false` to disable collection.
+Use `config.data_collection.http_headers.request` to control request header collection. Set it to `true` to collect non-sensitive values, or `false` to disable collection. The SDK doesn't collect response headers, so `http_headers.response` has no effect.
 
 ## Cookies
 
@@ -38,15 +38,21 @@ The request URL (without query string) of outgoing and incoming HTTP requests is
 
 ## Request Query String
 
+By default, the Sentry SDK doesn't send the query string.
+
 Use `config.data_collection.url_query_params` to control the query string of outgoing and incoming HTTP requests. Set it to `false` to disable collection, or `true` to collect values except those matching the built-in sensitive data filters. To restrict which values are sent, use `:allow_list` and `terms` instead.
 
 ## Request Body
+
+By default, the Sentry SDK doesn't send request bodies.
 
 Use `config.data_collection.http_bodies` to control request body collection. For example, to collect incoming and outgoing request bodies:
 
 ```ruby
 config.data_collection.http_bodies = [:incoming_request, :outgoing_request]
 ```
+
+The SDK doesn't collect response bodies, so `:incoming_response` and `:outgoing_response` have no effect.
 
 We try to decode JSON and form data bodies in UTF-8 encoding. Raw byte payloads will not be sent to Sentry.
 
@@ -80,12 +86,7 @@ You can start sending local variables to Sentry by setting `config.data_collecti
 
 ## GraphQL Data
 
-The `graphql` configuration controls whether the GraphQL integration collects documents and variables. You can disable either category independently:
-
-```ruby
-config.data_collection.graphql.document = false
-config.data_collection.graphql.variables = false
-```
+The GraphQL integration uses the `graphql` gem's `GraphQL::Tracing::SentryTrace` to create spans. The SDK doesn't read `config.data_collection.graphql.document` or `config.data_collection.graphql.variables`, so these options have no effect.
 
 ## SQL Queries
 
