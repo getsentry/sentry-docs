@@ -118,7 +118,7 @@ end
 | `http_bodies`           | `Array<Symbol>`                 | `[]`            | all body types  | Body types to collect: `:incoming_request`, `:outgoing_request`, `:incoming_response`, and `:outgoing_response`. Set to `[]` to disable body collection. |
 | `url_query_params`      | `Boolean \| KeyValueCollection` | `:off`          | `:deny_list`    | Collect URL query parameters. Sensitive values are scrubbed.                                                                                             |
 | `database_query_data`   | `Boolean`                       | `false`         | `true`          | Collect data associated with database queries, such as bound parameters and Redis command arguments.                                                     |
-| `queues`                | `Boolean`                       | `false`         | `true`          | Collect queue or Active Job arguments and execution context where the integration supports it.                                                           |
+| `queues`                | `Boolean`                       | `false`         | `true`          | Collect Active Job arguments and execution context, and job arguments from Sidekiq, Resque, and Delayed Job (since 7.3.0).                               |
 | `stack_frame_variables` | `Boolean`                       | `false`         | `false`         | Capture local variable values in stack frames.                                                                                                           |
 | `frame_context_lines`   | `Integer`                       | `3`             | `3`             | Source code lines captured around each stack frame.                                                                                                      |
 
@@ -220,7 +220,7 @@ You may provide your own `LineCache` for matching paths with source files to pop
 
 <SdkOption name="environment" type="String" defaultValue="development">
 
-Sets the environment. This string is freeform and not set by default. A release can be associated with more than one environment so that you can separate them in the UI (think `staging` vs `prod` or similar).
+Sets the environment. This string is freeform. A release can be associated with more than one environment so that you can separate them in the UI (think `staging` vs `prod` or similar).
 
 Sentry automatically sets the current environment from the environment variables: `SENTRY_CURRENT_ENV`, `SENTRY_ENVIRONMENT`, `RAILS_ENV`, `RACK_ENV` in that order and defaults to `development`.
 
@@ -240,15 +240,15 @@ config.enabled_environments = %w[production]
 
 </SdkOption>
 
-<SdkOption name="excluded_exceptions" type="Array" defaultValue="Sentry::Configuration::IGNORE_DEFAULT">
+<SdkOption name="excluded_exceptions" type="Array" defaultValue="Sentry::Configuration::IGNORE_DEFAULT + Sentry::Configuration::PUMA_IGNORE_DEFAULT">
 
-You can use this option to stop getting notifications about certain exceptions. In the example below, the exceptions Rails uses to generate 404 responses will be suppressed.
+You can use this option to stop getting notifications about certain exceptions. In the example below, `MyApp::IgnorableError` will be suppressed.
 
 ```ruby
-config.excluded_exceptions += ['ActionController::RoutingError', 'ActiveRecord::RecordNotFound']
+config.excluded_exceptions += ['MyApp::IgnorableError']
 ```
 
-You can find the list of exceptions that are excluded by default in `Sentry::Configuration::IGNORE_DEFAULT`. It is suggested that you append to these defaults rather than overwrite them with `=`.
+You can find the list of exceptions that are excluded by default in `Sentry::Configuration::IGNORE_DEFAULT` and `Sentry::Configuration::PUMA_IGNORE_DEFAULT`. Integrations add their own defaults too: `sentry-rails` excludes `Sentry::Rails::IGNORE_DEFAULT` (including `ActionController::RoutingError` and `ActiveRecord::RecordNotFound`), and `sentry-sidekiq` excludes `Sentry::Sidekiq::IGNORE_DEFAULT`. It is suggested that you append to these defaults rather than overwrite them with `=`.
 
 </SdkOption>
 
@@ -505,7 +505,7 @@ The callback typically gets a second argument (called a "hint") which contains t
 
 <SdkOption name="background_worker_threads" type="Integer">
 
-Sentry will send events in a non-blocking way with its own background worker. By default, the worker holds a thread pool that has [the number of available processors](https://ruby-concurrency.github.io/concurrent-ruby/master/Concurrent.html#available_processor_count-class_method) threads. But you can override it as follows:
+Sentry will send events in a non-blocking way with its own background worker. By default, the worker's thread pool has half as many threads as [the number of available processors](https://ruby-concurrency.github.io/concurrent-ruby/master/Concurrent.html#available_processor_count-class_method), rounded up. But you can override it as follows:
 
 ```ruby
 config.background_worker_threads = 5
@@ -564,11 +564,13 @@ end
 
 <SdkOption name="spotlight" type="Boolean | String" defaultValue="false">
 
-Whether to also capture events and traces into [Spotlight](https://spotlightjs.com/).
+Whether to also send events and traces to Sentry Local (Spotlight), a local server you start with [`sentry local`](https://cli.sentry.dev/commands/local/).
 
-If you set this to true, Sentry will send events and traces to the local Sidecar proxy at `http://localhost:8969/stream`.
+If you set this to true, Sentry will send events and traces to `http://localhost:8969/stream`.
 
-If you want to use a different Sidecar proxy address, set this to String with the proxy URL.
+If you want to use a different server address, set this to String with the server URL.
+
+When the `SENTRY_SPOTLIGHT` environment variable is set (sentry-ruby 5.20 and later), its value is the default. `sentry local run -- <your dev command>` sets it for you, so leave this option unset. Setting it to `true` or a URL overrides the variable.
 
 </SdkOption>
 

@@ -1,0 +1,195 @@
+---
+title: Laravel for Go
+description: "Learn how to send errors, logs, and traces from your Laravel for Go application to Sentry."
+keywords: ["laravel", "laravel go", "laravel for go", "opentelemetry", "otlp"]
+---
+
+[Laravel for Go](https://laravel.com/go/docs) is a full-stack web framework for Go. It reports errors through an error hook, logs with `log/slog`, and traces with OpenTelemetry, so you should instrument it with:
+
+- The SDK's <PlatformLink to="/usage/">capture methods</PlatformLink> to capture errors as you normally would. Calling them from Laravel's error hook captures every server error and recovered panic for you.
+- The <PlatformLink to="/logs/slog/">`sentryslog`</PlatformLink> handler to send logs as you normally would with `slog`. Adding it to Laravel's log handler sends every record your application and Laravel log.
+- Sentry's [OTLP endpoint](/concepts/otlp/) to send traces as you normally would with OpenTelemetry. Pointing Laravel's own export at it sends every span Laravel creates, and the <PlatformLink to="/tracing/instrumentation/opentelemetry/">`sentryotel`</PlatformLink> integration links your errors and logs to them.
+
+<Alert level="warning" title="Provisional Setup">
+
+Sentry support for Laravel for Go is in progress. Follow it in [getsentry/sentry-go#1572](https://github.com/getsentry/sentry-go/issues/1572). Until we have full support, use the setup on this page.
+
+Laravel for Go is in beta, so its API can change between releases.
+
+</Alert>
+
+## Install
+
+```bash
+go get github.com/getsentry/sentry-go
+go get github.com/getsentry/sentry-go/slog
+go get github.com/getsentry/sentry-go/otel
+```
+
+## Configure
+
+### Initialize the Sentry SDK
+
+Add your DSN to your `.env` file:
+
+```bash {filename:.env}
+SENTRY_DSN=___PUBLIC_DSN___
+```
+
+Laravel builds its logger before the rest of your application and passes your `.env` values to the `LogHandler` function, so that's where you initialize the SDK. Create `bootstrap/sentry.go`:
+
+```go {filename:bootstrap/sentry.go}
+package bootstrap
+
+import (
+	"context"
+	"log/slog"
+	"time"
+
+	"github.com/getsentry/sentry-go"
+	sentryotel "github.com/getsentry/sentry-go/otel"
+	sentryslog "github.com/getsentry/sentry-go/slog"
+	"go.laravel.com/config"
+	"go.laravel.com/web"
+)
+
+// sentryLogHandler initializes the Sentry SDK and sends the application's logs to Sentry.
+func sentryLogHandler(next slog.Handler, env *config.Env) (slog.Handler, error) {
+	err := sentry.Init(sentry.ClientOptions{
+		Dsn:         env.String("SENTRY_DSN", ""),
+		Environment: env.String("APP_ENV", "production"),
+		// Links errors and logs to Laravel's OpenTelemetry traces.
+		Integrations: func(integrations []sentry.Integration) []sentry.Integration {
+			return append(integrations, sentryotel.NewOtelIntegration())
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+
+	handler := sentryslog.Option{
+		LogLevel: []slog.Level{slog.LevelInfo, slog.LevelWarn, slog.LevelError},
+	}.NewSentryHandler(context.Background())
+
+	return slog.NewMultiHandler(next, web.LogHandler(handler)), nil
+}
+
+// sentryMiddleware gives each request its own Sentry hub.
+type sentryMiddleware struct{}
+
+func (sentryMiddleware) Handle(r *web.Request, next web.Next) *web.Response {
+	hub := sentry.CurrentHub().Clone()
+	hub.Scope().SetRequest(r.Request)
+
+	return next(r.WithContext(sentry.SetHubOnContext(r.Context(), hub)))
+}
+
+// reportError sends server errors and recovered panics to Sentry.
+func reportError(ctx context.Context, err error) {
+	hub := sentry.GetHubFromContext(ctx)
+	if hub == nil {
+		// Jobs, commands, and scheduled tasks don't pass through the middleware.
+		hub = sentry.CurrentHub().Clone()
+	}
+
+	hub.Client().CaptureException(err, &sentry.EventHint{Context: ctx}, hub.Scope())
+
+	if _, ok := ctx.(*web.Request); !ok {
+		// A failed command exits the process before the deferred flush in main.go runs.
+		hub.Flush(2 * time.Second)
+	}
+}
+```
+
+Laravel calls `reportError` with every server error and recovered panic. You can capture errors or logs inside it.
+
+### Register the Hooks
+
+Add the three functions to your options in `bootstrap/app.go`:
+
+```go {filename:bootstrap/app.go}
+func Options() laravel.Options {
+	return laravel.Options{
+		// ...your existing options
+		LogHandler: sentryLogHandler,
+		Errors:     web.Errors{Report: reportError},
+		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			// ...your existing middleware
+			m.Global.Prepend(sentryMiddleware{})
+		},
+	}
+}
+```
+
+Then flush buffered events when your application stops, in `main.go`:
+
+```go {filename:main.go}
+func main() {
+	// Flush buffered events before the program terminates.
+	// Set the timeout to the maximum duration the program can afford to wait.
+	defer sentry.Flush(2 * time.Second)
+
+	laravel.Run(bootstrap.Options())
+}
+```
+
+<Alert level="info">
+
+When a console command fails, `laravel.Run` exits the process without running deferred calls, so the flush in `main.go` doesn't run. That's why `reportError` flushes itself for errors reported outside a request, such as those from commands, jobs, and scheduled tasks.
+
+</Alert>
+
+### Send Traces
+
+Laravel traces requests, console commands, queued jobs, scheduled tasks, database queries, cache operations, and outgoing HTTP requests with OpenTelemetry. To send those traces to Sentry, set your project's OTLP traces endpoint and authentication header in your `.env` file:
+
+```bash {filename:.env}
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=___OTLP_TRACES_URL___
+OTEL_EXPORTER_OTLP_TRACES_HEADERS="x-sentry-auth=sentry sentry_key=___PUBLIC_KEY___"
+```
+
+The `sentryotel.NewOtelIntegration()` integration links the errors and logs the SDK captures to the trace they happened in.
+
+Laravel continues incoming traces from the W3C `traceparent` header. If a Sentry SDK in another service calls your application, see [Linking Sentry and OTLP Traces](/concepts/otlp/sentry-with-otel/#linking-sentry-and-otlp-traces).
+
+## Verify
+
+Add a route that logs a message and fails:
+
+```go {filename:routes/web.go}
+func Web(route *routing.Router, cfg *config.Config) {
+	// ...your existing routes
+	route.Get("/debug-sentry", func(r *web.Request) *web.Response {
+		slog.InfoContext(r, "Testing Sentry")
+
+		return web.Fail(errors.New("Sentry test error"))
+	})
+}
+```
+
+Start your application with `laravel dev` and open `http://127.0.0.1:8000/debug-sentry` in your browser. You should then see the issue created in Sentry.
+
+## Usage
+
+`sentryMiddleware` attaches an instance of `*sentry.Hub` to the request's context, which makes it available throughout the rest of the request's lifetime.
+A `*web.Request` is a `context.Context`, so you can access the hub by passing the request to `sentry.GetHubFromContext()` in any of your proceeding middleware and handlers.
+And it should be used instead of the global `sentry.CaptureMessage`, `sentry.CaptureException`, or any other calls, as it keeps the separation of data between the requests.
+
+**Keep in mind that `*sentry.Hub` won't be available in middleware that runs before `sentryMiddleware`!**
+
+```go {filename:routes/web.go}
+route.Get("/orders/{order}", func(r *web.Request) *web.Response {
+	if hub := sentry.GetHubFromContext(r); hub != nil {
+		// Tags set on the hub's scope are added to every error this request reports.
+		hub.Scope().SetTag("order", r.PathValue("order"))
+	}
+
+	// reportError will catch it just fine.
+	panic("y tho")
+})
+```
+
+## Next Steps
+
+- Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
+- Learn more about <PlatformLink to="/tracing/instrumentation/opentelemetry/">using OpenTelemetry with the Go SDK</PlatformLink>

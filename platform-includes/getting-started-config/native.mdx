@@ -1,3 +1,18 @@
+**Error Monitoring** starts working as soon as you call `sentry_init()`, capturing native crashes and the events you send manually. **Logs** and **Application Metrics** are enabled by default in current SDK versions, and you'll learn how to send them in [Send Logs](#send-logs) and [Send Application Metrics](#send-application-metrics-).
+This guide also enables **Tracing** and **Release Health**.
+
+<Include name="quick-start-features-expandable" />
+
+Configuration should happen as early as possible in your application's lifecycle.
+
+The snippet also turns on:
+
+- Tracing: via <PlatformLink to="/configuration/options/#traces_sample_rate">`traces_sample_rate`</PlatformLink>. You create transactions and spans with <PlatformLink to="/tracing/instrumentation/custom-instrumentation/">custom instrumentation</PlatformLink>.
+- Release Health: via <PlatformLink to="/configuration/options/#release">`release`</PlatformLink>. The SDK starts a session on `sentry_init()` and ends it on `sentry_close()`.
+- SDK debug output: via <PlatformLink to="/configuration/options/#debug">`debug`</PlatformLink>. Turn this off in production.
+
+Don't need a feature? Remove its options from the snippet.
+
 ```c
 #include <sentry.h>
 
@@ -9,6 +24,10 @@ int main(void) {
   sentry_options_set_database_path(options, ".sentry-native");
   sentry_options_set_release(options, "my-project-name@2.3.12");
   sentry_options_set_debug(options, 1);
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of transactions for tracing.
+  // We recommend reducing this value in production.
+  sentry_options_set_traces_sample_rate(options, 1.0);
   sentry_init(options);
 
   /* ... */
@@ -20,7 +39,7 @@ int main(void) {
 
 Alternatively, the DSN can be passed as `SENTRY_DSN` environment variable during runtime. This can be especially useful for server applications.
 
-<Alert level="warning" title="Warning">
+<Alert level="warning" title="Important">
 
 Calling `sentry_close()` before exiting the application is critical. It
 ensures that events can be sent to Sentry before execution stops. Otherwise,

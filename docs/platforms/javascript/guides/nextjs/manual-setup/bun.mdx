@@ -1,0 +1,72 @@
+---
+title: Next.js on Bun
+sidebar_title: Bun
+sidebar_order: 2
+description: "Learn how to set up Sentry in your Next.js application that you build and run with Bun and capture your first errors."
+runtime: bun
+---
+
+This guide sets up Sentry in a Next.js app that you build and run with Bun. At the end, your app sends errors, traces, logs, and session replays to Sentry.
+
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+- A Next.js app, version `16.0.0` or above
+- [Bun](https://bun.sh/) version `1.4.2` or above
+
+<StepConnector selector="h2" showNumbers={true}>
+
+## Install
+
+Run the command for your preferred package manager to add the Sentry Next.js SDK to your application.
+
+<PlatformContent includePath="getting-started-install" />
+
+### Add the Sentry Bun SDK
+
+<AvailableSince version="11.13.0" />
+
+On Bun, the Next.js SDK uses the integrations of the Sentry Bun SDK, for example to create spans for outgoing `fetch` requests. Add it to your app:
+
+```bash
+bun add @sentry/bun
+```
+
+Without `@sentry/bun`, your app fails to start on Bun.
+
+## Configure
+
+<PlatformContent includePath="getting-started-config" />
+
+### Build and Start Your App With Bun
+
+<Alert title="Note on Sentry.init()">
+On Bun, `sentry.server.config.ts` runs in the Bun runtime, and `Sentry.init()` from `@sentry/nextjs` sets up Sentry for Bun. You don't need `Sentry.init()` from `@sentry/bun`.
+</Alert>
+
+Run `next build` and `next start` with `bun --bun`. Update the scripts in your `package.json`:
+
+```json {filename:package.json}
+"scripts": {
+  "build": "bun --bun next build",
+  "start": "bun --bun next start"
+}
+```
+
+Use `--bun` for both commands. Without it, Bun runs Next.js with Node.js. If you build your app with Node.js and start it with Bun, Sentry uses its setup for Node.js.
+
+On Bun, you get no spans for packages that Next.js loads from `node_modules` at run time instead of bundling them, for example `pg`. Next.js doesn't bundle the packages in [`serverExternalPackages`](https://nextjs.org/docs/app/api-reference/config/next-config-js/serverExternalPackages) and in its default list of these packages. Errors, request spans, Next.js spans, and spans for outgoing `fetch` requests work.
+
+<Include name="nextjs/logs-metrics" />
+
+## Verify Your Setup
+
+<PlatformContent includePath="getting-started-verify" />
+
+<h2 data-no-number>Next Steps</h2>
+
+<Include name="nextjs/next-steps" />
+
+</StepConnector>

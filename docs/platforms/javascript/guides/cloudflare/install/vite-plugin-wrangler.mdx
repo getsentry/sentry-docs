@@ -1,0 +1,90 @@
+---
+title: Vite Plugin With Wrangler
+description: "Learn how to use the Sentry Cloudflare Vite plugin with version 1 of the Cloudflare Vite plugin and Wrangler."
+---
+
+<Alert>
+
+We recommend the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`) with version 2 of the Cloudflare Vite plugin, as shown in the <PlatformLink to="/">quick start</PlatformLink>. To move an existing Wrangler project over, see <PlatformLink to="/install/vite-plugin/#migrating-from-wrangler">Migrating From Wrangler</PlatformLink>.
+
+</Alert>
+
+To build with Vite but keep deploying with Wrangler, use version 1 of `@cloudflare/vite-plugin`, which reads your wrangler config. Version 2 reads only `cloudflare.config.ts`.
+
+The Sentry Vite plugin instruments your Worker the same way as with the Cloudflare CLI. This page covers what is different with a wrangler config. For what the plugin instruments and its other options, see <PlatformLink to="/install/vite-plugin/">Vite Plugin</PlatformLink>.
+
+## Set Up
+
+1. Set up version 1 of the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/get-started/) (`@cloudflare/vite-plugin@1`), and add a `vite.config.ts` with the `cloudflare()` and `sentryCloudflareVitePlugin()` plugins, as shown in the <PlatformLink to="/">quick start</PlatformLink>.
+2. Put your Sentry options in an `instrument.server.ts` file next to the file that `main` in your wrangler config points at. For example, if `main` is `src/worker/index.ts`, place the file at `src/worker/instrument.server.ts`.
+3. Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development:
+
+```bash
+vite dev                       # local development
+vite build && wrangler deploy  # build and deploy
+```
+
+Your existing wrangler config becomes the input config, and the plugin generates the deployed output during the build. For the full list of fields that change or become redundant, see Cloudflare's [Migrating from Wrangler](https://developers.cloudflare.com/workers/vite-plugin/reference/migrating-from-wrangler-dev/) guide.
+
+## Wrangler Configuration
+
+<PlatformContent
+  includePath="getting-started-config"
+  platform="javascript.cloudflare"
+/>
+
+## Auto-Instrumentation
+
+The plugin probes `wrangler.json`, `wrangler.jsonc`, and `wrangler.toml` at the Vite root. If you set [`wranglerConfigPath`](#wranglerconfigpath), it reads only that file.
+
+From the wrangler config, the plugin wraps:
+
+- the `main` entry,
+- the Durable Object classes in `durable_objects.bindings` that have no `script_name`,
+- the Workflow classes in `workflows`,
+- the named entrypoints of service bindings that point at this Worker.
+
+For <PlatformLink to="/install/vite-plugin/#derived-rpc-trace-propagation">derived RPC trace propagation</PlatformLink>, the plugin adds the Durable Object bindings without a `script_name` and the service bindings that point at this Worker to `rpcTracePropagationBindings`.
+
+If your project also has a `cloudflare.config.ts` at the Vite root, the plugin reads that file instead. Set `wranglerConfigPath` to read your wrangler config.
+
+## Source Maps
+
+Version 1 of the Cloudflare Vite plugin generates source maps for your Worker when you set the `upload_source_maps` option to `true` in your wrangler config, or [`build.sourcemap`](https://vite.dev/config/build-options#build-sourcemap) in your `vite.config.ts`:
+
+```jsonc {tabTitle:wrangler.jsonc} {filename:wrangler.jsonc}
+{
+  "upload_source_maps": true,
+}
+```
+
+```toml {tabTitle:wrangler.toml} {filename:wrangler.toml}
+upload_source_maps = true
+```
+
+Then run the Sentry Wizard and select Vite. It adds the Sentry Vite plugin, which uploads the source maps to Sentry during the build:
+
+```bash
+npx @sentry/wizard@latest -i sourcemaps
+```
+
+## Options
+
+The options `buildTimeInstrumentation` and `autoInstrumentation` work the same as with the Cloudflare CLI. See <PlatformLink to="/install/vite-plugin/#options">Options</PlatformLink>.
+
+<SdkOption name="wranglerConfigPath" type="string" availableSince="10.69.0">
+
+Path to your wrangler config file. When you set this option, the plugin reads only this file, also if a `cloudflare.config.ts` exists. Set it when your wrangler config lives at a custom path, for example to mirror the `configPath` option of the Cloudflare Vite plugin:
+
+```typescript {filename:vite.config.ts}
+export default defineConfig({
+  plugins: [
+    cloudflare({ configPath: "./wrangler.agent.jsonc" }),
+    sentryCloudflareVitePlugin({
+      wranglerConfigPath: "./wrangler.agent.jsonc",
+    }),
+  ],
+});
+```
+
+</SdkOption>

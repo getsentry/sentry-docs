@@ -1,7 +1,25 @@
-Logging is enabled by default, no extra configuration needed.
+To send the logs your app already writes, add a logging integration. This example is for Python's standard `logging` module, which Django, Flask, and Celery also use:
 
 ```python
+import sentry_sdk
+from sentry_sdk.integrations.logging import LoggingIntegration
+
 sentry_sdk.init(
     dsn="___PUBLIC_DSN___",
+    integrations=[
+        LoggingIntegration(),
+    ],
 )
 ```
+
+This sends logs at `INFO` and above. Python's `logging` module only records `INFO` logs if your app sets its level to `INFO` or lower. To change what's sent, see the <PlatformLink to="/integrations/logging/#options">integration's options</PlatformLink>.
+
+If your app uses Loguru, see the other <PlatformLink to="/integrations/#logging">logging integrations</PlatformLink>.
+
+<Alert title="On SDK 2.x">
+
+From version `2.68.0`, use `LoggingIntegration(capture_sentry_logs=True)`. On earlier versions, set `enable_logs=True` in `sentry_sdk.init` instead.
+
+</Alert>
+
+If you only want to send logs with `sentry_sdk.logger`, you don't need an integration. See [Usage](#usage).

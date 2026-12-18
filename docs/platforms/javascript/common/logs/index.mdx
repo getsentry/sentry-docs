@@ -8,7 +8,7 @@ sidebar_section: features
 
 <PlatformContent includePath="llm-rules-logs" />
 
-Stack traces tell you _what_ broke. Logs tell you _why_. When an error fires, you get a snapshot of the failure, but the context leading up to it is often missing. Logs capture the journey — what the data looked like, which code paths executed, and what state the system was in.
+Stack traces tell you *what* broke. Logs tell you *why*. When an error fires, you get a snapshot of the failure, but the context leading up to it is often missing. Logs capture the journey — what the data looked like, which code paths executed, and what state the system was in.
 
 Sentry Logs are **high-cardinality** — you can pass any attributes you want and search or filter by them later. No need to decide upfront which fields are important. Just log what might be useful and query it when you need it.
 
@@ -16,14 +16,28 @@ Sentry Logs are **high-cardinality** — you can pass any attributes you want an
 
 ## Setup
 
-Logs are enabled by default. Just initialize the SDK and use `Sentry.logger` to send logs.
+### Console Integration
 
-<PlatformSection notSupported={["javascript.cloudflare"]}>
+To send the logs your app already writes with `console`, add `consoleLoggingIntegration`. Use `levels` to choose which calls are sent.
+
+Multiple arguments are parsed as searchable attributes (requires SDK `10.13.0`+).
+
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.capacitor"]}>
 
 ```javascript
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "info", "warn", "error"],
+    }),
+  ],
 });
+
+// Arguments become searchable attributes
+console.log("Executed Action for User:", 123, true);
+// -> message.parameter.0: 123
+// -> message.parameter.1: true
 ```
 
 </PlatformSection>
@@ -31,14 +45,97 @@ Sentry.init({
 <PlatformSection supported={["javascript.cloudflare"]}>
 
 ```typescript {filename:src/instrument.server.ts}
-import { defineCloudflareOptions } from "@sentry/cloudflare";
+import {
+  consoleLoggingIntegration,
+  defineCloudflareOptions,
+} from "@sentry/cloudflare";
 
 export default defineCloudflareOptions((env) => ({
   dsn: "___PUBLIC_DSN___",
+  integrations: [
+    consoleLoggingIntegration({ levels: ["log", "info", "warn", "error"] }),
+  ],
 }));
+
+// In your Worker, arguments become searchable attributes:
+// console.log("Executed Action for User:", 123, true);
+// -> message.parameter.0: 123
+// -> message.parameter.1: true
 ```
 
 </PlatformSection>
+
+<PlatformSection supported={["javascript.capacitor"]}>
+
+Import `consoleLoggingIntegration` from your framework's SDK, such as `@sentry/angular`, `@sentry/react` or `@sentry/vue`:
+
+```javascript
+import * as Sentry from "@sentry/capacitor";
+import * as SentryReact from "@sentry/react";
+
+Sentry.init(
+  {
+    dsn: "___PUBLIC_DSN___",
+    integrations: [
+      SentryReact.consoleLoggingIntegration({
+        levels: ["log", "info", "warn", "error"],
+      }),
+    ],
+  },
+  // Forward the init method from @sentry/react
+  SentryReact.init
+);
+
+// Arguments become searchable attributes
+console.log("Executed Action for User:", 123, true);
+// -> message.parameter.0: 123
+// -> message.parameter.1: true
+```
+
+</PlatformSection>
+
+<PlatformSection notSupported={["javascript.capacitor", "javascript.deno", "javascript.hono"]}>
+
+<Include name="logs/javascript-consola-integration.mdx" />
+
+</PlatformSection>
+
+<PlatformCategorySection supported={["server"]}>
+<PlatformSection notSupported={["javascript.cloudflare"]}>
+
+### Other Loggers
+
+If your app uses a different logging library, connect it to Sentry.
+
+<PlatformSection notSupported={["javascript.elysia"]}>
+
+For Pino, add <PlatformLink to="/configuration/integrations/pino/">`Sentry.pinoIntegration()`</PlatformLink> to your `integrations` (requires SDK `10.18.0`+).
+
+</PlatformSection>
+
+<PlatformSection notSupported={["javascript.node", "javascript.bun"]}>
+
+For Winston, add Sentry's transport to your existing logger (requires SDK `9.13.0`+):
+
+```javascript
+import Transport from "winston-transport";
+
+const SentryTransport = Sentry.createSentryWinstonTransport(Transport);
+logger.add(new SentryTransport());
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.node", "javascript.bun"]}>
+
+<Include name="logs/javascript-winston-integration.mdx" />
+
+</PlatformSection>
+
+</PlatformSection>
+</PlatformCategorySection>
+
+If you only want to send logs with `Sentry.logger`, you don't need an integration. See [Send Logs](#send-logs).
 
 ## Send Logs
 
@@ -113,59 +210,6 @@ Sentry.withScope((scope) => {
 });
 ```
 
-## Console Integration
-
-Already using `console.log`? Capture console calls as Sentry Logs with `consoleLoggingIntegration`.
-
-Multiple arguments are parsed as searchable attributes (requires SDK `10.13.0`+).
-
-<PlatformSection notSupported={["javascript.deno", "javascript.hono"]}>
-
-For [Consola](https://github.com/unjs/consola) users, see the [Consola integration](#consola-integration) below.
-
-</PlatformSection>
-
-<PlatformSection notSupported={["javascript.cloudflare"]}>
-
-```javascript
-Sentry.init({
-  dsn: "___PUBLIC_DSN___",
-  integrations: [
-    Sentry.consoleLoggingIntegration({ levels: ["log", "warn", "error"] }),
-  ],
-});
-
-// Arguments become searchable attributes
-console.log("Executed Action for User:", 123, true);
-// -> message.parameter.0: 123
-// -> message.parameter.1: true
-```
-
-</PlatformSection>
-
-<PlatformSection supported={["javascript.cloudflare"]}>
-
-```typescript {filename:src/instrument.server.ts}
-import {
-  consoleLoggingIntegration,
-  defineCloudflareOptions,
-} from "@sentry/cloudflare";
-
-export default defineCloudflareOptions((env) => ({
-  dsn: "___PUBLIC_DSN___",
-  integrations: [
-    consoleLoggingIntegration({ levels: ["log", "warn", "error"] }),
-  ],
-}));
-
-// In your Worker, arguments become searchable attributes:
-// console.log("Executed Action for User:", 123, true);
-// -> message.parameter.0: 123
-// -> message.parameter.1: true
-```
-
-</PlatformSection>
-
 ## Filter Logs
 
 Use `beforeSendLog` to filter or modify logs before they're sent. Return `null` to drop a log.
@@ -220,32 +264,12 @@ export default defineCloudflareOptions((env) => ({
 
 </PlatformSection>
 
-<PlatformSection notSupported={["javascript.deno", "javascript.hono"]}>
-
-## Logging Libraries
-
-Connect your existing logger to send its output to Sentry without replacing your logging calls.
-
-<Include name="logs/javascript-consola-integration.mdx" />
-
-<PlatformSection supported={["javascript.node", "javascript.bun"]}>
-
-<Include name="logs/javascript-winston-integration.mdx" />
-
-</PlatformSection>
-
-</PlatformSection>
-
 ## How Logs Link to Other Features
 
 Everything in Sentry is linked by trace. When you're viewing a log, you can jump to the parent trace to see the full request context. When you're viewing a trace, you can see all logs emitted during that operation. This connection makes it easy to move between high-level performance data and detailed diagnostic logs.
 
 - **[Traces](/product/trace-explorer/)** — Logs emitted during an active span automatically include `sentry.trace.parent_span_id`. Click through from any log to see the full trace, or filter logs by trace ID to see everything that happened during a specific request.
-- <PlatformCategorySection notSupported={["server-only", "mobile"]}>
-    **[Session Replay](/product/session-replay/)** — Logs include
-    `sentry.replay_id` when a replay is active. Jump from a log entry directly
-    to the replay to see what the user was doing when the log was emitted.
-  </PlatformCategorySection>
+- <PlatformCategorySection notSupported={["server-only", "mobile"]}>**[Session Replay](/product/session-replay/)** — Logs include `sentry.replay_id` when a replay is active. Jump from a log entry directly to the replay to see what the user was doing when the log was emitted.</PlatformCategorySection>
 - **[Errors](/product/issues/)** — Logs capture the journey leading up to a failure. When an error occurs, your logs show what data was processed, which code paths executed, and what state the system was in — context that stack traces alone can't provide.
 
 ## Best Practices
@@ -260,19 +284,10 @@ Everything in Sentry is linked by trace. When you're viewing a log, you can jump
 
 Any attributes set via `Sentry.setAttribute()` / `Sentry.setAttributes()` (or directly on a scope) are automatically included on all logs. `Sentry.setAttribute(s)` requires SDK version `10.61.0` or above. See [Attributes](#shared-attributes) above for details.
 
+
 ## Related Features
 
-- <PlatformLink to="/tracing/">Tracing</PlatformLink> — Logs are automatically
-  linked to traces, so you can see logs in the context of the request or
-  operation that produced them.
-- <PlatformCategorySection notSupported={["server-only", "mobile"]}>
-    <PlatformSection notSupported={["javascript.wasm"]}>
-      <PlatformLink to="/session-replay/">Session Replay</PlatformLink> — Logs
-      are automatically linked to replays, letting you jump from a log entry to
-      see what the user was doing.
-    </PlatformSection>
-  </PlatformCategorySection>
-- <PlatformLink to="/usage/">Error Monitoring</PlatformLink> — Use logs to add
-  diagnostic context that helps you understand what led to an error.
-- <PlatformLink to="/enriching-events/attributes/">Attributes</PlatformLink> —
-  Set attributes once and have them automatically included on all your logs.
+- <PlatformLink to="/tracing/">Tracing</PlatformLink> — Logs are automatically linked to traces, so you can see logs in the context of the request or operation that produced them.
+- <PlatformCategorySection notSupported={["server-only", "mobile"]}><PlatformSection notSupported={["javascript.wasm"]}><PlatformLink to="/session-replay/">Session Replay</PlatformLink> — Logs are automatically linked to replays, letting you jump from a log entry to see what the user was doing.</PlatformSection></PlatformCategorySection>
+- <PlatformLink to="/usage/">Error Monitoring</PlatformLink> — Use logs to add diagnostic context that helps you understand what led to an error.
+- <PlatformLink to="/enriching-events/attributes/">Attributes</PlatformLink> — Set attributes once and have them automatically included on all your logs.
