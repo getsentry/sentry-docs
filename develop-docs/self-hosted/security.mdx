@@ -1,0 +1,68 @@
+---
+title: Self-Hosted Security Model
+sidebar_title: Security Model
+description: Understand the trust boundary of self-hosted Sentry and what you are responsible for securing.
+sidebar_order: 9
+---
+
+<Alert>
+  This document uses key words such as "MUST", "SHOULD", and "MAY" as defined in
+  [RFC 2119](https://www.ietf.org/rfc/rfc2119.txt) to indicate requirement
+  levels.
+</Alert>
+
+Self-hosted Sentry is designed to run on a dedicated, trusted host. The boundary that protects its data services is the network, not database credentials.
+
+## Data Services Have No Authentication by Default
+
+The bundled data services accept connections without a password, or with a well-known default one. Traffic between containers is not encrypted.
+
+| Service | Default authentication |
+| --- | --- |
+| PostgreSQL | None (`trust`) |
+| PgBouncer | None (`trust`) |
+| ClickHouse | `default` user with an empty password |
+| Kafka | None (`PLAINTEXT` listeners) |
+| Redis | None |
+| Memcached | None |
+| SeaweedFS | Fixed default credentials |
+
+This is intentional. These services are only meant to be reached by other containers on the internal Docker Compose network, and the default setup doesn't publish their ports. Only the `nginx` service publishes a port, which is controlled by `SENTRY_BIND`.
+
+As a result, anyone who can reach that network can read and modify all data in your installation. This includes other containers attached to the network and processes running on the host.
+
+## Who Is Responsible for What
+
+**Sentry maintains** the Docker Compose packaging, its default configuration, and the versions of the bundled dependencies. Sentry does not operate, monitor, or secure individual installations. See [Self-Hosted Support](/self-hosted/support/) for what help is available.
+
+**You are responsible for** securing your installation, including:
+
+- Access to the host and to Docker
+- Firewalls and network exposure
+- TLS termination
+- Installing [upgrades](/self-hosted/releases/) regularly
+- [Backups](/self-hosted/backup/)
+- Any compliance requirements that apply to you
+
+## Securing Your Installation
+
+- You **MUST NOT** publish the ports of data services to untrusted networks. Docker-published ports [bypass `ufw` rules](https://docs.docker.com/engine/network/packet-filtering-firewalls/), so a host firewall may not protect them.
+- You **SHOULD NOT** attach untrusted containers to the Sentry network, or run untrusted workloads on the same host.
+- You **SHOULD** put a [reverse proxy](/self-hosted/production-enhancements/reverse-proxy/) that terminates TLS in front of Sentry. If the proxy runs directly on the same host, set `SENTRY_BIND=127.0.0.1:9000` so that Sentry can't be reached without going through it.
+- If you need temporary access to a data service, you **SHOULD** use `docker compose exec`. If you have to publish a port, bind it to the loopback address, for example `127.0.0.1:5432:5432`.
+- You **SHOULD** set a unique [`LAUNCHPAD_RPC_SHARED_SECRET`](/self-hosted/configuration/#launchpad-rpc-shared-secret).
+
+## Adding Authentication to Data Services
+
+If your environment requires database authentication or encryption, you **MAY** configure it yourself or use external services. These setups aren't part of the default configuration, and help with them is best-effort only.
+
+Before you do, keep in mind that:
+
+- Credentials have to be configured in every service that connects, not only in Sentry itself. Depending on the data service, this includes Snuba, Relay, Taskbroker, and others.
+- The install and upgrade scripts assume the default authentication. Setting a password can break them, and a major PostgreSQL upgrade can add a `trust` rule back to `pg_hba.conf`. Review your configuration after every upgrade.
+
+For Kafka, an experimental `external-kafka` patch with SASL and TLS options is available in the [optional modifications](https://github.com/getsentry/self-hosted/tree/master/optional-modifications) of the self-hosted repository.
+
+## Reporting a Vulnerability
+
+To report a vulnerability in Sentry, follow our [security policy](https://github.com/getsentry/.github/blob/main/SECURITY.md) instead of opening a public issue.
