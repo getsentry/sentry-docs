@@ -1,10 +1,10 @@
-To send the logs your app already writes, connect your logger to Sentry. This example is for Go's standard `log/slog` package:
+To send the logs your app already writes with `slog` or `log`, install Sentry's `slog` integration:
 
 ```bash
 go get github.com/getsentry/sentry-go/slog
 ```
 
-Then add Sentry's handler next to the one your app already uses:
+Then set it up where your app starts:
 
 ```go
 package main
@@ -29,17 +29,23 @@ func main() {
 	// Flush buffered events before the program terminates.
 	defer sentry.Flush(2 * time.Second)
 
-	slog.SetDefault(slog.New(slog.NewMultiHandler(
-		// Your app's existing handler.
-		slog.NewTextHandler(os.Stdout, nil),
-		sentryslog.Option{}.NewSentryHandler(context.Background()),
-	)))
+	// Writes logs to stdout.
+	textHandler := slog.NewTextHandler(os.Stdout, nil)
+
+	// Sends logs to Sentry.
+	sentryHandler := sentryslog.Option{
+		LogLevel: []slog.Level{slog.LevelInfo, slog.LevelWarn, slog.LevelError},
+	}.NewSentryHandler(context.Background())
+
+	slog.SetDefault(slog.New(slog.NewMultiHandler(textHandler, sentryHandler)))
 
 	slog.Info("Application started", "service", "image-processor")
 }
 ```
 
-This sends logs from `slog`, and from the standard `log` package's default logger, which `slog.SetDefault` redirects to the same handlers. To choose which levels are sent, see the <PlatformLink to="/logs/slog/#options">integration's options</PlatformLink>. `slog.NewMultiHandler` requires Go 1.26 or above.
+Your existing `slog` and `log` calls now go to both stdout and Sentry. If your app already creates its own `slog` handler, use it in place of `textHandler`.
+
+`slog.NewMultiHandler` requires Go 1.26 or above.
 
 If your app uses Zap or Logrus, see the other [logging integrations](#other-logging-integrations).
 
