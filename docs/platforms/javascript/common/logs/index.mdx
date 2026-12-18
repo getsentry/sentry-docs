@@ -22,7 +22,7 @@ To send the logs your app already writes with `console`, add `consoleLoggingInte
 
 Multiple arguments are parsed as searchable attributes (requires SDK `10.13.0`+).
 
-<PlatformSection notSupported={["javascript.cloudflare"]}>
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.capacitor"]}>
 
 ```javascript
 Sentry.init({
@@ -65,27 +65,71 @@ export default defineCloudflareOptions((env) => ({
 
 </PlatformSection>
 
+<PlatformSection supported={["javascript.capacitor"]}>
+
+Import `consoleLoggingIntegration` from your framework's SDK, such as `@sentry/angular`, `@sentry/react` or `@sentry/vue`:
+
+```javascript
+import * as Sentry from "@sentry/capacitor";
+import * as SentryReact from "@sentry/react";
+
+Sentry.init(
+  {
+    dsn: "___PUBLIC_DSN___",
+    integrations: [
+      SentryReact.consoleLoggingIntegration({
+        levels: ["log", "info", "warn", "error"],
+      }),
+    ],
+  },
+  // Forward the init method from @sentry/react
+  SentryReact.init
+);
+
+// Arguments become searchable attributes
+console.log("Executed Action for User:", 123, true);
+// -> message.parameter.0: 123
+// -> message.parameter.1: true
+```
+
+</PlatformSection>
+
+<PlatformSection notSupported={["javascript.capacitor"]}>
+
+For [Consola](https://github.com/unjs/consola), add Sentry's reporter instead (requires SDK `10.12.0`+):
+
+```javascript
+import { consola } from "consola";
+
+consola.addReporter(Sentry.createConsolaReporter());
+```
+
+</PlatformSection>
+
+<PlatformCategorySection supported={["server"]}>
+<PlatformSection notSupported={["javascript.cloudflare"]}>
+
 ### Other Loggers
 
-The console integration only captures `console` calls. If your app uses a logging library, add its integration instead:
+If your app uses a different logging library, connect it to Sentry.
 
-<PlatformCategorySection supported={["server"]}>
-<PlatformSection notSupported={["javascript.cloudflare", "javascript.elysia", "javascript.hono"]}>
+<PlatformSection notSupported={["javascript.elysia"]}>
 
-- **Pino:** <PlatformLink to="/configuration/integrations/pino/">`Sentry.pinoIntegration()`</PlatformLink> (requires SDK `10.18.0`+)
+For Pino, add <PlatformLink to="/configuration/integrations/pino/">`Sentry.pinoIntegration()`</PlatformLink> to your `integrations` (requires SDK `10.18.0`+).
+
+</PlatformSection>
+
+For Winston, add Sentry's transport to your existing logger (requires SDK `9.13.0`+):
+
+```javascript
+import Transport from "winston-transport";
+
+const SentryTransport = Sentry.createSentryWinstonTransport(Transport);
+logger.add(new SentryTransport());
+```
 
 </PlatformSection>
 </PlatformCategorySection>
-
-<PlatformCategorySection supported={["server"]}>
-<PlatformSection notSupported={["javascript.cloudflare", "javascript.hono"]}>
-
-- **Winston:** `Sentry.createSentryWinstonTransport()` (requires SDK `9.13.0`+)
-
-</PlatformSection>
-</PlatformCategorySection>
-
-- **[Consola](https://github.com/unjs/consola):** `Sentry.createConsolaReporter()` (requires SDK `10.12.0`+)
 
 If you only want to send logs with `Sentry.logger`, you don't need an integration. See [Send Logs](#send-logs).
 
