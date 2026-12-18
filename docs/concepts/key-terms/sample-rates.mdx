@@ -21,7 +21,70 @@ We recommend sampling your transactions for two reasons:
 
 Choose a sampling rate that balances data accuracy with performance and storage concerns. You should aim to collect enough data to get meaningful insights without overloading resources. If unsure, start with a low rate and gradually increase it as you understand your traffic patterns better.
 
-## Sampling Rate Options
+### Balance Sample Rates With Data Confidence
+
+Confidence is a result of examining how many samples were [extrapolated](/concepts/key-terms/extrapolation/), and how many total events there are. For example, if you have a sample rate of 0.1 (10%) and you have 1,000,000 total events, confidence in the data will be high, because that's a lot of sampled data. If you have a sample rate of 1.0 and 100 total events, confidence is still high, even though it's a few samples, because all of the data has been sampled. If you have a sample rate of 0.1 and 100 total events, confidence will be low, because that is a small amount of data from a low sample rate.
+
+Sentry shows when confidence is low on time series charts in [Explore](/product/explore/) and [Dashboards](/product/dashboards/). See [Data Confidence](/concepts/key-terms/extrapolation/#data-confidence) for what that looks like.
+
+There are two ways to increase confidence in your data:
+1. Increase the sample rate to capture more events.
+2. Expand your time window, or change your filter to find more events.
+
+#### How Sentry Calculates Confidence
+
+For each point on a chart, Sentry calculates a margin of error, a range around the estimate that the real value falls in 95% of the time. If the margin of error is more than half the estimate, the point is low confidence. If almost all of a chart is low confidence, Explore also adds a **Low confidence** badge next to the chart's title.
+
+Each sample has a weight `w`, which is 1 divided by its sample rate. A span sampled at 10% has a weight of 10, because it stands in for 10 spans. How Sentry turns weights into a range depends on the aggregate.
+
+**Counts and sums** (`count`, `sum`)
+
+Sentry uses the Horvitz-Thompson estimator, a standard method for measuring the margin of error of totals built from weighted samples:
+
+```
+count margin of error = 1.96 × √( Σ (w² − w) )
+sum margin of error   = 1.96 × √( Σ x² × (w² − w) )
+```
+
+`Σ` adds the term up across every matching sample, `x` is the sample's value (such as its duration), and 1.96 sets the 95% range. At a 100% sample rate, `w² − w` is 0, so data that isn't sampled is always high confidence.
+
+For example, say one point on a chart matches 10 spans, each sampled at 10%. Sentry estimates 100 spans, with a margin of error of about ±59. That means the real count is very likely between 41 and 159. That range is too wide to rely on, so the point is **low confidence**. Here's the math:
+
+- Estimated count: 10 × 10 = 100
+- Margin of error: 1.96 × √(10 × (10² − 10)) = 1.96 × √900 ≈ 59
+
+With 100 matching spans at the same rate, Sentry estimates 1,000 spans, ±186, so the real count is very likely between 814 and 1,186. Because ±186 is less than half of 1,000, that's **high confidence**. The range is purposefully wide to have a 95% chance of capturing the real value.
+
+**Averages** (`avg`)
+
+An average is a sum divided by a count, so Sentry combines the two ranges above, pairing them the way that gives the widest result:
+
+```
+upper = (sum + sum margin) / (count − count margin)
+lower = (sum − sum margin) / (count + count margin)
+margin of error = (upper − lower) / 2
+```
+
+Here, the sum and count margins of error use 2.24 instead of 1.96 (a 97.5% range), so the combined range still covers 95%.
+
+**Percentiles** (`p50`, `p75`, `p90`, `p95`, `p99`)
+
+Sentry ranks the samples from smallest to largest, then works out which ranks the true percentile could plausibly sit at:
+
+```
+lowest rank  = n × p − 1.96 × √( n × p × (1 − p) )
+highest rank = n × p + 1 + 1.96 × √( n × p × (1 − p) )
+```
+
+`n` is the number of samples and `p` is the percentile, such as 0.95 for `p95`. The margin of error is the largest gap between the estimate and the values at those ranks. For example, for `p95` with 100 samples, Sentry compares the estimate to the values at about the 91st and 100th ranked samples.
+
+This method is rougher than the math for counts and sums, so percentiles need more data. A percentile from 50 or fewer samples is always low confidence.
+
+**Aggregates without a confidence calculation** (`count_unique`, `min`, `max`, `p100`)
+
+These can't be reliably estimated from a sample. For example, the single largest value might not be in your sample at all, which changes `max` completely. Sentry doesn't [extrapolate](/concepts/key-terms/extrapolation/#what-can-be-extrapolated) them, so any sampled data is automatically marked as low confidence under these aggregates.
+
+## Data Types With Sample Rates
 
 <Alert>
 Some of the options below aren't available in every SDK; check out our platform-specific docs for more info.
@@ -29,19 +92,34 @@ Some of the options below aren't available in every SDK; check out our platform-
 
 ### Error Events
 
-- **SampleRate** - Configures the sample rate for error events, in the range of 0.0 to 1.0. The default is 1.0, which means that 100% of error events will be sent. If set to 0.1, only 10% of error events will be sent. Events are picked randomly.
+- **sampleRate** - Configures the sample rate for error events, in the range of 0.0 to 1.0. The default is 1.0, which means that 100% of error events will be sent. If set to 0.1, only 10% of error events will be sent. Events are picked randomly.
 
 ### Tracing
 
-- **tracesSampleRate** - A number between `0` and `1`, controlling the percentage chance a given transaction will be sent to Sentry. (`0` represents 0% while `1` represents 100%.) Applies equally to all transactions created in the app. Either this or `tracesSampler` must be defined to enable tracing.
+- **tracesSampleRate** - A number between `0` and `1`, controlling the percentage chance a given trace will be sent to Sentry. (`0` represents 0% while `1` represents 100%.) Applies equally to all traces started in the app. Either this or `tracesSampler` must be defined to enable tracing.
 
-- **tracesSampler** - A function responsible for determining the percentage chance a given transaction will be sent to Sentry. It will automatically be passed information about the transaction and the context in which it's being created, and must return a number between 0 (0% chance of being sent) and 1 (100% chance of being sent). Can also be used for filtering transactions, by returning 0 for those that are unwanted. Either this or `tracesSampleRate` must be defined to enable tracing.
+- **tracesSampler** - A function responsible for determining the percentage chance a given trace will be sent to Sentry. It's passed information about the root span and the context in which it's being created, and must return a number between 0 (0% chance of being sent) and 1 (100% chance of being sent). Can also be used for filtering, by returning 0 for traces you don't want. Either this or `tracesSampleRate` must be defined to enable tracing.
+
+Organizations that already have [Dynamic Sampling](/organization/dynamic-sampling/) enabled also sample spans on the server, after they reach Sentry. Sentry [extrapolates](/concepts/key-terms/extrapolation/) sampled span data so charts still reflect your full traffic.
 
 Learn more about [tracing](/concepts/key-terms/tracing/) in Sentry.
+
+### Profiling
+
+- **profileSessionSampleRate** - A number between `0` and `1` that sets the percentage of profiling sessions that are sampled for [Continuous Profiling and UI Profiling](/product/profiling/transaction-vs-continuous-profiling/). The default is `0`. Sentry decides once at the start of each session: for Continuous Profiling, a session lasts as long as the process runs; for UI Profiling, it's a user session, such as a browser tab or a foregrounded mobile app.
+
+- **profileLifecycle** - Sets when the profiler runs in a sampled session. In `manual` mode (the default), you start and stop profiling in your code. In `trace` mode, profiling runs while a sampled trace is active, so `tracesSampleRate` or `tracesSampler` also applies.
+
+- **profilesSampleRate** and **profilesSampler** - Legacy options for transaction-based profiling. They set the percentage of sampled transactions that also get a profile. See the [migration guide](/product/profiling/continuous-ui-profiling-migration-guide/) to move to `profileSessionSampleRate`.
+
+Option names follow each SDK's conventions, for example `profile_session_sample_rate` in Python. Learn more about [profiling](/product/profiling/) in Sentry.
+
 ### Session Replay
 
 - **replaysSessionSampleRate** - The sample rate for replays that begin recording immediately and last the entirety of the user's session. 1.0 collects all replays, and 0 collects none.
 
 - **replaysOnErrorSampleRate** - The sample rate for replays that are recorded when an error happens. This type of replay will record up to a minute of events prior to the error and continue recording until the session ends. 1.0 captures all sessions with an error, and 0 captures none.
+
+Native mobile SDKs, such as Android and iOS, set the same two rates on the session replay options as `sessionSampleRate` and `onErrorSampleRate`.
 
 Learn more about [session replay](/product/session-replay/) in Sentry.

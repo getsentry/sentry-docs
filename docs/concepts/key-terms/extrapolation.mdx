@@ -11,6 +11,8 @@ When you use [sampling](/concepts/key-terms/sample-rates/) to control the volume
 
 That's where extrapolation comes in. Sentry automatically uses extrapolation to calculate accurate metrics from your sampled data, giving you a realistic view of your application's behavior without requiring you to capture every single event, or do the math yourself.
 
+Sentry extrapolates spans, logs, and application metrics. Besides the sampling you set in your SDK, Sentry may also sample at query time when a query covers a very large amount of data, such as [high-volume log queries](/product/logs/#query-volumes).
+
 ## Why Extrapolation Matters
 
 When you sample data, you need a way to understand what the full picture looks like. Extrapolation solves three key problems:
@@ -24,7 +26,7 @@ When you sample data, you need a way to understand what the full picture looks l
 ## How Extrapolation Works
 ![extrapolation =1000x](./img/extrapolated_data_chart.png)
 
-Every span sent to Sentry includes its sampling rate. Sentry uses this to calculate a **sampling weight** — the number of original spans that each sample represents.
+Each sample carries its sampling rate. Sentry uses this to calculate a **sampling weight** — the number of original events, such as spans or logs, that each sample represents.
 
 For example:
 - At a sampling rate of 10%, the weight is 10
@@ -70,15 +72,30 @@ Most common aggregates can be extrapolated:
 
 Extreme values like `min` and `max` aren't extrapolated because they're less stable when sampling — a single outlier can have an outsized impact.
 
+## Data Confidence
+
+Extrapolated numbers are estimates, and some are more reliable than others. An estimate built from thousands of samples is close to the real value, while one built from a handful can be far off. Sentry calculates a confidence level for each point on a time series chart so you know which numbers to trust.
+
+A point is low confidence when its margin of error, the range the real value falls in 95% of the time, is more than half the estimate. See [How Sentry Calculates Confidence](/concepts/key-terms/sample-rates/#how-sentry-calculates-confidence) for the math behind each aggregate.
+
+### Where Confidence Shows Up
+
+Time series charts of spans, logs, and application metrics in [Explore](/product/explore/) and [Dashboards](/product/dashboards/) show confidence:
+
+- A hatch pattern covers low-confidence points.
+- A **Data is of low confidence** note appears below the chart in Explore, and in a dashboard widget's full-screen view.
+- In Explore, a **Low confidence** badge appears next to the chart's title when almost all of the chart is low confidence.
+- The **Confidence** chart layer shows or hides the hatch pattern.
+
+Data sampled at 100% is always high confidence. Charts of `count_unique`, `min`, `max`, and `p100` always show as low confidence when sampling is used, because Sentry doesn't extrapolate those aggregates. The note below the chart names them.
+
+### Improve Low Confidence
+
+- Increase your [sample rate](/concepts/key-terms/sample-rates/) so more events reach Sentry.
+- Get more samples into each point: remove filters, or choose a longer time range or a larger chart interval.
+
 ## When to Turn Off Extrapolation
 
 While extrapolation is usually helpful, if you are exclusively looking to confirm your sampling usage or look exclusively at sampled data, you can turn off extrapolation.
 
-You can disable extrapolation using the settings icon above charts in [Explore → Traces](/product/trace-explorer/). Note that with extrapolation off, your metrics will only reflect the sampled data, not your full traffic.
-
-<Alert>
-If Sentry displays a **low confidence warning**, it means there isn't enough sampled data for reliable extrapolation. Consider increasing your sample rate or widening your query filters.
-</Alert>
-
-![Low sampling rate warning in Traces =500x](./img/Trace_explorer_low_samples.png)
-
+You can disable extrapolation using the settings icon above charts in [Explore → Traces](/product/trace-explorer/). Note that with extrapolation off, your metrics will only reflect the sampled data, not your full traffic, and Sentry doesn't calculate confidence.
