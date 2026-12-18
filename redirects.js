@@ -4044,6 +4044,10 @@ const userDocsRedirects = [
     destination: '/product/monitors-and-alerts/monitors/uptime-monitoring/',
   },
   {
+    source: '/product/alerts/uptime-monitoring/:path*',
+    destination: '/product/monitors-and-alerts/monitors/uptime-monitoring/:path*',
+  },
+  {
     source: '/product/alerts/',
     destination: '/product/monitors-and-alerts/alerts/',
   },
