@@ -227,6 +227,43 @@ Child `gen_ai.chat` and `gen_ai.execute_tool` spans should also set `gen_ai.agen
   <Include name="tracing/ai-agents-module/invoke-agent-span" />
 </Expandable>
 
+## Sub-Agent Conversations
+
+When an agent hands a task to a sub-agent that keeps its own conversation ID, set `gen_ai.conversation.tree` on both conversations. Sentry then shows the sub-agent's conversation inside its parent's [conversation](/product/agents/conversations/) transcript and links back to the parent. The value lists the conversation IDs from the root conversation down to the current one, joined by `~`:
+
+- The root conversation's tree is its own ID, for example `chat-42`. Sentry only looks for sub-conversations of a conversation that has a tree.
+- A sub-agent's tree is its parent's tree, `~`, and its own ID, for example `chat-42~research-7`.
+- Inside an ID, replace `%` with `%25`, then `~` with `%7E`, and leave every other character as it is. `urllib.parse.quote` doesn't encode `~`, so don't use it.
+
+Set the tree on each conversation's `invoke_agent` span, next to its `gen_ai.conversation.id`. Run the sub-agent in its own scope, so its spans get its conversation ID rather than the parent's. Automatic integrations don't set the tree.
+
+```python
+import sentry_sdk
+import sentry_sdk.ai
+
+
+def tree_segment(conversation_id):
+    return conversation_id.replace("%", "%25").replace("~", "%7E")
+
+
+# The parent conversation, "chat-42", is a root, so its tree is its own ID.
+parent_tree = tree_segment("chat-42")
+research_id = "research-7"
+
+with sentry_sdk.new_scope():
+    sentry_sdk.ai.set_conversation_id(research_id)
+    with sentry_sdk.start_span(
+        name="invoke_agent Researcher",
+        attributes={
+            "sentry.op": "gen_ai.invoke_agent",
+            "gen_ai.operation.name": "invoke_agent",
+            "gen_ai.agent.name": "Researcher",
+            "gen_ai.conversation.tree": f"{parent_tree}~{tree_segment(research_id)}",
+        },
+    ):
+        research_agent.run()
+```
+
 ## Execute Tool Span
 
 This span represents the execution of a tool or function that was requested by an AI model, including the input arguments and resulting output.
