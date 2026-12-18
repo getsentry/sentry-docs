@@ -20,10 +20,10 @@ This is a behavior change, not a rename. In v10, an unset `sendDefaultPii` was r
 | Category              | v10 default (`sendDefaultPii` off) | v11 default          |
 | --------------------- | ---------------------------------- | -------------------- |
 | `userInfo`            | `false`                            | `true`               |
-| `cookies`             | not collected                      | `true`               |
+| `cookies`             | collected, PII scrubbed            | `true`               |
 | `httpHeaders`         | request + response, PII scrubbed   | request + response   |
-| `httpBodies`          | not collected (size only)          | all request/response |
-| `urlQueryParams`      | `true`                             | `true`               |
+| `httpBodies`          | incoming request bodies on servers | all request/response |
+| `urlQueryParams`      | collected, PII scrubbed            | `true`               |
 | `genAI`               | inputs + outputs not collected     | inputs + outputs     |
 | `databaseQueryData`   | `false`                            | `true`               |
 | `stackFrameVariables` | `true`                             | `true`               |
@@ -41,7 +41,7 @@ Sentry scrubs values whose key looks sensitive (e.g. `auth`, `token`, `secret`, 
 Sentry.init({
   dataCollection: {
     userInfo: false,
-    cookies: false,
+    cookies: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
     httpHeaders: {
       request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
       response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
@@ -50,12 +50,15 @@ Sentry.init({
     urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
     genAI: { inputs: false, outputs: false },
     databaseQueryData: false,
-    graphQL: { document: false, variables: false },
   },
 });
 ```
 
 The `cookies`, `urlQueryParams`, and `httpHeaders` fields also accept `true`, `false`, `{ allow: string[] }`, or `{ deny: string[] }`.
+
+v10 attached incoming request bodies on Node.js and Cloudflare regardless of `sendDefaultPii`. In v11, `httpBodies: []` turns them off. To keep them, set `maxRequestBodySize: "medium"` on `httpIntegration`, or on `httpServerIntegration` for Cloudflare.
+
+On Cloudflare, v10 did not attach cookies. Set `cookies: false` there.
 
 </Expandable>
 
