@@ -11,24 +11,27 @@ The category types and amount of data collected vary, depending on the integrati
 
 <Expandable title="Options to control data collection">
 
-You can control the categories listed here with the `data_collection` option, which lets you opt in or out of each data category individually. The option is available in version 5.14.0 and later.
+You can control the categories listed here with the `data_collection` option, which lets you opt in or out of each data category individually.
 
-Configure it under `sentry.options.data_collection` in `config/packages/sentry.yaml`. Omitting it, or setting it to `~` (`null`), keeps the legacy options. An empty map applies the defaults of every category:
+Configure it under `sentry.options.data_collection` in `config/packages/sentry.yaml`. Any category you don't set explicitly uses the default described on this page. For example, cookies, the user's IP address, request and response bodies, and database query parameters are collected unless you opt out. Values whose keys match the built-in sensitive denylist are always scrubbed.
 
 {/* prettier-ignore */}
 ```yaml {filename:config/packages/sentry.yaml}
 sentry:
     options:
-        data_collection: {}
+        data_collection:
+            user_info: false
 ```
 
-Setting `data_collection` to `~` in a later config file, such as an environment-specific one, switches back to the legacy options, even if an earlier file opted in. `false` isn't a valid value.
+Omitting `data_collection`, or setting it to `~` (`null`) or an empty map (`{}`), applies the defaults of every category. Setting it to `~` in a later config file, such as an environment-specific one, resets every category to its default, even if an earlier file set some of them. `false` isn't a valid value.
 
-The <PlatformLink to="/configuration/options/#send_default_pii">`send_default_pii` option</PlatformLink> remains fully supported until the next major version. Without `data_collection`, the SDK collects conservatively, and the defaults described on <PlatformLink to="/data-management/data-collected/">Data Collected</PlatformLink> apply.
+<Alert>
 
-As soon as you set `data_collection`, the categories you don't set explicitly fall back to the defaults described on this page, which are more permissive. For example, cookies, the user's IP address, request and response bodies, and database query parameters are then collected unless you opt out. Values whose keys match the built-in sensitive denylist are always scrubbed.
+In `sentry/sentry-symfony` `6.0.0` and later, `data_collection` always decides which data is collected. The `send_default_pii` and `context_lines` options were removed.
 
-If you set both, `send_default_pii` is ignored. The same applies to the `context_lines` option, which `data_collection` replaces with `frame_context_lines`.
+In `5.x`, `data_collection` is available in version `5.14.0` and later. Omitting it, or setting it to `~`, keeps the legacy behavior controlled by `send_default_pii`, described on <PlatformLink to="/data-management/data-collected/">Data Collected</PlatformLink>. If you set both, `send_default_pii` is ignored, and `context_lines` is ignored in favor of `frame_context_lines`.
+
+</Alert>
 
 Regardless of these options, you can always scrub any data before it's sent to Sentry. See <PlatformLink to="/data-management/sensitive-data/">Scrubbing Sensitive Data</PlatformLink> for details.
 
@@ -262,9 +265,9 @@ terms: ['forwarded', '-ip', 'remote-', 'via', '-user']
 
 If you omit `mode`, it defaults to `denyList`. `terms` match partially and case-insensitively, so `-ip` matches `X-Real-IP`. Filtered values are replaced with `[Filtered]`; the key itself is always preserved. The built-in sensitive denylist (`auth`, `token`, `secret`, `password`, `key`, `session`, and similar) always applies, even in `allowList` mode.
 
-### Preserving `send_default_pii` Behavior
+### Collecting Conservatively
 
-To keep roughly the conservative collection you get with `send_default_pii` set to `false` while using `data_collection`, opt out of each category explicitly:
+To collect roughly what the SDK collected with `send_default_pii` set to `false` in `5.x`, opt out of each category explicitly:
 
 {/* prettier-ignore */}
 ```yaml {filename:config/packages/sentry.yaml}
@@ -287,4 +290,4 @@ sentry:
             database_query_data: false
 ```
 
-If you previously set `send_default_pii` to `true`, set `data_collection` to an empty map (`{}`) to use the defaults described on this page.
+If you previously set `send_default_pii` to `true`, remove it and leave `data_collection` unset to use the defaults described on this page.
