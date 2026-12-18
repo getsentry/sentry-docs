@@ -7,22 +7,26 @@ The [LaunchDarkly](https://launchdarkly.com/) integration tracks feature flag ev
 
 ## Install
 
-Install `sentry-sdk` from PyPI:
+Install `sentry-sdk` and `launchdarkly-server-sdk` from PyPI:
 
 ```bash {tabTitle:pip}
-pip install sentry-sdk
+pip install sentry-sdk launchdarkly-server-sdk
 ```
 ```bash {tabTitle:uv}
-uv add sentry-sdk
+uv add sentry-sdk launchdarkly-server-sdk
 ```
 
 ## Configure
 
-Add `LaunchDarklyIntegration()` to your `integrations` list:
+Configure the LaunchDarkly client with your LaunchDarkly SDK key before you call `sentry_sdk.init()`, then add `LaunchDarklyIntegration()` to your `integrations` list:
 
 ```python
+import ldclient
 import sentry_sdk
+from ldclient.config import Config
 from sentry_sdk.integrations.launchdarkly import LaunchDarklyIntegration
+
+ldclient.set_config(Config("sdk-key"))
 
 sentry_sdk.init(
     dsn="___PUBLIC_DSN___",
@@ -43,6 +47,7 @@ The integration is tested by evaluating a feature flag using your LaunchDarkly S
 ```python
 import ldclient
 import sentry_sdk
+from ldclient import Context
 
 client = ldclient.get()
 client.variation("hello", Context.create("test-context"), False)
