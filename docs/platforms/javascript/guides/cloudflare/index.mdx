@@ -80,9 +80,7 @@ cf deploy  # build and deploy
 
 ### Cloudflare Configuration
 
-Since the SDK needs access to the `AsyncLocalStorage` API, you need to set the `nodejs_compat` compatibility flag and a compatibility date of `2024-09-23` or later. We recommend the latest compatibility date, as some integrations depend on newer Cloudflare runtime features.
-
-Set them in your `cloudflare.config.ts`:
+Set the compatibility date in your `cloudflare.config.ts` to today's date. With a compatibility date of `2026-08-04` or later, Cloudflare turns on [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) (`nodejs_compat`) by default, which the SDK needs. If your project uses an older date, also add the `nodejs_compat` compatibility flag.
 
 ```typescript {filename:cloudflare.config.ts}
 import { defineConfig } from "cf/config";
@@ -94,7 +92,6 @@ export default defineConfig({
     entrypoint,
     // Set this to today's date
     compatibilityDate: "{{@inject new Date().toJSON().slice(0, 10) }}",
-    compatibilityFlags: ["nodejs_compat"],
   },
 });
 ```
@@ -154,7 +151,15 @@ If you don't add an `instrument.server.*` file, the SDK reads its configuration 
 
 ### Add Readable Stack Traces With Source Maps
 
-<PlatformContent includePath="getting-started-sourcemaps-short-version" />
+The stack traces in your Sentry errors probably won't look like your actual code without unminifying them. To fix this, upload your <PlatformLink to="/sourcemaps/">source maps</PlatformLink> to Sentry.
+
+The Cloudflare Vite plugin 2.0 generates source maps for your Worker when `observability` is enabled in your `cloudflare.config.ts`. If it isn't, set [`build.sourcemap`](https://vite.dev/config/build-options#build-sourcemap) to `true` in your `vite.config.ts`.
+
+Then run the Sentry Wizard to finish your setup:
+
+```bash
+npx @sentry/wizard@latest -i sourcemaps
+```
 
 ### Control the Data You Send to Sentry
 
