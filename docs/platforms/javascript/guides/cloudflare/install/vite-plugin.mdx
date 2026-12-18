@@ -16,21 +16,23 @@ Both are on by default. Turn either off with [`buildTimeInstrumentation`](#build
 creating `instrument.server.ts`. This page documents what it instruments, its
 options, and the details that matter once it's running.
 
+This page covers the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`) with version 2 of the Cloudflare Vite plugin. If you build with version 1 of the Cloudflare Vite plugin and deploy with Wrangler, see <PlatformLink to="/install/vite-plugin-wrangler/">Vite Plugin With Wrangler</PlatformLink>.
+
 ## Auto-Instrumentation
 
-The plugin reads your project config to find the entry point, Durable Objects, workflows, and Agents SDK classes:
+<AvailableSince version="11.25.0" />
 
-- **`cloudflare.config.ts`**: When this file exists at the Vite root, as in a project that uses the Cloudflare CLI (`cf`) and the Cloudflare Vite plugin 2.0, the plugin reads it with the same mode that Vite builds in. It wraps the `entrypoint`, and the Durable Objects, Workflows, and named entrypoints declared in `exports`. This needs `@sentry/cloudflare` version `11.25.0` or above.
-  - The plugin reads only this file. It doesn't see config that you pass inline to `cloudflare()`, such as `config` or `auxiliaryWorkers`.
-  - If the plugin can't load the file, it logs a warning and skips auto-instrumentation.
-  - The plugin loads the file with `@cloudflare/config`, which the Cloudflare Vite plugin 2.0 installs. If your package manager can't resolve it, for example with Yarn Plug'n'Play, add `@cloudflare/config` to your `devDependencies`.
-- **Wrangler config**: Without a `cloudflare.config.ts`, the plugin probes `wrangler.json`, `wrangler.jsonc`, and `wrangler.toml` at the Vite root. If you set [`wranglerConfigPath`](#wranglerconfigpath), the plugin reads only that file.
+The plugin reads the `cloudflare.config.ts` at the Vite root, with the same mode that Vite builds in. It wraps the `entrypoint`, and the Durable Objects, Workflows, and named entrypoints declared in `exports`:
+
+- The plugin reads only this file. It doesn't see config that you pass inline to `cloudflare()`, such as `config` or `auxiliaryWorkers`.
+- If the plugin can't load the file, it logs a warning and skips auto-instrumentation.
+- The plugin loads the file with `@cloudflare/config`, which the Cloudflare Vite plugin 2.0 installs. If your package manager can't resolve it, for example with Yarn Plug'n'Play, add `@cloudflare/config` to your `devDependencies`.
 
 It wraps Agents SDK classes (`Agent`, `AIChatAgent`, `McpAgent`) with `instrumentAgentWithSentry`, which also gives them automatic conversation IDs (see <PlatformLink to="/agent-tracing/agents-sdk/">Cloudflare Agents SDK</PlatformLink>).
 
 An entry you wrapped with `withSentry` yourself is left untouched, so manual instrumentation keeps working next to the plugin. To keep the plugin out of your entry entirely, set [`autoInstrumentation`](#autoinstrumentation) to `false` and wrap it yourself as shown in the <PlatformLink to="/install/wrangler/">Wrangler setup</PlatformLink>.
 
-With auto-instrumentation, you can optionally provide Sentry options via a co-located `instrument.server.*` file (`.ts`, `.mts`, `.js`, or `.mjs`) next to your Worker entry. The plugin resolves this location from `entrypoint` in your `cloudflare.config.ts`, or from `main` in your wrangler config. For example, if your entry is `src/worker/index.ts`, place the file at `src/worker/instrument.server.ts`, not at the project root. Use `defineCloudflareOptions` for full type-checking:
+With auto-instrumentation, you can optionally provide Sentry options via a co-located `instrument.server.*` file (`.ts`, `.mts`, `.js`, or `.mjs`) next to your Worker entry. The plugin resolves this location from `entrypoint` in your `cloudflare.config.ts`. For example, if your entry is `src/worker/index.ts`, place the file at `src/worker/instrument.server.ts`, not at the project root. Use `defineCloudflareOptions` for full type-checking:
 
 ```typescript {filename:instrument.server.ts}
 import { defineCloudflareOptions } from "@sentry/cloudflare";
@@ -49,7 +51,7 @@ Configured classes are wrapped wherever they reach the Worker entry, whether the
 
 <AvailableSince version="10.72.0" />
 
-The plugin knows which bindings point at classes it wrapped itself: Durable Object and service bindings that name this Worker in `cloudflare.config.ts`, or, in a wrangler config, Durable Object bindings without a `script_name` and service bindings naming this Worker. Those receivers are guaranteed to strip the trailing trace argument again, so the plugin adds their binding names to <PlatformLink to="/tracing/distributed-tracing/#rpc-trace-propagation">rpcTracePropagationBindings</PlatformLink>, which covers the calling and the receiving side alike. Traces then connect across RPC calls within one deployment, with no configuration of your own.
+The plugin knows which bindings point at classes it wrapped itself: Durable Object and service bindings that name this Worker in `cloudflare.config.ts`. Those receivers are guaranteed to strip the trailing trace argument again, so the plugin adds their binding names to <PlatformLink to="/tracing/distributed-tracing/#rpc-trace-propagation">rpcTracePropagationBindings</PlatformLink>, which covers the calling and the receiving side alike. Traces then connect across RPC calls within one deployment, with no configuration of your own.
 
 Bindings to _other_ Workers stay opt-in, because their receivers may not run Sentry. List those yourself in `instrument.server.*`; whatever you list is added on top of the derived names.
 
@@ -58,23 +60,6 @@ The plugin derives only the classes it wrapped itself. A class you wrapped by ha
 This applies to Vite builds only. At runtime a `DurableObjectNamespace` exposes no origin and a `Fetcher` does not say which service it points at, so a plain wrangler build still has to list its bindings.
 
 ## Options
-
-<SdkOption name="wranglerConfigPath" type="string" availableSince="10.69.0">
-
-Path to your wrangler config file. By default the plugin reads `cloudflare.config.ts` at the Vite root, and otherwise probes `wrangler.json`, `wrangler.jsonc`, and `wrangler.toml` there. When you set this option, the plugin reads only this file and skips `cloudflare.config.ts`. Set it when your wrangler config lives at a custom path, for example to mirror the `configPath` option of the Cloudflare Vite plugin:
-
-```typescript {filename:vite.config.ts}
-export default defineConfig({
-  plugins: [
-    cloudflare({ configPath: "./wrangler.agent.jsonc" }),
-    sentryCloudflareVitePlugin({
-      wranglerConfigPath: "./wrangler.agent.jsonc",
-    }),
-  ],
-});
-```
-
-</SdkOption>
 
 <SdkOption name="buildTimeInstrumentation" type="boolean" defaultValue="true">
 
@@ -86,7 +71,7 @@ A package is only instrumented if it's actually bundled. A dependency you mark a
 
 <SdkOption name="autoInstrumentation" type="boolean" defaultValue="true">
 
-Wraps your Worker at build time so you don't have to edit your entry. The plugin reads your `cloudflare.config.ts` or wrangler config, wraps the default export with `Sentry.withSentry()` (sourcing options from a co-located `instrument.server.*` file, falling back to `env`), and wraps configured classes with the matching helper: Durable Objects with `instrumentDurableObjectWithSentry`, Workflows with `instrumentWorkflowWithSentry`, and Agents SDK classes with `instrumentAgentWithSentry`. Both `vite build` and `vite dev` are instrumented. Entries you wrapped yourself are left alone, so this is safe alongside manual instrumentation. The plugin also adds the bindings that resolve to the wrapped classes to `rpcTracePropagationBindings`. Set to `false` to opt out.
+Wraps your Worker at build time so you don't have to edit your entry. The plugin reads your `cloudflare.config.ts`, wraps the default export with `Sentry.withSentry()` (sourcing options from a co-located `instrument.server.*` file, falling back to `env`), and wraps configured classes with the matching helper: Durable Objects with `instrumentDurableObjectWithSentry`, Workflows with `instrumentWorkflowWithSentry`, and Agents SDK classes with `instrumentAgentWithSentry`. Both `vite build` and `vite dev` are instrumented. Entries you wrapped yourself are left alone, so this is safe alongside manual instrumentation. The plugin also adds the bindings that resolve to the wrapped classes to `rpcTracePropagationBindings`. Set to `false` to opt out.
 
 </SdkOption>
 
@@ -98,44 +83,4 @@ If you deploy with `wrangler` directly, we recommend moving to the Cloudflare CL
 2. Run `cf migrate --dry-run` to preview the changes, then `cf migrate`. It converts your wrangler config to `cloudflare.config.ts` and adds `cf` to your project. For the manual steps it lists afterwards, see Cloudflare's [Migrate a Wrangler project](https://developers.cloudflare.com/cf/wrangler/migrate/) guide.
 3. Use `cf dev` for local development and `cf deploy` to deploy.
 
-## Vite With Wrangler
-
-To build with Vite but keep deploying with Wrangler, use version 1 of `@cloudflare/vite-plugin`, which reads your wrangler config. Version 2 reads only `cloudflare.config.ts`.
-
-1. Set up version 1 of the [Cloudflare Vite plugin](https://developers.cloudflare.com/workers/vite-plugin/get-started/) (`@cloudflare/vite-plugin@1`), and add a `vite.config.ts` with the `cloudflare()` and `sentryCloudflareVitePlugin()` plugins, as shown in the <PlatformLink to="/">quick start</PlatformLink>.
-2. Put your Sentry options in an `instrument.server.ts` file next to the file that `main` in your wrangler config points at, as described in [Auto-Instrumentation](#auto-instrumentation).
-3. Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development:
-
-```bash
-vite dev                       # local development
-vite build && wrangler deploy  # build and deploy
-```
-
-Your existing wrangler config becomes the input config, and the plugin generates the deployed output during the build. For the full list of fields that change or become redundant, see Cloudflare's [Migrating from Wrangler](https://developers.cloudflare.com/workers/vite-plugin/reference/migrating-from-wrangler-dev/) guide.
-
-### Wrangler Configuration
-
-<PlatformContent
-  includePath="getting-started-config"
-  platform="javascript.cloudflare"
-/>
-
-### Source Maps With Wrangler
-
-Version 1 of the Cloudflare Vite plugin generates source maps for your Worker when you set the `upload_source_maps` option to `true` in your wrangler config, or [`build.sourcemap`](https://vite.dev/config/build-options#build-sourcemap) to `true` in your `vite.config.ts`:
-
-```jsonc {tabTitle:wrangler.jsonc} {filename:wrangler.jsonc}
-{
-  "upload_source_maps": true,
-}
-```
-
-```toml {tabTitle:wrangler.toml} {filename:wrangler.toml}
-upload_source_maps = true
-```
-
-Then run the Sentry Wizard to upload them to Sentry:
-
-```bash
-npx @sentry/wizard@latest -i sourcemaps
-```
+To build with Vite but keep deploying with Wrangler, see <PlatformLink to="/install/vite-plugin-wrangler/">Vite Plugin With Wrangler</PlatformLink>.
