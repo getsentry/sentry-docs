@@ -5,94 +5,66 @@ sidebar_hidden: true
 description: "Here's a list of Sentry's Apple SDK features."
 ---
 
-Sentry's Apple SDK enables automatic reporting of errors and exceptions, and identifies performance issues in your application.
+Sentry's Apple SDK reports crashes, errors, and hangs, traces your app's performance, and connects them to the rest of Sentry. It runs on iOS, iPadOS, macOS, tvOS, watchOS, and visionOS.
 
-<Alert>
+## Errors and Crashes
 
-The SDK builds a crash report that persists to disk. While it attempts to send the report right after the crash, it may not always work because the environment may be unstable at the time of the crash. If this is the case, the report will be sent upon application start.
-
-</Alert>
-
-All features listed below are **enabled by default** unless otherwise noted. Some features have platform-specific limitations or version requirements, which are indicated where applicable.
-
-## Error & Crash Detection
-
-- Multiple types of errors are captured, including:
-  - Mach exceptions
-  - Fatal signals
-  - Unhandled exceptions
-  - C++ exceptions
-  - Objective-C exceptions
-  - Error messages of `fatalError`, `assert`, and `precondition`
-  - Start-up crashes. The SDK init waits synchronously for up to 5 seconds to flush out events if the app crashes within 2 seconds after the SDK init.
-- <PlatformLink to="/configuration/app-hangs/">App Hang Detection</PlatformLink>
-  - On iOS and tvOS: Differentiates between fully-blocking and non-fully-blocking app hangs, and measures app hang duration (AppHangsV2, enabled by default since SDK version 9.0.0)
-- <PlatformLink to="/configuration/watchdog-terminations/">Watchdog Terminations</PlatformLink> (only available on iOS, tvOS, and visionOS)
-- <PlatformLink to="/configuration/http-client-errors/">HTTP Client Errors</PlatformLink>
-
-## Tracing
-
-- Automatic <PlatformLink to="/tracing/instrumentation/">tracing</PlatformLink> for screen loads, requests, and other work, including where it failed or slowed down:
-  - Rendering of UIViewControllers
-  - Performance of HTTP requests
-  - Distributed tracing
-  - <Link to="/product/dashboards/sentry-dashboards/mobile/mobile-vitals/">Dashboards for Mobile Vitals</Link>
-    - Cold and warm start
-    - Slow and frozen frames
-    - <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#prewarmed-app-start-tracing">Prewarmed App Start Tracing</PlatformLink>
-  - Performance of <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#file-io-tracing">File I/O</PlatformLink> operations
-  - Performance of <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#core-data-tracing">Core Data</PlatformLink> queries
-  - <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#user-interaction-tracing">User Interaction</PlatformLink> transactions for UI clicks
-  - Frame rate tracking for UI performance (only available on iOS, tvOS, and visionOS)
-  - App start time measurement for cold and warm starts (only available on iOS, tvOS, and visionOS)
-- <PlatformLink to="/profiling/">Profiling</PlatformLink> (requires configuration, only available on iOS and macOS)
-  - Transaction-based profiling (deprecated)
-  - Continuous profiling
-  - UI Profiling (recommended)
-  - Launch profiling
-- Swift Async/Await support for stitching together stack traces of Swift concurrency code
-
-## Session & User Tracking
-
-- <Link to="/product/releases/health/">Release health</Link> tracks crash-free users and sessions
-- Session tracking automatically tracks user sessions for release health metrics
-- <PlatformLink to="/session-replay/">Session Replay</PlatformLink> (officially supported on iOS)
-  - Requires SDK version 8.31.1 or later
-  - Supports the iOS versions supported by the SDK; no iOS 16 requirement
-  - May run on tvOS and visionOS, which are not officially supported
-
-## Event Enrichment
-
-- Events <PlatformLink to="/enriching-events/context/">enriched</PlatformLink> with device data, environment information, and app state
-- <PlatformLink to="/enriching-events/breadcrumbs/#automatic-breadcrumbs">Breadcrumbs are automatically</PlatformLink> captured for:
-  - Application lifecycle events (`didBecomeActive`, `didEnterBackground`, `viewDidAppear`)
-  - Touch events
-  - System events (battery level or state changed, memory warnings, device orientation changed, keyboard did show and did hide, screenshot taken, time zone changed or significant time change)
-  - Outgoing HTTP requests
-- <PlatformLink to="/enriching-events/attachments/">Attachments</PlatformLink> enrich your event by storing additional files, such as config or log files
-- <PlatformLink to="/data-management/debug-files/source-context/">Source Context</PlatformLink> shows snippets of code around the location of stack frames
-- <PlatformLink to="/feature-flags/">Feature Flags</PlatformLink> track feature flag evaluations on error events and active spans
-- <PlatformLink to="/guides/ios/enriching-events/viewhierarchy/">View Hierarchy</PlatformLink> and <PlatformLink to="/guides/ios/enriching-events/screenshots/">Screenshot</PlatformLink> attachments for errors (only available on iOS and tvOS)
-- <PlatformLink to="/user-feedback/">Feedback</PlatformLink> provides the ability to collect user information when an event occurs (User Feedback UI only available on iOS 13+)
-
-## Platform-Specific Features
-
-- <PlatformLink to="/responsiveness/">Responsiveness</PlatformLink> monitoring with MetricKit hang reports (only available on iOS 15+, macOS 12+ and visionOS, requires configuration)
-- <PlatformLink to="/metric-kit/">MetricKit</PlatformLink> integration (only available on iOS 15+, macOS 12+ and visionOS, requires configuration)
-  - <PlatformLink to="/metric-kit/diagnostic-reports/">App hangs and other diagnostic reports</PlatformLink> as errors
+- Crash and error reporting for Mach exceptions, fatal signals, C++ and Objective-C exceptions, and `fatalError`, `assert`, and `precondition` failures
+  - Start-up crashes, reported even when the app crashes right after launch
+  - Stack traces stitched across Swift `async`/`await` code
+- <PlatformLink to="/configuration/app-hangs/">App hang detection</PlatformLink>, with hang duration and fully blocking hangs on iOS and tvOS
+- <PlatformLink to="/configuration/watchdog-terminations/">Watchdog terminations</PlatformLink>, such as memory kills, on iOS, tvOS, and visionOS
+- <PlatformLink to="/responsiveness/">Responsiveness</PlatformLink> with MetricKit hang reports from your users' devices on iOS, macOS, and visionOS
+- <PlatformLink to="/metric-kit/">MetricKit</PlatformLink> on iOS, macOS, and visionOS
+  - <PlatformLink to="/metric-kit/diagnostic-reports/">Diagnostic reports</PlatformLink> as errors
   - <PlatformLink to="/metric-kit/metric-reports/">Metric reports</PlatformLink> as metrics
-- <PlatformLink to="/logs/">Logs</PlatformLink> via `SentrySDK.logger` on all supported Apple platforms, including watchOS. SDK 9.27.0+ doesn't require an enable flag; earlier versions require configuration.
+- <PlatformLink to="/configuration/http-client-errors/">HTTP client errors</PlatformLink> captured as error events
 
-## Data Management
+## Tracing and Performance
 
-- Offline caching when a device is unable to connect; we send a report once we receive another event
-- Event persistence: crash reports persist to disk and are sent upon application start if not sent immediately after a crash
+- <PlatformLink to="/tracing/">Tracing</PlatformLink> to see where work fails or slows down
+  - <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/">Automatic instrumentation</PlatformLink> for `UIViewController` rendering, HTTP requests, file I/O, Core Data, and user interactions
+  - <PlatformLink to="/tracing/instrumentation/swiftui-instrumentation/">SwiftUI instrumentation</PlatformLink>
+- <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#app-start-tracing">App start</PlatformLink> for cold, warm, and prewarmed starts, and <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#slow-and-frozen-frames">slow and frozen frames</PlatformLink>, on iOS, tvOS, and visionOS
+  - <Link to="/product/dashboards/sentry-dashboards/mobile/mobile-vitals/">Mobile Vitals</Link> dashboards
+- <PlatformLink to="/tracing/trace-propagation/">Distributed tracing</PlatformLink> from your app into your backend services
+- <PlatformLink to="/configuration/webview/">WebView tracing</PlatformLink> that connects `WKWebView` page loads to your app's traces
+- <PlatformLink to="/profiling/">Profiling</PlatformLink> with UI profiling and launch profiling on iOS and macOS
 
-## Platform-Specific Documentation
+## Session Replay
 
-For platform-specific feature details and limitations, see:
-- <PlatformLink to="/guides/ios/features/">iOS Features</PlatformLink>
-- <PlatformLink to="/guides/macos/features/">macOS Features</PlatformLink>
-- <PlatformLink to="/guides/tvos/features/">tvOS Features</PlatformLink>
-- <PlatformLink to="/guides/watchos/features/">watchOS Features</PlatformLink>
-- <PlatformLink to="/guides/visionos/features/">visionOS Features</PlatformLink>
+- <PlatformLink to="/session-replay/">Session Replay</PlatformLink> on iOS to see what users did before, during, and after an error
+
+## Logs and Metrics
+
+- <PlatformLink to="/logs/">Logs</PlatformLink> connected to your errors and traces, on all Apple platforms
+  - Integrations for <PlatformLink to="/logs/cocoalumberjack/">CocoaLumberjack</PlatformLink>, <PlatformLink to="/logs/swiftybeaver/">SwiftyBeaver</PlatformLink>, <PlatformLink to="/logs/swift-log/">swift-log</PlatformLink>, and <PlatformLink to="/logs/pulse/">Pulse</PlatformLink>
+- <PlatformLink to="/metrics/">Metrics</PlatformLink> for counters, gauges, and distributions
+
+## User Feedback
+
+- <PlatformLink to="/user-feedback/">Feedback</PlatformLink> from anywhere in your app, with a managed feedback form on iOS
+
+## Releases and Builds
+
+- <Link to="/product/releases/health/">Release health</Link> for crash-free users and sessions
+- <Link to="/platforms/apple/guides/ios/size-analysis/">Size analysis</Link> for iOS builds
+- <Link to="/platforms/apple/guides/ios/build-distribution/">Build distribution</Link> (beta) to internal teams and beta testers
+- <PlatformLink to="/snapshots/">Snapshots</PlatformLink> (beta) to catch visual changes in your UI
+
+## Context on Every Event
+
+- <PlatformLink to="/enriching-events/context/">Context</PlatformLink> with device data, environment information, and app state
+- <PlatformLink to="/enriching-events/breadcrumbs/#automatic-breadcrumbs">Automatic breadcrumbs</PlatformLink> for app lifecycle, touch, system, and network events
+- <Link to="/platforms/apple/guides/ios/enriching-events/screenshots/">Screenshots</Link> and <Link to="/platforms/apple/guides/ios/enriching-events/viewhierarchy/">view hierarchy</Link> for errors on iOS and visionOS
+- <PlatformLink to="/enriching-events/attachments/">Attachments</PlatformLink> such as config or log files
+- <PlatformLink to="/data-management/debug-files/source-context/">Source context</PlatformLink> with snippets of code around each stack frame
+- <PlatformLink to="/feature-flags/">Feature flag</PlatformLink> evaluations on error events and active spans
+- <PlatformLink to="/integrations/">Integrations</PlatformLink> for Supabase and more
+
+## Platform Support
+
+- iOS 15, macOS 12, tvOS 15, watchOS 9, and visionOS 1 or later
+- Offline caching: events that can't be sent are stored and sent later
+- Crash reports persist to disk and are sent on the next app launch if they can't be sent right away
+- Platform-specific feature lists for <PlatformLink to="/guides/ios/features/">iOS</PlatformLink>, <PlatformLink to="/guides/macos/features/">macOS</PlatformLink>, <PlatformLink to="/guides/tvos/features/">tvOS</PlatformLink>, <PlatformLink to="/guides/watchos/features/">watchOS</PlatformLink>, and <PlatformLink to="/guides/visionos/features/">visionOS</PlatformLink>
