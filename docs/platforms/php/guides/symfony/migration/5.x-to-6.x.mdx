@@ -1,0 +1,254 @@
+---
+title: Migrate from 5.x to 6.x
+sidebar_order: 8999
+description: "Learn about migrating from version 5.x to 6.x of the Sentry Symfony SDK."
+---
+
+This guide describes the common patterns involved in migrating to version 6.x of the Sentry Symfony SDK (`sentry/sentry-symfony`). Version 6.x is based on version 5.x of the Sentry PHP SDK (`sentry/sentry`).
+
+The biggest changes in `6.0` are:
+
+- The Hub has been removed. Inject `Sentry\SentryBundle\Sentry` instead of `Sentry\State\HubInterface`.
+- A new `data_collection` option replaces `send_default_pii`, which has been removed. Its defaults collect more data than before.
+- The Monolog handlers changed: `Sentry\SentryBundle\Monolog\LogsHandler` and the `sentry` handler type of the MonologBundle no longer work.
+- Messenger workers isolate the context of each message by default.
+- Deprecated options have been removed, and some defaults changed, for example which transactions are sent.
+
+This guide covers the changes that affect most users and the updates you'll need to make. For the full list of changes, check out the [detailed upgrade guide in the repository](https://github.com/getsentry/sentry-symfony/blob/master/UPGRADE-6.0.md).
+
+## Upgrading
+
+Update the SDK with Composer. Pass `-W` so Composer can also upgrade `sentry/sentry` to `^5.0`. If your `composer.json` requires `sentry/sentry` directly, add `"sentry/sentry:^5.0"` to the same command.
+
+```bash
+composer require sentry/sentry-symfony:^6.0 -W
+```
+
+Composer 2 is required.
+
+Before you build the container of a non-debug environment, delete its cache directory, for example with `rm -rf var/cache/prod`. A container compiled with 5.x still references removed classes, so Symfony fails to boot it with `Class "Sentry\State\HubAdapter" not found`. If your deployments keep `var/cache` across releases, clear it there as well.
+
+## Configuration Options
+
+The options below were removed. A configuration that still contains one of them fails with an `Unrecognized option` error when the container is built. The Symfony Flex recipe puts the `sentry` configuration under `when@prod`, so build the container of each environment you deploy after the upgrade, for example with `php bin/console lint:container --env=prod`.
+
+- `sentry.logger` was removed. Use `sentry.options.logger` instead, which takes the service ID of a PSR-3 logger.
+- `sentry.options.send_default_pii` was removed. Use `sentry.options.data_collection` instead (see [Data Collection](#data-collection)).
+- `sentry.options.context_lines` was removed. Use `sentry.options.data_collection.frame_context_lines` instead.
+- `sentry.options.enable_tracing` was removed. Set `traces_sample_rate` or `traces_sampler` instead.
+- `sentry.options.enable_logs` and `sentry.options.enable_metrics` were removed. Logs and metrics are sent whenever you use their APIs or handlers. To stop sending them, return `null` from the `before_send_log` or `before_send_metric` callback.
+- `sentry.options.attach_metric_code_locations` and `sentry.options.before_send_metrics` were removed along with the old metrics API. Use `before_send_metric` to filter metrics sent with `\Sentry\metrics()`.
+- `sentry.options.spotlight_url` was removed. Set the URL of the Spotlight sidecar as the value of `sentry.options.spotlight`, which accepts a boolean or a URL. A URL with a path is used as it is; `/stream` is only appended to a URL without a path, such as `http://localhost:8969`.
+- `sentry.messenger.isolate_breadcrumbs_by_message` was removed. `isolate_context_by_message`, which is now enabled by default, also isolates breadcrumbs.
+- The `none` value of `sentry.options.max_request_body_size` was removed. Use `never` instead. The `always` value now collects request bodies of up to 100,000 bytes, instead of bodies of any size.
+
+Before (5.x):
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    logger: "monolog.logger.sentry"
+    options:
+        enable_tracing: true
+        enable_logs: true
+        spotlight: true
+        spotlight_url: "http://localhost:8969"
+        context_lines: 3
+        max_request_body_size: "none"
+```
+
+After (6.0):
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    options:
+        logger: "monolog.logger.sentry"
+        traces_sample_rate: 1.0
+        spotlight: "http://localhost:8969"
+        data_collection:
+            frame_context_lines: 3
+        max_request_body_size: "never"
+```
+
+### Changed Defaults
+
+- `trace_ignore_status_codes` now defaults to `[301, [305, 399], [401, 404]]` instead of `[404]`. Transactions of incoming requests with an HTTP status code of `301`, `305`–`399`, or `401`–`404` are no longer sent to Sentry. A list you set replaces these defaults. Set it to `[]` to send transactions for all status codes.
+- `max_value_length` now defaults to `null`, so string values are no longer truncated. Set it to `1024` to keep the 5.x limit.
+- `sentry.messenger.isolate_context_by_message` now defaults to `true` (see [Messenger](#messenger)).
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    options:
+        # Send transactions regardless of their status code
+        trace_ignore_status_codes: []
+        # Truncate string values at 1024 characters, as in 5.x
+        max_value_length: 1024
+```
+
+## Data Collection
+
+The `send_default_pii` option and the legacy data collection it controlled were removed. The <PlatformLink to="/configuration/options/#data_collection">`data_collection` option</PlatformLink> now always decides which data the SDK collects automatically, and a `null` value applies the default of every category. If you already set `data_collection` to something other than `null` in 5.x, `send_default_pii` was ignored, so you only need to remove it.
+
+If `data_collection` was missing or `null`, the defaults now collect more data than `send_default_pii` did with either value:
+
+- The user's IP address and the user of the security token are set on events, and the IP address is added to the transaction of the request.
+- Cookies, HTTP headers, URL query parameters, and function arguments in stack frames are collected. Values whose names match a built-in list of sensitive terms are replaced with `[Filtered]`. The same applies to the arguments and options of console commands.
+- HTTP headers, cookies, and bodies of the request and its response are attached to the transaction, and those of requests sent with the Symfony HTTP Client to their spans, along with the full URL.
+- The parameters of database queries are attached to the spans of the Doctrine DBAL tracing.
+
+To collect roughly what `send_default_pii: false` collected in 5.x, opt out of these categories:
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    options:
+        data_collection:
+            user_info: false
+            cookies:
+                mode: 'off'
+            http_bodies: ['incomingRequest']
+            gen_ai:
+                inputs: false
+                outputs: false
+            database_query_data: false
+            queues: false
+```
+
+The `X-Forwarded-For` and `X-Real-IP` request headers are no longer filtered by default. To filter additional headers, add terms to the deny list of the request headers. A header is filtered if its name contains one of the terms:
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    options:
+        data_collection:
+            http_headers:
+                request:
+                    mode: denyList
+                    terms: ['x-tenant-id']
+```
+
+Values in request bodies are filtered like other collected data, bodies that can't be parsed are sent as `[Filtered]`, and uploaded files are no longer added to the request data.
+
+See <PlatformLink to="/data-management/data-collection/">Data Collection</PlatformLink> for all categories you can control.
+
+## Hub and Scopes
+
+The PHP SDK no longer has a Hub, so the `Sentry\State\HubInterface` service was removed. Inject `Sentry\SentryBundle\Sentry` instead, or call the `\Sentry\...()` functions directly. Both work on the scopes of the current request, command, or message. The `Sentry\ClientInterface` service is still available.
+
+`configureScope()` was renamed to `configureIsolationScope()`, and `withScope()` was replaced by `withIsolationScope()`. Their callbacks receive a `Sentry\State\IsolationScope`:
+
+```php
+// Before (5.x)
+public function __construct(private HubInterface $hub)
+{
+}
+
+public function __invoke(): void
+{
+    $this->hub->configureScope(static function (Scope $scope): void {
+        $scope->setTag('feature', 'checkout');
+    });
+
+    $this->hub->captureException($exception);
+}
+
+// After (6.0)
+public function __construct(private \Sentry\SentryBundle\Sentry $sentry)
+{
+}
+
+public function __invoke(): void
+{
+    $this->sentry->configureIsolationScope(static function (\Sentry\State\IsolationScope $scope): void {
+        $scope->setTag('feature', 'checkout');
+    });
+
+    $this->sentry->captureException($exception);
+}
+```
+
+The scope of each request now starts empty. Data that you set with `\Sentry\configureIsolationScope()` before the request is handled, for example in `Kernel::boot()`, in the `boot()` method of a bundle, or in the front controller, is no longer part of the events of that request. The same applies to Messenger messages. Set data that applies to every request or message on the global scope:
+
+```php
+// Before (5.x)
+\Sentry\configureScope(static function (\Sentry\State\Scope $scope): void {
+    $scope->setTag('region', 'eu-west-1');
+});
+
+// After (6.0)
+\Sentry\getGlobalScope()->setTag('region', 'eu-west-1');
+```
+
+Other changes to the PHP SDK API that Symfony applications often run into:
+
+- `SentrySdk::getCurrentHub()` and `Sentry\State\HubAdapter` were removed. Use the `\Sentry\...()` functions or `SentrySdk::getClient()`.
+- `getClient()` never returns `null`. If no client is configured, it returns a `Sentry\NoOpClient`.
+- `Scope::addGlobalEventProcessor()` was removed. Use `\Sentry\getGlobalScope()->addEventProcessor()`. Event processors only run for error events and transactions, not for check-ins, logs, or metrics. Use the `before_send_check_in`, `before_send_log`, and `before_send_metric` options for those.
+- `\Sentry\getW3CTraceparent()` was removed. Use `\Sentry\getTraceparent()` instead.
+- The `segment` of the user was removed. A `segment` key passed to `setUser()` is stored as user metadata instead. Use a tag or a context for it.
+
+Don't pass the result of `\Sentry\getIsolationScope()` or `$sentry->getIsolationScope()` to long-lived services, factories, or middleware, such as `GuzzleTracingMiddleware::trace()`. That pins one scope across requests. Omit the argument so the active isolation scope is used for each request.
+
+## Monolog
+
+The PHP SDK removed `Sentry\Monolog\Handler`, which the `sentry` handler type of the MonologBundle creates, and the bundle removed `Sentry\SentryBundle\Monolog\LogsHandler`. Register one of these handlers as a service and use the `service` handler type instead:
+
+- `Sentry\Monolog\LogsHandler` sends records as <PlatformLink to="/logs/">Sentry Logs</PlatformLink>. Its first argument is the minimum level, which accepts Monolog level constants, `Monolog\Level` values, PSR-3 log level strings, and `Sentry\Logs\LogLevel` instances.
+- `Sentry\Monolog\LogToSentryIssueHandler` sends records as Sentry issues.
+- `Sentry\Monolog\ExceptionToSentryIssueHandler` sends records that contain a `\Throwable` in `context['exception']` as Sentry issues.
+
+`LogsHandler` and `LogToSentryIssueHandler` skip records that contain a `\Throwable` in `context['exception']`, so add `ExceptionToSentryIssueHandler` to capture logged exceptions as issues:
+
+```yaml {filename:config/packages/monolog.yaml}
+services:
+  Sentry\Monolog\LogsHandler:
+    arguments:
+      - !php/const Monolog\Logger::INFO
+  Sentry\Monolog\ExceptionToSentryIssueHandler:
+    arguments:
+      - !php/const Monolog\Logger::ERROR
+
+monolog:
+  handlers:
+    sentry_logs:
+      type: service
+      id: Sentry\Monolog\LogsHandler
+    sentry_exceptions:
+      type: service
+      id: Sentry\Monolog\ExceptionToSentryIssueHandler
+```
+
+The constructors of these handlers and of `Sentry\Monolog\BreadcrumbHandler` no longer take a Hub. Remove the `$hub` argument from their service definitions.
+
+If you wrap `LogToSentryIssueHandler` or `ExceptionToSentryIssueHandler` in a `buffer` handler, the bundle now flushes it before the scope of the request or command ends. Wrap each handler directly in its own `buffer` handler, not through a `group` handler, so the bundle can detect it.
+
+## Logs and Metrics
+
+- `LogsHandler` replaces PSR-3 placeholders such as `{user}` with the matching values from the record context, so the body of the log is the interpolated message. The template is sent as the `sentry.message.template` attribute.
+- The span that was active when a log was recorded is now sent as the `span_id` of the log, instead of the `sentry.trace.parent_span_id` attribute. Update `before_send_log` callbacks to use `Log::getSpanId()`, and update searches or alerts in Sentry that filter on the attribute.
+- `\Sentry\traceMetrics()` was removed. Use `\Sentry\metrics()` instead, which returns the class that was called `TraceMetrics` before. The old metrics API that `\Sentry\metrics()` returned in 5.x was removed.
+
+## Messenger
+
+`sentry.messenger.isolate_context_by_message` now defaults to `true`. Each handled message runs in its own runtime context, so the user, tags, and breadcrumbs set while handling a message stay with that message. Buffered logs and metrics are flushed when the context of the message ends.
+
+To keep sharing one context across all messages of a worker, as in 5.x, set it to `false`:
+
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+  messenger:
+    isolate_context_by_message: false
+```
+
+If you create `Sentry\SentryBundle\EventListener\MessengerListener` yourself, remove the `$isolateBreadcrumbsByMessage` argument. Its constructor is now `__construct(Sentry $sentry, bool $captureSoftFails = true, bool $isolateContextByMessage = true, ?ConsoleListener $consoleListener = null)`. Passing two booleans doesn't fail, but the second one now turns `isolate_context_by_message` on or off.
+
+## Other Changes
+
+- Error events get the name of the active transaction, such as the one of the request or console command, as their `transaction`. Without an active transaction, the SDK uses the path of the request URL. In 5.x, they only had a `transaction` when the `PATH_INFO` server variable was set.
+- The deprecated `sentry_w3c_trace_meta` Twig function was removed. Use `sentry_trace_meta` instead.
+- The legacy `Sentry\SentryBundle\EventListener\ConsoleCommandListener` service alias was removed. Use `Sentry\SentryBundle\EventListener\ConsoleListener` instead.
+- `Sentry\SentryBundle\Command\SentryTestCommand` and `Sentry\SentryBundle\EventListener\ConsoleListener` are now `final`.
+- The services of the bundle take `Sentry\SentryBundle\Sentry` instead of `Sentry\State\HubInterface` as a constructor argument. If you register or decorate the listeners in `Sentry\SentryBundle\EventListener`, `TwigTracingExtension`, or `SentryTestCommand` yourself, pass the `Sentry\SentryBundle\Sentry` service to them.
+- Traced cache pools only implement `Symfony\Contracts\Cache\NamespacedPoolInterface` when the underlying pool supports namespaces. Check `$pool instanceof NamespacedPoolInterface` before calling `withSubNamespace()` on pools that can use different adapters.
