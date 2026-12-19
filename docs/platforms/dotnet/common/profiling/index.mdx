@@ -41,6 +41,32 @@ dotnet add package Sentry.Profiling
 
 Profiling depends on Sentry's tracing product being enabled beforehand. To enable tracing in the SDK, set the `TracesSampleRate` option to the desired value.
 
+<PlatformSection supported={["dotnet.aspnetcore"]}>
+
+Add the profiling options to your existing `UseSentry` call:
+
+```csharp {diff}
+builder.UseSentry(options =>
+{
+    // ... your existing options ...
+    options.TracesSampleRate = 1.0;
+
++   // Sample rate for profiling, applied on top of other TracesSampleRate,
++   // e.g. 0.2 means we want to profile 20 % of the captured transactions.
++   // We recommend adjusting this value in production.
++   options.ProfilesSampleRate = 1.0;
+
++   // Attach the profiling integration.
++   options.AddProfilingIntegration();
+});
+```
+
+By default, the profiler starts asynchronously. To start it synchronously, pass a timeout, such as `options.AddProfilingIntegration(TimeSpan.FromMilliseconds(500))`. The SDK waits up to that long for the profiler to start before continuing.
+
+</PlatformSection>
+
+<PlatformSection notSupported={["dotnet.aspnetcore"]}>
+
 ```csharp
 SentrySdk.Init(options =>
 {
@@ -66,6 +92,9 @@ SentrySdk.Init(options =>
     // Note: the timeout has no effect on iOS and MacCatalyst, which use native profiling and always start synchronously.
 });
 ```
+
+</PlatformSection>
+
 ###
 
 Check out the <PlatformLink to="/tracing/">tracing setup documentation</PlatformLink> for more detailed information on how to configure sampling.
