@@ -86,26 +86,28 @@ See [MCP Monitoring on Cloudflare](/platforms/javascript/guides/cloudflare/mcp-m
   minVersion="2.43.0"
 />
 
-The Sentry Python SDK supports MCP Monitoring for the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (both low-level and FastMCP APIs) and [standalone FastMCP](https://gofastmcp.com/getting-started/welcome). The integration automatically captures spans for your MCP server workflows, including tool executions, resource access, and prompt handling.
+The Sentry Python SDK supports MCP Monitoring for the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) (both the low-level and `MCPServer` APIs) and [standalone FastMCP](https://gofastmcp.com/getting-started/welcome). The integration automatically captures spans for your MCP server workflows, including tool executions, resource access, and prompt handling.
 
 #### Quick Start
 
 ```python {tabTitle:MCP Python SDK}
 import sentry_sdk
 from sentry_sdk.integrations.mcp import MCPIntegration
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
 # Sentry init needs to be above everything else
 sentry_sdk.init(
     dsn="___PUBLIC_DSN___",
     traces_sample_rate=1.0,
-    # Optional: Enable to capture tool call arguments and results in Sentry, which may include PII
-    send_default_pii=True,
+    # Tool call arguments and results may include PII. Set these to False to stop capturing them.
+    data_collection={
+        "mcp": {"inputs": True, "outputs": True},
+    },
     integrations=[MCPIntegration()],
 )
 
 # Create the MCP server
-mcp = FastMCP("Example MCP Server")
+mcp = MCPServer("Example MCP Server")
 
 # Define a tool
 @mcp.tool()
@@ -126,8 +128,10 @@ from fastmcp import FastMCP
 sentry_sdk.init(
     dsn="___PUBLIC_DSN___",
     traces_sample_rate=1.0,
-    # Optional: Enable to capture tool call arguments and results in Sentry, which may include PII
-    send_default_pii=True,
+    # Tool call arguments and results may include PII. Set these to False to stop capturing them.
+    data_collection={
+        "mcp": {"inputs": True, "outputs": True},
+    },
     integrations=[MCPIntegration()],
 )
 
@@ -146,55 +150,74 @@ mcp.run()
 
 ```python {tabTitle:MCP Low-Level API}
 import asyncio
-from typing import Any
 
 import sentry_sdk
 from sentry_sdk.integrations.mcp import MCPIntegration
-from mcp.server.lowlevel import Server
-from mcp.server import stdio
-from mcp.types import Tool, TextContent
+from mcp.server import Server, ServerRequestContext, stdio
+from mcp.types import (
+    CallToolRequestParams,
+    CallToolResult,
+    ListToolsResult,
+    PaginatedRequestParams,
+    TextContent,
+    Tool,
+)
 
 # Sentry init needs to be above everything else
 sentry_sdk.init(
     dsn="___PUBLIC_DSN___",
     traces_sample_rate=1.0,
-    # Optional: Enable to capture tool call arguments and results in Sentry, which may include PII
-    send_default_pii=True,
+    # Tool call arguments and results may include PII. Set these to False to stop capturing them.
+    data_collection={
+        "mcp": {"inputs": True, "outputs": True},
+    },
     integrations=[MCPIntegration()],
 )
 
-# Create the MCP server
-server = Server("Example MCP Server")
-
 # Define tools
-@server.list_tools()
-async def list_tools() -> list[Tool]:
+async def list_tools(
+    ctx: ServerRequestContext, params: PaginatedRequestParams | None
+) -> ListToolsResult:
     """List all available tools."""
-    return [
-        Tool(
-            name="calculate_sum",
-            description="Add two numbers together",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "a": {"type": "number", "description": "First number"},
-                    "b": {"type": "number", "description": "Second number"},
+    return ListToolsResult(
+        tools=[
+            Tool(
+                name="calculate_sum",
+                description="Add two numbers together",
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "a": {"type": "number", "description": "First number"},
+                        "b": {"type": "number", "description": "Second number"},
+                    },
+                    "required": ["a", "b"],
                 },
-                "required": ["a", "b"],
-            },
-        )
-    ]
+            )
+        ]
+    )
 
 # Handle tool execution
-@server.call_tool()
-async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
-    if name == "calculate_sum":
-        a = arguments.get("a", 0)
-        b = arguments.get("b", 0)
-        result = a + b
-        return [TextContent(type="text", text=f"The sum is {result}")]
+async def call_tool(
+    ctx: ServerRequestContext, params: CallToolRequestParams
+) -> CallToolResult:
+    arguments = params.arguments or {}
+    if params.name == "calculate_sum":
+        result = arguments.get("a", 0) + arguments.get("b", 0)
+        return CallToolResult(
+            content=[TextContent(type="text", text=f"The sum is {result}")]
+        )
 
-    return [TextContent(type="text", text=f"Unknown tool: {name}")]
+    return CallToolResult(
+        content=[TextContent(type="text", text=f"Unknown tool: {params.name}")],
+        is_error=True,
+    )
+
+# Create the MCP server
+server = Server(
+    "Example MCP Server",
+    on_list_tools=list_tools,
+    on_call_tool=call_tool,
+)
 
 # Run the server
 async def main():

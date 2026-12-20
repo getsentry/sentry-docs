@@ -1,53 +1,53 @@
 ## How Source Maps Work in Nitro
 
-When you wrap your config with `withSentryConfig`, the SDK:
+When you add `sentryNitro()` to your Nitro config, or `sentryVitePlugin()` to your Vite config with `nitro/vite`, Sentry:
 
 1. Turns on hidden source maps if you haven't set the `sourcemap` option yourself
 2. Injects debug IDs into your build output
 3. Uploads source maps to Sentry after each production build
 4. Deletes the `.map` files it turned on from the build output, so that they aren't public
 
-Source maps are only uploaded during **production builds**. Development builds (`nitro dev`) skip the upload.
+Source maps are only uploaded during **production builds**. Development servers (`nitro dev` and `vite dev`) skip the upload.
 
-If you already set `sourcemap` in your Nitro config, the SDK respects your setting:
+If you already set `sourcemap` in your Nitro config, Sentry respects your setting:
 
-- `true` or `"hidden"`: the SDK uploads the generated maps and keeps them in the build output
-- `false`: the SDK warns that errors won't be unminified and skips the upload
+- `true` or `"hidden"`: Sentry uploads the generated maps and keeps them in the build output
+- `false`: Sentry can't un-minify your stack traces and skips the upload
 
 ### Source Map Options
 
-You can customize source map behavior in the Sentry options:
+You can customize source map behavior with the `sourcemaps` option. The examples below use `sentryNitro()`. With `nitro/vite`, pass the same options to `sentryVitePlugin()`.
 
 ```typescript {filename:nitro.config.ts}
 import { defineNitroConfig } from "nitro/config";
-import { withSentryConfig } from "@sentry/nitro";
+import { sentryNitro } from "@sentry/node/nitro";
 
-const config = defineNitroConfig({
-  // your Nitro options...
-});
+export default defineNitroConfig({
+  modules: [
+    sentryNitro({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
 
-export default withSentryConfig(config, {
-  org: "___ORG_SLUG___",
-  project: "___PROJECT_SLUG___",
-  authToken: process.env.SENTRY_AUTH_TOKEN,
-
-  sourcemaps: {
-    // Glob pattern for source map files to upload
-    assets: [".output/server/**"],
-    // Glob pattern for files to exclude from upload
-    ignore: ["node_modules/**"],
-  },
+      sourcemaps: {
+        // Glob pattern for source map files to upload
+        assets: [".output/server/**"],
+        // Glob pattern for files to exclude from upload
+        ignore: ["node_modules/**"],
+      },
+    }),
+  ],
 });
 ```
 
-To delete all source maps from the build output, also the ones you turned on, set [`sourcemaps.delete`](/platforms/javascript/sourcemaps/uploading/bundler-plugin-options/#sourcemaps.delete) to `true`. With `false`, the SDK deletes no source maps.
+To delete all source maps from the build output, also the ones you turned on, set [`sourcemaps.delete`](/platforms/javascript/sourcemaps/uploading/bundler-plugin-options/#sourcemaps.delete) to `true`. With `false`, Sentry deletes no source maps.
 
 ### Disabling Source Map Uploads
 
-To turn off the upload, set [`sourcemaps.upload`](/platforms/javascript/sourcemaps/uploading/bundler-plugin-options/#sourcemaps.upload) to `false`. The SDK still injects debug IDs, so you can upload the source maps yourself later, for example with [`sentry sourcemap upload`](https://cli.sentry.dev/commands/sourcemap/#sentry-sourcemap-upload-directory). To keep the source maps in the build output for this upload, also set `sourcemaps.delete` to `false`:
+To turn off the upload, set [`sourcemaps.upload`](/platforms/javascript/sourcemaps/uploading/bundler-plugin-options/#sourcemaps.upload) to `false`. Sentry still injects debug IDs, so you can upload the source maps yourself later, for example with [`sentry sourcemap upload`](https://cli.sentry.dev/commands/sourcemap/#sentry-sourcemap-upload-directory). To keep the source maps in the build output for this upload, also set `sourcemaps.delete` to `false`:
 
 ```typescript {filename:nitro.config.ts}
-export default withSentryConfig(config, {
+sentryNitro({
   sourcemaps: {
     upload: false,
     delete: false,
@@ -55,10 +55,10 @@ export default withSentryConfig(config, {
 });
 ```
 
-To also turn off debug ID injection, set [`sourcemaps.injectDebugIds`](/platforms/javascript/sourcemaps/uploading/bundler-plugin-options/#sourcemaps.injectDebugIds) to `false`. The SDK then injects no debug IDs and uploads no source maps. Use this when another tool injects the debug IDs and uploads the source maps, for example the Sentry CLI:
+To also turn off debug ID injection, set [`sourcemaps.injectDebugIds`](/platforms/javascript/sourcemaps/uploading/bundler-plugin-options/#sourcemaps.injectDebugIds) to `false`. Sentry then injects no debug IDs and uploads no source maps. Use this when another tool injects the debug IDs and uploads the source maps, for example the Sentry CLI:
 
 ```typescript {filename:nitro.config.ts}
-export default withSentryConfig(config, {
+sentryNitro({
   sourcemaps: {
     injectDebugIds: false,
   },

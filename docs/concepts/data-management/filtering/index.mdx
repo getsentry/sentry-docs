@@ -107,6 +107,8 @@ The following inbound filters **do not** apply to Session Replays:
 - ChunkLoadErrors
 - Health check transactions
 
+A [custom filter](#custom-filters) on the **Replays** data type drops replays by release, environment, browser, browser version, or IP address. A custom filter on the **Errors** data type does not apply to replays.
+
 **Note**: Because filtered outcomes are emitted per **segment** whereas successful outcomes are emitted per **replay** (a replay being a collection of segments), you may see a noticeable increase in filtered outcomes on your [Stats](https://sentry.io/orgredirect/organizations/:orgslug/stats) page when Session Replay filtering is active. This is expected behavior and not an error.
 
 <hr />
@@ -118,6 +120,8 @@ Error messages from minidumps do not yet apply.
 </Alert>
 
 Once applied, you can track the filtered events (numbers and cause) using the graph provided at the top of the Inbound Data Filters view.
+
+Sentry also records each inbound filter change as an [annotation](/product/dashboards/annotations/). The change appears on time series charts for the affected dataset, so a drop in volume after a filter change is easy to spot.
 
 ![](./img/builtin-inbound-filters.png)
 
@@ -143,7 +147,7 @@ The following inbound filters **do not** apply to Logs:
 - Request URLs
 - User-Agents
 
-A [custom filter](#custom-filters) on the **Logs** data type drops logs by log message, release, or IP address.
+A [custom filter](#custom-filters) on the **Logs** data type drops logs by log message, release, environment, browser, browser version, or IP address.
 
 ## Application Metrics Filtering
 
@@ -152,11 +156,13 @@ Inbound data filters have partial support for [Application Metrics](/product/met
 - **Application Metrics** - Filters Application Metrics by metric name (supports glob pattern matching, for example `my_metric.*`)
 - **Releases** - Filters Application Metrics from specific release versions
 
-A [custom filter](#custom-filters) on the **Metrics** data type drops Application Metrics by metric name, release, or IP address.
+A [custom filter](#custom-filters) on the **Metrics** data type drops Application Metrics by metric name, release, environment, browser, browser version, or IP address.
 
 ## Session Filtering
 
 Inbound filters have partial support for the sessions that power [release health](/product/releases/health/). A session carries a release, an environment, and, if the SDK sends them, the IP address and user agent of the user. Only the filters that read these fields apply.
+
+A [custom filter](#custom-filters) on the **Errors** or **All Data Types** data type also drops sessions, if all of its conditions are Release, Environment, or IP Address conditions. A session does not carry the other properties, so a filter with another condition never matches it.
 
 Sentry does not record outcomes for sessions. Dropped sessions do not appear in the graph at the top of the Inbound Data Filters view or on the [Stats](/product/stats/) page.
 
@@ -164,7 +170,7 @@ Sentry does not record outcomes for sessions. Dropped sessions do not appear in 
 
 <Include name="feature-available-for-plan-trial-business.mdx" />
 
-A custom filter drops data that matches all of its conditions. Use it for noise the built-in filters do not cover, such as a flaky error message, traffic from one IP range, or logs from an old release.
+A custom filter drops data of its data type that matches all of its conditions. Use it for noise the built-in filters do not cover, such as a flaky error message, traffic from one IP range, or logs from an old release.
 
 Like every inbound filter, a custom filter runs at ingest time, and filtered data does not count toward your quota.
 
@@ -183,13 +189,23 @@ A project can have up to 50 custom filters. If your organization leaves a plan t
 
 ### Data Types
 
-| Data type      | What the filter inspects                 |
-| -------------- | ---------------------------------------- |
-| Errors         | Error and message events                 |
-| Logs           | [Logs](/product/logs/)                   |
-| Metrics        | [Application Metrics](/product/metrics/) |
-| Spans          | Spans                                    |
-| All Data Types | All the above                            |
+A filter only drops data of its data type. For example, an Errors filter on a release drops the errors of that release, and leaves its transactions, replays, and profiles alone.
+
+| Data type      | What the filter drops                                                                                               |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Errors         | Error and message events, security reports, [user feedback](/product/feedback/), and [sessions](#session-filtering) |
+| Logs           | [Logs](/product/logs/)                                                                                              |
+| Metrics        | [Application Metrics](/product/metrics/)                                                                            |
+| Replays        | [Session Replays](/product/session-replay/)                                                                         |
+| Spans          | Spans and transactions                                                                                              |
+| All Data Types | All the above, and [profiles](/product/profiling/)                                                                  |
+
+Keep these rules in mind:
+
+- To drop the transactions of a release, an environment, or a browser, use a Spans filter. An Errors filter does not drop them.
+- To drop replays, use a Replays filter.
+- No single data type covers profiles. An All Data Types filter drops them, but only if all of its conditions are Release or IP Address conditions. A profile does not carry the other properties.
+- An All Data Types filter takes only the properties that every data type carries: Release, Environment, IP Address, Browser, and Browser Version.
 
 ### Conditions
 
@@ -247,7 +263,7 @@ The condition matches the two-letter country code of the user's location, such a
 
 #### Release
 
-- The condition matches the full release name provided during SDK initialization. If you provide the recommended package prefix, the release is in the format `package@version`, for example: `my-example@1.4.0-beta.1`. On logs, metrics, and spans, the condition reads the `sentry.release` attribute.
+- The condition matches the full release name provided during SDK initialization. If you provide the recommended package prefix, the release is in the format `package@version`, for example: `my-example@1.4.0-beta.1`. On logs, metrics, and spans, the condition reads the `sentry.release` attribute. On transactions and replays, it reads the release of the event.
 - The `is`, `contains`, `starts with`, and `ends with` operators treat the release as text. There is no special casing for SemVer. This allows for matching prefixes, such as `release:my-example@1.*`.
 - The `>`, `>=`, `<`, and `<=` operators compare the release as a version, so `release:<2.0.0` drops data from every release before 2.0.0. Two conditions express a range: `release:>=2.0.0 release:<4.0.0`.
 - The condition never matches data without a release, except under a negated operator.
@@ -262,11 +278,11 @@ A version comparison follows these rules:
 
 #### Environment
 
-The condition matches the environment provided during SDK initialization as text. On logs, metrics, and spans, the condition reads the `sentry.environment` attribute. For example, `environment:staging` drops data from the staging environment. The condition never matches data without an environment.
+The condition matches the environment provided during SDK initialization as text. On logs, metrics, and spans, the condition reads the `sentry.environment` attribute. On transactions and replays, it reads the environment of the event. For example, `environment:staging` drops data from the staging environment. The condition never matches data without an environment.
 
 #### Browser
 
-The condition matches the name of the browser as text, such as `Chrome` or `Firefox`. Sentry derives the browser from the user agent, unless the SDK sets one. On logs, metrics, and spans, the condition reads the `browser.name` attribute. Mobile browsers have names of their own, such as `Chrome Mobile` or `Mobile Safari`, so `browser_name:Chrome*` matches every Chrome. The condition never matches data without a browser.
+The condition matches the name of the browser as text, such as `Chrome` or `Firefox`. Sentry derives the browser from the user agent, unless the SDK sets one. On logs, metrics, and spans, the condition reads the `browser.name` attribute. On errors, transactions, and replays, it reads the browser context. Mobile browsers have names of their own, such as `Chrome Mobile` or `Mobile Safari`, so `browser_name:Chrome*` matches every Chrome. The condition never matches data without a browser.
 
 #### Browser Version
 
@@ -285,7 +301,7 @@ The condition matches the name of the metric. For example, to drop all metrics u
 
 #### IP Address
 
-The condition matches the originating IP address of the request, with the same rules as the built-in [IP Addresses](#ip-addresses) filter. Enter a single address or a network range in CIDR notation, such as `ip_address:203.0.113.7` or `ip_address:[10.0.0.0/8,192.168.0.0/16]`. Sentry rejects a value that is not a valid address or range. Every data type carries the address, so a filter whose only conditions are IP Address conditions drops matching data of every type, whatever its data type.
+The condition matches the originating IP address of the request, with the same rules as the built-in [IP Addresses](#ip-addresses) filter. Enter a single address or a network range in CIDR notation, such as `ip_address:203.0.113.7` or `ip_address:[10.0.0.0/8,192.168.0.0/16]`. Sentry rejects a value that is not a valid address or range. Every data type carries the address, but the filter still only drops data of its own data type. To drop everything an address sends, use an All Data Types filter.
 
 ### Filter Lists from the Project Settings
 
