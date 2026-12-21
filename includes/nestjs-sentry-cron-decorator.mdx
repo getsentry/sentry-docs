@@ -1,3 +1,36 @@
+### Monitor All `@Cron` Methods
+
+<AvailableSince version="11.11.0" />
+
+We recommend enabling `monitorCronJobs` on the Nest integration, which monitors every `@Cron` method without adding `@SentryCron` to each one:
+
+```typescript {filename:instrument.ts}
+import * as Sentry from "@sentry/nestjs";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.nestIntegration({
+      monitorCronJobs: true,
+      excludeCronJobs: ["cleanup-temp-files", /^Debug/], // Optional.
+    }),
+  ],
+});
+```
+
+The monitor slug is the `name` option of `@Cron`, or `ClassName.methodName` if there's no `name`. Sentry lowercases slugs and drops characters other than letters, numbers, `-` and `_`, so `MyCronService.handleCron` shows up as `mycronservicehandlecron`. Set a `name` if your build minifies class names, so the slug doesn't change between deploys, or if the class and method names are long, since slugs are cut off at 50 characters. `excludeCronJobs` skips jobs whose slug matches a string exactly or a regular expression.
+
+Each check-in sends the schedule and time zone of `@Cron`, as described in [Monitor Config From `@Cron`](#monitor-config-from-cron). Jobs whose schedule can't be expressed in the Crons schedule format aren't monitored, and the SDK only logs this when `debug` is enabled. These include:
+
+- Schedules that run more often than once a minute, such as every 10 seconds.
+- `@Cron` with a `utcOffset`, or a `timeZone` that isn't an IANA name such as `America/Los_Angeles`.
+- Month numbers with `@nestjs/schedule` 3 and earlier. Use names such as `MAY` instead.
+- A `*/n` or full-range day field (such as `1-31` or `sun-sat`) combined with a restricted other day field, such as `0 9 */2 * 1`.
+
+To monitor one of these jobs, create the monitor in Sentry first and add `@SentryCron` to the method. `@Cron` with a `Date` runs once and isn't monitored.
+
+### Monitor Specific Methods
+
 <AvailableSince version="8.16.0" />
 
 The NestJS SDK includes a `@SentryCron` decorator that can be used to augment the native NestJS `@Cron` decorator to send check-ins to Sentry before and after each cron job run.
@@ -29,8 +62,9 @@ export class MyCronService {
 }
 ```
 
+`monitorCronJobs` skips methods that have `@SentryCron`, so they check in once, with the slug and options you pass to `@SentryCron`.
 
-### Monitor Config From `@Cron`
+#### Monitor Config From `@Cron`
 
 <AvailableSince version="11.11.0" />
 

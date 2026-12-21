@@ -87,9 +87,33 @@ public class MvcApplication : HttpApplication
 
 If you also use Entity Framework 6, install `Sentry.EntityFramework` and add `options.AddEntityFramework()` to the same initialization callback. See the [Entity Framework guide](/platforms/dotnet/guides/entityframework/) for setup details.
 
+### Configure the DSN in `Web.config`
+
+`Sentry.AspNet` doesn't read `Web.config` itself. To keep the DSN out of your code, add it to `appSettings`:
+
+```xml {filename:Web.config}
+<configuration>
+  <appSettings>
+    <add key="SentryDsn" value="___PUBLIC_DSN___" />
+  </appSettings>
+</configuration>
+```
+
+Then read it with `ConfigurationManager` (add a reference to `System.Configuration` if your project doesn't have one) when you initialize the SDK:
+
+```csharp {filename:Global.asax.cs}
+using System.Configuration;
+
+// ...
+
+options.Dsn = ConfigurationManager.AppSettings["SentryDsn"];
+```
+
+If you don't set `Dsn`, the SDK reads it from the `SENTRY_DSN` environment variable.
+
 ### Capturing the affected user
 
-When opting-in to [SendDefaultPii](#senddefaultpii), the SDK will automatically read the user from the request by inspecting `HttpContext.User`. Default claim values like `NameIdentifier` for the _Id_ will be used.
+When opting-in to [SendDefaultPii](#senddefaultpii), the SDK will automatically read the user from the request by inspecting `HttpContext.User`. Default claim values like `NameIdentifier` for the _Id_ will be used. Starting with version 7.1.0, if you call <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink>, its `UserInfo` category controls this instead, and it defaults to `true`.
 
 
 ```csharp
@@ -111,6 +135,10 @@ Opt-in to send the request body to Sentry:
 ```csharp
 options.AddAspNet(RequestSize.Always);
 ```
+
+## Control the Data You Send to Sentry (Optional)
+
+<PlatformContent includePath="getting-started-data-collection" />
 
 ## Send Logs
 

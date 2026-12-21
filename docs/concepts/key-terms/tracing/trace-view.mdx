@@ -4,15 +4,14 @@ sidebar_order: 30
 redirect_from:
   - /concepts/key-terms/tracing/trace-view/
 description: >-
-  Learn more about the Trace View page, where you can drill down into the
-  details of a single trace, allowing you to debug slow services, identify
-  related errors, and find other bottlenecks.
+  Open one trace to see where it failed, which errors are related, and where
+  it slowed down.
 og_image: /og-images/concepts-key-terms-tracing-trace-view.png
 ---
 
-The Trace View page is designed to be your one-stop-shop when debugging performance or errors. It gives you full context on what was happening when an error or performance issue occurred, all in one place. The waterfall Trace View allows you to see everything that may have occurred during a trace, including errors, performance issues, logs, and any profiles that may have been collected.
+Trace View is where you can visualize the timing and flow of requests and operations in your application. It shows what was happening when work failed or slowed down, connected to the errors, logs, profiles, session replays, and the spans around them. The waterfall shows the spans in order, so you can see which service failed, which errors are associated, and where time was spent.
 
-In addition, looking at the Trace View allows you to drill down into a single trace so you can visualize the high-level spans that took place within that trace. This makes debugging slow services, identifying related errors, and rooting out bottlenecks easier and faster, since you no longer have to navigate around multiple pages of the Sentry product.
+
 
 ![Trace View](./img/trace-view.png)
 
@@ -52,11 +51,38 @@ Click a [Web Vital](/product/dashboards/sentry-dashboards/frontend/web-vitals/we
 
 ![Trace waterfall zooming to a Web Vital after clicking its pill](./img/trace-web-vital-navigation.gif)
 
+### Clock drift correction
+
+Every service records span timestamps with its own clock. When the clocks of two services are out of sync, a server span can show up in the waterfall before the client request that called it started, or after it ended. To keep the waterfall readable, Sentry shifts these server spans, along with their child spans, into the client requests that made them.
+
+
+A clock icon next to the span's duration marks a shifted span. Select the span to see a dashed outline where it was originally recorded. In the span's details, a **Shifted** pill shows how far the span moved.
+
+![Trace waterfall with a shifted server span and a dashed outline where it was recorded](./img/trace-clock-drift-waterfall.png)
+
+Clock drift correction only changes where spans appear in the waterfall. The span's duration and the timestamps in its details are the ones your services recorded.
+
+![Span details with the Shifted pill and its tooltip](./img/trace-clock-drift-span-details.png)
+
+To show spans at their recorded timestamps, open the trace preferences (the settings icon next to the search bar) and turn off **Clock Drift Correction**. Your browser remembers this setting.
+
 ### Previous and Next Traces
 
 As users interact with an application, they generate multiple traces. For example, when a user loads a page in their browser and then navigates to another page, this creates two separate traces: one for the initial pageload and another for the subsequent navigation. By default, Sentry will link the traces together.
 
 If linked traces are available, you will see "Previous" or "Next" buttons next to the search bar and "Open in Explore" button, near the top of the trace view. These buttons allow you to navigate between traces that occurred before or after the current one.
+
+### Cached Pages
+
+When a server reuses a page that it rendered earlier, the server spans of that render are in another trace. The waterfall shows a **Static page** row instead, or a **Static part** row if only part of the page was reused.
+
+Select the row to open the **Server rendering** section. If the SDK linked the earlier render, **Open trace** takes you to it. The link is available for renders from the last 30 days.
+
+This works with [Next.js](/platforms/javascript/guides/nextjs/tracing/#pageloads-of-cached-pages), [SvelteKit](/platforms/javascript/guides/sveltekit/tracing/instrumentation/automatic-instrumentation/#pageloads-of-cached-pages), [Nuxt](/platforms/javascript/guides/nuxt/tracing/instrumentation/automatic-instrumentation/#pageloads-of-cached-pages), and [Astro](/platforms/javascript/guides/astro/tracing/instrumentation/automatic-instrumentation/#pageloads-of-cached-pages).
+
+### Cache Lifecycle
+
+Select a `cache.get` or `cache.put` span to see when the cache entry was filled and when it expires, if the SDK reports these times. For hits on Next.js [`use cache` entries](/platforms/javascript/guides/nextjs/tracing/#use-cache-spans), **Open origin span** takes you to the span that filled the entry.
 
 ### Helpful Tips
 

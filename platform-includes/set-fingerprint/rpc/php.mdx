@@ -1,4 +1,41 @@
-```php
+```php {tabTitle:SDK 5.x}
+class MyRpcException extends \Exception
+{
+    private string $functionName;
+    private int    $statusCode;
+
+    /**
+     * For example the name of the RPC function that was called (e.g. "getAllBlogArticles").
+     */
+    public function getFunctionName(): string
+    {
+        return $this->functionName;
+    }
+
+    /**
+     * For example a HTTP status code returned by the server.
+     */
+    public function getStatusCode(): int
+    {
+        return $this->statusCode;
+    }
+}
+
+try {
+    // Run code that for example throws a MyRpcException
+} catch (MyRpcException $e) {
+    \Sentry\withIsolationScope(function (\Sentry\State\IsolationScope $scope) use ($e) {
+        $scope->setFingerprint([
+          '{{ default }}',
+          $e->getFunctionName(),
+          $e->getStatusCode(),
+        ]);
+        \Sentry\captureException($e);
+    });
+}
+```
+
+```php {tabTitle:SDK 4.x}
 class MyRpcException extends \Exception
 {
     private string $functionName;

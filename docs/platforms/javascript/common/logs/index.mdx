@@ -16,14 +16,28 @@ Sentry Logs are **high-cardinality** — you can pass any attributes you want an
 
 ## Setup
 
-Logs are enabled by default. Just initialize the SDK and use `Sentry.logger` to send logs.
+### Console Integration
 
-<PlatformSection notSupported={["javascript.cloudflare"]}>
+To send the logs your app already writes with `console`, add `consoleLoggingIntegration`. Use `levels` to choose which calls are sent.
+
+Multiple arguments are parsed as searchable attributes (requires SDK `10.13.0`+).
+
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.capacitor"]}>
 
 ```javascript
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "info", "warn", "error"],
+    }),
+  ],
 });
+
+// Arguments become searchable attributes
+console.log("Executed Action for User:", 123, true);
+// -> message.parameter.0: 123
+// -> message.parameter.1: true
 ```
 
 </PlatformSection>
@@ -31,14 +45,93 @@ Sentry.init({
 <PlatformSection supported={["javascript.cloudflare"]}>
 
 ```typescript {filename:src/instrument.server.ts}
-import { defineCloudflareOptions } from "@sentry/cloudflare";
+import {
+  consoleLoggingIntegration,
+  defineCloudflareOptions,
+} from "@sentry/cloudflare";
 
 export default defineCloudflareOptions((env) => ({
   dsn: "___PUBLIC_DSN___",
+  integrations: [
+    consoleLoggingIntegration({ levels: ["log", "info", "warn", "error"] }),
+  ],
 }));
+
+// In your Worker, arguments become searchable attributes:
+// console.log("Executed Action for User:", 123, true);
+// -> message.parameter.0: 123
+// -> message.parameter.1: true
 ```
 
 </PlatformSection>
+
+<PlatformSection supported={["javascript.capacitor"]}>
+
+Import `consoleLoggingIntegration` from your framework's SDK, such as `@sentry/angular`, `@sentry/react` or `@sentry/vue`:
+
+```javascript
+import * as Sentry from "@sentry/capacitor";
+import * as SentryReact from "@sentry/react";
+
+Sentry.init(
+  {
+    dsn: "___PUBLIC_DSN___",
+    integrations: [
+      SentryReact.consoleLoggingIntegration({
+        levels: ["log", "info", "warn", "error"],
+      }),
+    ],
+  },
+  // Forward the init method from @sentry/react
+  SentryReact.init
+);
+
+// Arguments become searchable attributes
+console.log("Executed Action for User:", 123, true);
+// -> message.parameter.0: 123
+// -> message.parameter.1: true
+```
+
+</PlatformSection>
+
+<PlatformSection notSupported={["javascript.capacitor"]}>
+
+For [Consola](https://github.com/unjs/consola), add Sentry's reporter instead (requires SDK `10.12.0`+):
+
+```javascript
+import { consola } from "consola";
+
+consola.addReporter(Sentry.createConsolaReporter());
+```
+
+</PlatformSection>
+
+<PlatformCategorySection supported={["server"]}>
+<PlatformSection notSupported={["javascript.cloudflare"]}>
+
+### Other Loggers
+
+If your app uses a different logging library, connect it to Sentry.
+
+<PlatformSection notSupported={["javascript.elysia"]}>
+
+For Pino, add <PlatformLink to="/configuration/integrations/pino/">`Sentry.pinoIntegration()`</PlatformLink> to your `integrations` (requires SDK `10.18.0`+).
+
+</PlatformSection>
+
+For Winston, add Sentry's transport to your existing logger (requires SDK `9.13.0`+):
+
+```javascript
+import Transport from "winston-transport";
+
+const SentryTransport = Sentry.createSentryWinstonTransport(Transport);
+logger.add(new SentryTransport());
+```
+
+</PlatformSection>
+</PlatformCategorySection>
+
+If you only want to send logs with `Sentry.logger`, you don't need an integration. See [Send Logs](#send-logs).
 
 ## Send Logs
 
@@ -112,55 +205,6 @@ Sentry.withScope((scope) => {
   Sentry.logger.info("Processing order");
 });
 ```
-
-## Console Integration
-
-Already using `console.log`? Capture console calls as Sentry Logs with `consoleLoggingIntegration`.
-
-Multiple arguments are parsed as searchable attributes (requires SDK `10.13.0`+).
-
-For [Consola](https://github.com/unjs/consola) users, use `Sentry.createConsolaReporter()` instead (requires SDK `10.12.0`+).
-
-<PlatformSection notSupported={["javascript.cloudflare"]}>
-
-```javascript
-Sentry.init({
-  dsn: "___PUBLIC_DSN___",
-  integrations: [
-    Sentry.consoleLoggingIntegration({ levels: ["log", "warn", "error"] }),
-  ],
-});
-
-// Arguments become searchable attributes
-console.log("Executed Action for User:", 123, true);
-// -> message.parameter.0: 123
-// -> message.parameter.1: true
-```
-
-</PlatformSection>
-
-<PlatformSection supported={["javascript.cloudflare"]}>
-
-```typescript {filename:src/instrument.server.ts}
-import {
-  consoleLoggingIntegration,
-  defineCloudflareOptions,
-} from "@sentry/cloudflare";
-
-export default defineCloudflareOptions((env) => ({
-  dsn: "___PUBLIC_DSN___",
-  integrations: [
-    consoleLoggingIntegration({ levels: ["log", "warn", "error"] }),
-  ],
-}));
-
-// In your Worker, arguments become searchable attributes:
-// console.log("Executed Action for User:", 123, true);
-// -> message.parameter.0: 123
-// -> message.parameter.1: true
-```
-
-</PlatformSection>
 
 ## Filter Logs
 

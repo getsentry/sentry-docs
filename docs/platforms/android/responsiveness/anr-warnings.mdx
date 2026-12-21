@@ -1,0 +1,79 @@
+---
+title: ANR Warnings
+sidebar_order: 3
+new_until: 2027-03-14
+description: Learn how the Android SDK records the ANR warnings that Android sends before an app is declared unresponsive.
+---
+
+<Alert>
+
+ANR warnings are available starting in SDK version `8.69.0`, on Android 17 (API level 37) and higher.
+
+</Alert>
+
+Starting with Android 17, the system sends an ANR warning to your app while an ANR timeout is still running, before the system declares the app unresponsive. For example, the system sends a warning when your app takes too long to handle an input event or a broadcast.
+
+The SDK records each ANR warning as a breadcrumb. Later events that the SDK sends contain this breadcrumb, for example a <PlatformLink to="/responsiveness/non-fatal-anrs/">non-fatal ANR</PlatformLink>, or a <PlatformLink to="/responsiveness/fatal-anrs/">fatal ANR</PlatformLink> that the SDK sends on the next app start. The breadcrumb shows which operation was close to the timeout. An ANR warning does not create an event of its own.
+
+## Breadcrumb Contents
+
+Each ANR warning breadcrumb has the type `system`, the category `app.anr`, the level `warning`, and the message "ANR warning". It contains this data:
+
+| Key           | Description                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `anr_type`    | The type of operation that is close to the timeout. See [ANR types](#anr-types).                                  |
+| `anr_id`      | The ID that the system assigned to the ANR warning.                                                               |
+| `timeout_ms`  | The ANR timeout of the operation, in milliseconds.                                                                |
+| `consumed_ms` | The part of the timeout that the operation already used when the system sent the warning, in milliseconds.        |
+| `description` | The description of the operation from the system, for example the broadcast Intent. Only set if the system sends one. |
+
+For broadcasts, the description currently contains the Intent with a shortened data URI and without the values of the extras. The format can change between Android versions.
+
+### ANR Types
+
+`anr_type` has one of these values:
+
+- `input_dispatch`
+- `input_dispatch_no_focused_window`
+- `broadcast_of_intent`
+- `start_foreground_service`
+- `execute_service`
+- `foreground_short_service_timeout`
+- `job_service_start`
+- `content_provider_not_responding`
+- `application_start`
+- `app_triggered`
+- `other`
+
+If the system sends a type that the SDK does not know, the value is `unknown (<number>)`.
+
+## Disable ANR Warnings
+
+ANR warning breadcrumbs are enabled by default. To disable them, set `enableAnrWarningBreadcrumbs` to `false`:
+
+```xml {filename:AndroidManifest.xml}
+<application>
+    <meta-data android:name="io.sentry.breadcrumbs.anr-warnings" android:value="false" />
+</application>
+```
+
+```kotlin
+SentryAndroid.init(context) { options ->
+    options.isEnableAnrWarningBreadcrumbs = false
+}
+```
+
+```java
+SentryAndroid.init(context, options -> {
+    options.setEnableAnrWarningBreadcrumbs(false);
+});
+```
+
+`enableAllAutoBreadcrumbs(false)` also disables ANR warning breadcrumbs.
+
+To drop or change single ANR warning breadcrumbs, use <PlatformLink to="/enriching-events/breadcrumbs/#customize-breadcrumbs">`beforeBreadcrumb`</PlatformLink> and check for the category `app.anr`.
+
+## Limitations
+
+- Only available on Android 17 (API level 37) and higher.
+- The system decides when it sends an ANR warning. Not every ANR or hang has an ANR warning before it.

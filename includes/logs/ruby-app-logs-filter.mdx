@@ -1,0 +1,19 @@
+To leave out logs from gems and only send the ones your app's own code writes, add this filter:
+
+```ruby
+LOGGING_GEMS = %r{/(logger|sentry-ruby|activesupport)-[\d.]+/|/logger\.rb\z}
+
+Sentry.init do |config|
+  config.dsn = "___PUBLIC_DSN___"
+  config.enabled_patches << :logger
+
+  # Only send logs written by your app's own code
+  config.std_lib_logger_filter = proc do |*|
+    source = caller_locations.find { |c| c.absolute_path && !c.absolute_path.match?(LOGGING_GEMS) }
+    path = source&.absolute_path.to_s
+    path.start_with?("#{Sentry.configuration.project_root}/") && Gem.path.none? { |dir| path.start_with?(dir) }
+  end
+end
+```
+
+The filter requires SDK version `6.3.0` or above. If your app logs through another gem that wraps `Logger`, add that gem's name to `LOGGING_GEMS`.

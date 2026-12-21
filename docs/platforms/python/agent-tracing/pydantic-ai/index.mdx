@@ -31,12 +31,11 @@ uv add "sentry-sdk"
 
 ## Configure
 
-Add `PydanticAIIntegration()` to your `integrations` list:
+Add `PydanticAIIntegration()` to your `integrations` list. Call `sentry_sdk.init()` before you create your agents.
 
 ```python {tabTitle:OpenAI}
 import sentry_sdk
 from sentry_sdk.integrations.pydantic_ai import PydanticAIIntegration
-from sentry_sdk.integrations.openai import OpenAIIntegration
 
 sentry_sdk.init(
     dsn="___PUBLIC_DSN___",
@@ -77,9 +76,20 @@ import asyncio
 
 import sentry_sdk
 from sentry_sdk.integrations.pydantic_ai import PydanticAIIntegration
-from sentry_sdk.integrations.openai import OpenAIIntegration
 from pydantic_ai import Agent, RunContext
 from pydantic import BaseModel
+
+sentry_sdk.init(
+    dsn="___PUBLIC_DSN___",
+    traces_sample_rate=1.0,
+    # Check https://docs.sentry.io/platforms/python/data-management/data-collected/ to configure what data is collected
+    data_collection={
+        "gen_ai": {"inputs": True, "outputs": True},
+    },
+    integrations=[
+        PydanticAIIntegration(),
+    ]
+)
 
 class SupportResponse(BaseModel):
     message: str
@@ -94,7 +104,7 @@ support_agent = Agent(
         "provide helpful responses, and determine if escalation is needed. "
         "If the customer mentions an order number, use the lookup tool to get details."
     ),
-    result_type=SupportResponse,
+    output_type=SupportResponse,
 )
 
 @support_agent.tool
@@ -117,22 +127,10 @@ async def lookup_order(ctx: RunContext[None], order_id: str) -> dict:
     }
 
 async def main() -> None:
-    sentry_sdk.init(
-        dsn="___PUBLIC_DSN___",
-        traces_sample_rate=1.0,
-        # Check https://docs.sentry.io/platforms/python/data-management/data-collected/ to configure what data is collected
-        data_collection={
-            "gen_ai": {"inputs": True, "outputs": True},
-        },
-        integrations=[
-            PydanticAIIntegration(),
-        ]
-    )
-
     result = await support_agent.run(
         "Hi, I'm wondering about my order #ORD-12345. When will it arrive?"
     )
-    print(result.data)
+    print(result.output)
 
 if __name__ == "__main__":
     asyncio.run(main())
@@ -146,20 +144,32 @@ from sentry_sdk.integrations.pydantic_ai import PydanticAIIntegration
 from pydantic_ai import Agent, RunContext
 from pydantic import BaseModel
 
+sentry_sdk.init(
+    dsn="___PUBLIC_DSN___",
+    traces_sample_rate=1.0,
+    # Check https://docs.sentry.io/platforms/python/data-management/data-collected/ to configure what data is collected
+    data_collection={
+        "gen_ai": {"inputs": True, "outputs": True},
+    },
+    integrations=[
+        PydanticAIIntegration(),
+    ],
+)
+
 class SupportResponse(BaseModel):
     message: str
     sentiment: str
     requires_escalation: bool
 
 support_agent = Agent(
-    'anthropic:claude-3-5-sonnet-latest',
+    'anthropic:claude-sonnet-5-5',
     name="Customer Support Agent",
     system_prompt=(
         "You are a helpful customer support agent. Analyze customer inquiries, "
         "provide helpful responses, and determine if escalation is needed. "
         "If the customer mentions an order number, use the lookup tool to get details."
     ),
-    result_type=SupportResponse,
+    output_type=SupportResponse,
 )
 
 @support_agent.tool
@@ -182,22 +192,10 @@ async def lookup_order(ctx: RunContext[None], order_id: str) -> dict:
     }
 
 async def main() -> None:
-    sentry_sdk.init(
-        dsn="___PUBLIC_DSN___",
-        traces_sample_rate=1.0,
-        # Check https://docs.sentry.io/platforms/python/data-management/data-collected/ to configure what data is collected
-        data_collection={
-            "gen_ai": {"inputs": True, "outputs": True},
-        },
-        integrations=[
-            PydanticAIIntegration(),
-        ],
-    )
-
     result = await support_agent.run(
         "Hi, I'm wondering about my order #ORD-12345. When will it arrive?"
     )
-    print(result.data)
+    print(result.output)
 
 if __name__ == "__main__":
     asyncio.run(main())
