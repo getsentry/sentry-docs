@@ -19,71 +19,68 @@ You don't create or share access keys. You create an AWS Identity and Access Man
 
 Sentry Owner, Manager, or Admin permissions are required to install this integration.
 
-You also need AWS permissions to create a CloudFormation stack and the IAM role it defines, including `iam:CreateRole`, `iam:PutRolePolicy`, and `iam:TagRole`. To roll back or delete the stack, CloudFormation also needs `iam:DeleteRole` and `iam:DeleteRolePolicy`. The `AdministratorAccess` and `IAMFullAccess` managed policies include these permissions. `PowerUserAccess` doesn't, because it excludes most IAM actions. An AWS administrator can complete the AWS steps for you.
+You also need AWS permissions to create a CloudFormation stack and the IAM role it defines, including `iam:CreateRole`, `iam:PutRolePolicy`, and `iam:TagRole`. To roll back or delete the stack, CloudFormation also needs `iam:DeleteRole` and `iam:DeleteRolePolicy`. The `AdministratorAccess` managed policy includes these permissions, and so does `IAMFullAccess` together with `AWSCloudFormationFullAccess`. `PowerUserAccess` isn't enough, because it excludes most IAM actions. An AWS administrator can complete the AWS steps for you.
+
+AWS accounts on the free plan can't be connected, because they block access from other AWS accounts. The same applies if your AWS organization's policies block other AWS accounts.
 
 </Alert>
 
 1. Navigate to [Seer Connector Settings](https://sentry.io/orgredirect/organizations/:orgslug/settings/seer/connectors/).
 2. Select the AWS for Seer integration and click **Add Account**.
-3. In the setup modal, click **Download template**. Sentry generates a CloudFormation template for your organization. It already contains the two values the role needs, which the modal also shows so you can copy them:
-   - **Sentry Workload Role:** the AWS role that Sentry uses to assume your role, such as `arn:aws:iam::111122223333:role/seer-aws-mcp-us`.
-   - **External ID:** a value that identifies your Sentry organization: `sentry-org-` followed by your organization ID. The role's trust policy requires it, so no other Sentry organization can use your role. It's not a secret, and it stays the same if you restart setup.
+3. In the setup modal, select the **AWS MCP Region**, such as `us-east-1`. This is the Region whose managed [AWS MCP server](https://docs.aws.amazon.com/aws-mcp/latest/userguide/what-is-mcp-server.html) Seer uses, and where the setup link creates the CloudFormation stack. It doesn't limit which Regions or resources Seer can query. To do that, see [Limit what Seer can access](#limit-what-seer-can-access).
+4. Click **Launch stack in AWS** and sign in to the AWS account you want to connect. CloudFormation opens with the template, stack name, and parameters filled in for your organization. Don't change the parameters.
 
-   ![AWS for Seer setup modal showing the Sentry Workload Role and External ID =600x](./img/aws-install-modal.png)
+   Select the checkbox acknowledging that CloudFormation might create IAM resources with custom names, then create the stack. Wait for it to reach `CREATE_COMPLETE`.
 
-   The template creates one IAM role. Its trust policy looks like this, with your values filled in:
+   If you don't see **Launch stack in AWS**, or you want to review or edit the template first, [deploy the template yourself](#deploy-the-template-yourself).
 
-   ```json
-   {
-     "Effect": "Allow",
-     "Principal": {"AWS": "arn:aws:iam::111122223333:role/seer-aws-mcp-us"},
-     "Action": "sts:AssumeRole",
-     "Condition": {"StringEquals": {"sts:ExternalId": "sentry-org-<organization-id>"}}
-   }
-   ```
-
-   If another team manages your AWS account, send them the template.
-
-4. In the AWS account you want to connect, create a CloudFormation stack from the template:
-
-   1. Click **Open CloudFormation**, or open **CloudFormation > Stacks > Create stack > With new resources** in the AWS console.
-   2. Choose **Upload a template file** and select the file you downloaded.
-   3. Enter a stack name, such as `sentry-seer`.
-   4. On the review page, acknowledge that CloudFormation may create IAM resources, then create the stack.
-   5. Wait for the stack to reach `CREATE_COMPLETE`.
-
-   You can deploy the same template from the AWS CLI instead:
-
-   ```bash
-   aws cloudformation deploy \
-     --template-file sentry-seer-aws.json \
-     --stack-name sentry-seer \
-     --capabilities CAPABILITY_IAM
-   ```
-
-   You can create the stack in any AWS Region. IAM roles are global to the account.
-
-5. Open the stack's **Outputs** tab and copy the **RoleArn** value. It looks like `arn:aws:iam::999988887777:role/sentry-seer/sentry-seer-SeerRole-1A2B3C4D5E6F`, where `999988887777` is your AWS account ID.
-
-   You can also read it from the AWS CLI:
-
-   ```bash
-   aws cloudformation describe-stacks --stack-name sentry-seer \
-     --query "Stacks[0].Outputs[?OutputKey=='RoleArn'].OutputValue" --output text
-   ```
-6. Return to the Sentry setup modal and fill in the connection details:
-   - **IAM Role ARN:** paste the **RoleArn** value. The role must be under the `/sentry-seer/` path, which the template sets.
-   - **AWS MCP Region:** select the region whose AWS MCP server Seer should use, such as `us-east-1`. This is where the managed AWS MCP server runs. It doesn't limit which Regions or resources Seer can query; to do that, see [Limit what Seer can access](#limit-what-seer-can-access).
-
-7. Click **Continue**, then click **Verify and connect**. Sentry checks that:
+5. Return to the Sentry setup modal, enter the 12-digit **AWS Account ID** of the account where you created the stack, and click **Continue**. Sentry works out the role's ARN from the account ID.
+6. Click **Verify and connect**. Sentry checks that:
 
    - It can assume your role.
-   - The role refuses to be assumed without your organization's external ID, so that no one else can use it.
+   - The role refuses to be assumed without your organization's external ID, so that no other Sentry organization can use it.
    - The role allows Sentry to get an AWS MCP token.
 
    The check doesn't read CloudWatch, X-Ray, EC2, or ECS data. If a check fails, the setup modal shows the reason. Correct the problem in AWS and click **Verify and connect** again. IAM changes can take a few minutes to apply.
 
-8. When verification succeeds, the integration finishes installing and shows as **Connected**.
+7. When verification succeeds, the integration finishes installing and shows as **Connected**.
+
+### The role the stack creates
+
+The stack creates one IAM role, `/sentry-seer/sentry-org-<organization-id>`. Its trust policy looks like this, with your values filled in:
+
+```json
+{
+  "Effect": "Allow",
+  "Principal": {"AWS": "arn:aws:iam::111122223333:role/seer-aws-mcp-us"},
+  "Action": "sts:AssumeRole",
+  "Condition": {"StringEquals": {"sts:ExternalId": "sentry-org-<organization-id>"}}
+}
+```
+
+The setup modal shows the two values that the trust policy uses, so you can copy or check them:
+
+- **Sentry Workload Role:** the AWS role that Sentry uses to assume your role, such as `arn:aws:iam::111122223333:role/seer-aws-mcp-us`.
+- **External ID:** a value that identifies your Sentry organization: `sentry-org-` followed by your organization ID. The role's trust policy requires it, so no other Sentry organization can use your role. It's not a secret, and it stays the same if you restart setup.
+
+### Deploy the template yourself
+
+Instead of launching the stack from Sentry, you can download the CloudFormation template and deploy it from the AWS console or the AWS CLI. If another team manages your AWS account, you can also send them the template.
+
+1. In the setup modal, click **Download template instead**, or **Download template** if there's no launch button. The template's parameters are already filled in for your organization.
+2. In the AWS account you want to connect, create a stack from the template. You can create it in any AWS Region, because IAM roles are global to the account.
+
+   - **AWS console:** Open **CloudFormation > Stacks > Create stack > With new resources**, choose **Upload a template file**, and select the file you downloaded. Enter a stack name, such as `sentry-seer`, and leave the parameters unchanged. Acknowledge that CloudFormation might create IAM resources with custom names, then create the stack. Uploading a template also needs permission to create S3 buckets and to list, read, and write their contents.
+   - **AWS CLI:** Run the following command. `CAPABILITY_NAMED_IAM` is required because the role has a custom name.
+
+     ```bash
+     aws cloudformation deploy \
+       --template-file sentry-seer-aws.json \
+       --stack-name sentry-seer \
+       --capabilities CAPABILITY_NAMED_IAM
+     ```
+
+3. When the stack reaches `CREATE_COMPLETE`, return to the setup modal and enter your **AWS Account ID**.
 
 ## What Seer can access
 
@@ -100,13 +97,13 @@ The role created by the template can only read telemetry and request an AWS MCP 
 
 When Sentry assumes your role, it also passes this same list to AWS STS as a [session policy](https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies.html#policies_session). AWS enforces it on every session, so Sentry's access is limited to these actions even if you later attach broader permissions to the role. The session policy denies every other action, including assuming other roles.
 
-- **Short-lived access:** Sentry's sessions last 15 minutes, and Seer's token expires shortly afterward. Sentry issues a new one when Seer needs it.
+- **Short-lived access:** Sentry's sessions last 15 minutes, and Seer's token expires no later than the session it came from. Sentry issues a new one when Seer needs it.
 - **Logs Insights costs:** CloudWatch Logs Insights queries that Seer starts (`logs:StartQuery`) are billed to your AWS account, like any other query.
 - **CloudTrail:** Sentry's sessions appear in AWS CloudTrail under the session name `SentrySeerTelemetry`.
 
 ### Limit what Seer can access
 
-By default, the role can read telemetry from every Region and resource in the account. A session can only do what both the role's permissions and Sentry's session policy allow, so you can narrow Seer's access by narrowing the role. Edit the `SeerTelemetry` policy in the template before you create the stack, or update the stack with an edited template later.
+By default, the role can read telemetry from every Region and resource in the account. A session can only do what both the role's permissions and Sentry's session policy allow, so you can narrow Seer's access by narrowing the role. [Download the template](#deploy-the-template-yourself) and edit its `SeerTelemetry` policy before you create the stack, or update an existing stack with an edited template. The **Launch stack in AWS** link always uses the unedited template.
 
 For example, to limit Seer to two Regions, add an `aws:RequestedRegion` condition to the telemetry statement:
 
@@ -119,7 +116,7 @@ For example, to limit Seer to two Regions, add an `aws:RequestedRegion` conditio
 }
 ```
 
-You can also replace `"Resource": "*"` with specific ARNs, such as the log groups Seer may read. Some actions, such as `cloudwatch:ListMetrics`, `logs:DescribeLogGroups`, and the `ec2:Describe*` actions, don't support resource-level permissions, so keep `"Resource": "*"` for those and use a Region condition instead.
+You can also replace `"Resource": "*"` with specific ARNs, such as the log groups Seer may read. Some actions, such as `cloudwatch:GetMetricStatistics`, `logs:DescribeLogGroups`, and the X-Ray and `ec2:Describe*` actions, don't support resource-level permissions, so keep `"Resource": "*"` for those and use a Region condition instead.
 
 Leave the `signin:CreateOAuth2Token` statement unchanged. Verification needs it, and verification doesn't read telemetry, so a narrowed role still shows as **Connected**. Seer gets an access-denied error for anything outside the narrowed scope.
 
@@ -127,7 +124,7 @@ Leave the `signin:CreateOAuth2Token` statement unchanged. Verification needs it,
 
 You can update your connector settings by clicking the **Configurations** tab on the [AWS for Seer settings page](https://sentry.io/orgredirect/organizations/:orgslug/settings/integrations/aws/), then clicking **Configure** for the connection you wish to update.
 
-You can edit the **IAM Role ARN** and **AWS MCP Region**. The **External ID** is managed by Sentry and can't be edited. Click **Save and verify** to save changes and check the connection again. **Connection status** shows the result of the latest check. If you haven't changed anything, click **Verify connection** to check it again.
+You can edit the **IAM Role ARN** and **AWS MCP Region**. The role ARN looks like `arn:aws:iam::999988887777:role/sentry-seer/sentry-org-<organization-id>`, where `999988887777` is your AWS account ID. You can copy it from **RoleArn** on the stack's **Outputs** tab. The **External ID** is managed by Sentry and can't be edited. Click **Save and verify** to save changes and check the connection again. **Connection status** shows the result of the latest check. If you haven't changed anything, click **Verify connection** to check it again.
 
 Seer can't use a connection that isn't verified. Changing the role or region, or a change to Sentry's workload role, requires a new verification before Seer can use the connection again.
 
@@ -137,9 +134,13 @@ To remove access, uninstall the integration in Sentry, then delete the CloudForm
 
 If setup or verification fails, or Seer can't read your data:
 
-- **The stack failed to create (`ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`):** Open the stack's **Events** tab. The first `CREATE_FAILED` event's **Status reason** explains why. A message such as `not authorized to perform: iam:CreateRole` means your AWS identity can't create IAM roles; see the permissions [above](#install-the-aws-for-seer-integration), or ask an AWS administrator to create the stack. A failed stack can't be updated. Delete it, and if CloudFormation can't delete the role, choose to retain it and delete the role in IAM yourself. Then create the stack again from the same template.
-- **Enter the ARN of an AWS IAM role created under the /sentry-seer/ path:** The value isn't the role ARN created by the template. Copy **RoleArn** from the stack's **Outputs** tab. A role you created yourself, or a role created for another integration, can't be used unless it's under `/sentry-seer/`.
-- **Could not assume the AWS role:** Check that the stack finished creating, that the ARN is correct, and that the role's trust policy still names the **Sentry Workload Role** and **External ID** shown in Sentry. If you edited the trust policy, deploy the template from Sentry again. If you just created the role, wait a few minutes and try again.
+- **The stack failed to create (`ROLLBACK_COMPLETE` or `ROLLBACK_FAILED`):** Open the stack's **Events** tab. The first `CREATE_FAILED` event's **Status reason** explains why. A message such as `not authorized to perform: iam:CreateRole` means your AWS identity can't create IAM roles; see the permissions [above](#install-the-aws-for-seer-integration), or ask an AWS administrator to create the stack. A failed stack can't be updated. Delete it, and if CloudFormation can't delete the role, choose to retain it and delete the role in IAM yourself. Then create the stack again. The role's name is fixed, so a new stack can't be created while a role with that name still exists in the account.
+- **Enter an IAM role ARN with the /sentry-seer/ path:** On the settings page, the **IAM Role ARN** isn't the ARN of the role created by the template. Copy **RoleArn** from the stack's **Outputs** tab.
+- **AWS refused to let Sentry use the role:** AWS doesn't tell Sentry why it refused. Check that:
+  - The account ID matches the account where you created the stack, and the stack reached `CREATE_COMPLETE`. If you just created the role, wait a few minutes and try again.
+  - Your AWS account isn't on the free plan. Free plan accounts can't be connected.
+  - Your AWS organization's policies, such as a resource control policy, don't block other AWS accounts.
+  - The role's trust policy still names the **Sentry Workload Role** and **External ID** shown in the setup modal. If you edited the trust policy, restore it from the template.
 - **The AWS role must require the Sentry external ID in its trust policy:** The role can be assumed without the external ID. Restore the `sts:ExternalId` condition from the template.
 - **The AWS role must allow signin:CreateOAuth2Token for the AWS MCP server:** The role's permissions no longer include `signin:CreateOAuth2Token`. Restore the `SeerTelemetry` policy from the template. A permission boundary or service control policy in your account can also block it.
 - **Could not verify the AWS connection:** Sentry couldn't reach AWS. Wait a moment and try again. If the error persists, contact Sentry support with the error shown.
