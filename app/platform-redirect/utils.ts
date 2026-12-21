@@ -77,6 +77,40 @@ export const sanitizeNext = (next: string): SanitizedNext => {
 };
 
 /**
+ * Content that some platforms have at a different path. The selector resolves paths
+ * against the doc tree, which doesn't know about redirects. Keys and values have a
+ * leading and a trailing slash.
+ */
+const ALTERNATIVE_PATHS: Record<string, string> = {
+  // JavaScript has this page under "Enriching Events"
+  '/usage/sdk-fingerprinting/': '/enriching-events/fingerprinting/',
+};
+
+/**
+ * Finds the page for `pathname` below a platform or guide, falling back to its
+ * alternative path. The returned `pathname` is the one the page was found at.
+ */
+export function findPlatformPage(
+  rootNode: DocNode,
+  platformPath: string[],
+  pathname: string
+): {node: DocNode; pathname: string} | undefined {
+  const alternative = ALTERNATIVE_PATHS[`${pathname.replace(/\/$/, '')}/`];
+
+  for (const candidate of alternative ? [pathname, alternative] : [pathname]) {
+    const node = nodeForPath(rootNode, [
+      'platforms',
+      ...platformPath,
+      ...candidate.split('/').filter(Boolean),
+    ]);
+    if (node) {
+      return {node, pathname: candidate};
+    }
+  }
+  return undefined;
+}
+
+/**
  * Joins a platform URL (which always ends in `/`) with a sanitized path and fragment
  * without leaving the `//` that would cost an extra redirect hop.
  */

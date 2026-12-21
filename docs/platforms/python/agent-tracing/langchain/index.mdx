@@ -71,13 +71,14 @@ sentry_sdk.init(
 
 Verify that the integration works by starting a span and invoking an agent. In these examples, we're providing a function tool to roll a die.
 
+The examples use `create_agent`, which requires LangChain 1.0+. In earlier versions, the integration supports `AgentExecutor`.
+
 ```python {tabTitle:OpenAI}
 import random
 
-from langchain.agents import AgentExecutor, create_openai_functions_agent
+from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.messages import HumanMessage
 from langchain_core.tools import tool
 
 @tool
@@ -90,26 +91,19 @@ with sentry_sdk.start_span(name="langchain-openai"):
     model = init_chat_model(
         "gpt-4o-mini",
         model_provider="openai",
-        model_kwargs={"stream_options": {"include_usage": True}},
     )
-    tools = [roll_die]
-    prompt = ChatPromptTemplate.from_messages(
-        [
-            SystemMessage(
-                content="Greet the user and use the die roll tool. Do not terminate before using the tool."
-            ),
-            HumanMessage(content="{input}"),
-            MessagesPlaceholder("agent_scratchpad"),
-        ]
+    agent = create_agent(
+        model,
+        tools=[roll_die],
+        system_prompt="Greet the user and use the die roll tool. Do not terminate before using the tool.",
+        name="dice_agent",
     )
 
-    agent = create_openai_functions_agent(model, tools, prompt)
-    agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
-
-    result = agent_executor.invoke(
+    result = agent.invoke(
         {
-            "input": "Hello, my name is Alice! Please roll a six-sided die.",
-            "chat_history": [],
+            "messages": [
+                HumanMessage(content="Hello, my name is Alice! Please roll a six-sided die.")
+            ]
         }
     )
     print(result)
@@ -118,10 +112,9 @@ with sentry_sdk.start_span(name="langchain-openai"):
 ```python {tabTitle:Anthropic}
 import random
 
-from langchain.agents import AgentExecutor, create_tool_calling_agent
+from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
-from langchain_core.messages import HumanMessage, SystemMessage
-from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.messages import HumanMessage
 from langchain_core.tools import tool
 
 @tool
@@ -132,27 +125,21 @@ def roll_die(sides: int = 6) -> str:
 # In SDK 2.x, use sentry_sdk.start_transaction(name="langchain-anthropic") instead
 with sentry_sdk.start_span(name="langchain-anthropic"):
     model = init_chat_model(
-        "claude-3-5-sonnet-20241022",
+        "claude-sonnet-5-5",
         model_provider="anthropic",
     )
-    tools = [roll_die]
-    prompt = ChatPromptTemplate.from_messages(
-        [
-            SystemMessage(
-                content="Greet the user and use the die roll tool. Do not terminate before using the tool."
-            ),
-            HumanMessage(content="{input}"),
-            MessagesPlaceholder("agent_scratchpad"),
-        ]
+    agent = create_agent(
+        model,
+        tools=[roll_die],
+        system_prompt="Greet the user and use the die roll tool. Do not terminate before using the tool.",
+        name="dice_agent",
     )
 
-    agent = create_tool_calling_agent(model, tools, prompt)
-    agent_executor = AgentExecutor(agent=agent, tools=tools, verbose=True)
-
-    result = agent_executor.invoke(
+    result = agent.invoke(
         {
-            "input": "Hello, my name is Alice! Please roll a six-sided die.",
-            "chat_history": [],
+            "messages": [
+                HumanMessage(content="Hello, my name is Alice! Please roll a six-sided die.")
+            ]
         }
     )
     print(result)
