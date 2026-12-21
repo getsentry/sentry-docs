@@ -1,19 +1,24 @@
 import type {DocNode} from 'sentry-docs/docTree';
 import {describe, expect, it} from 'vitest';
 
-import {landingPageFallbackGuide, platformUrlFor, sanitizeNext} from './utils';
+import {
+  findPlatformPage,
+  landingPageFallbackGuide,
+  platformUrlFor,
+  sanitizeNext,
+} from './utils';
 
 const path = (next: string) => sanitizeNext(next).pathname;
 const hash = (next: string) => sanitizeNext(next).hash;
 const REJECTED = {pathname: '', hash: ''};
 
-describe('landingPageFallbackGuide', () => {
-  const node = (
-    slug: string,
-    frontmatter: Record<string, unknown> = {},
-    children: DocNode[] = []
-  ) => ({slug, frontmatter, children, missing: false, path: slug}) as unknown as DocNode;
+const node = (
+  slug: string,
+  frontmatter: Record<string, unknown> = {},
+  children: DocNode[] = []
+) => ({slug, frontmatter, children, missing: false, path: slug}) as unknown as DocNode;
 
+describe('landingPageFallbackGuide', () => {
   const rootNode = node('', {}, [
     node('platforms', {}, [
       node('javascript', {}, [
@@ -46,6 +51,45 @@ describe('landingPageFallbackGuide', () => {
   it('returns nothing for a platform or an unknown guide', () => {
     expect(landingPageFallbackGuide(rootNode, 'javascript')).toBeUndefined();
     expect(landingPageFallbackGuide(rootNode, 'javascript.unknown')).toBeUndefined();
+  });
+});
+
+describe('findPlatformPage', () => {
+  const fingerprinting = () => node('enriching-events', {}, [node('fingerprinting')]);
+  const rootNode = node('', {}, [
+    node('platforms', {}, [
+      node('python', {}, [node('usage', {}, [node('sdk-fingerprinting')])]),
+      node('javascript', {}, [
+        fingerprinting(),
+        node('guides', {}, [node('node', {}, [fingerprinting()])]),
+      ]),
+      node('rust'),
+    ]),
+  ]);
+  const find = (platformPath: string[], pathname = '/usage/sdk-fingerprinting/') =>
+    findPlatformPage(rootNode, platformPath, pathname)?.pathname;
+
+  it('prefers the requested path', () => {
+    expect(find(['python'])).toBe('/usage/sdk-fingerprinting/');
+  });
+
+  it('falls back to the alternative path for platforms and guides', () => {
+    expect(find(['javascript'])).toBe('/enriching-events/fingerprinting/');
+    expect(find(['javascript', 'guides', 'node'])).toBe(
+      '/enriching-events/fingerprinting/'
+    );
+    expect(find(['javascript'], '/usage/sdk-fingerprinting')).toBe(
+      '/enriching-events/fingerprinting/'
+    );
+  });
+
+  it('returns nothing when the platform has neither path', () => {
+    expect(find(['rust'])).toBeUndefined();
+    expect(find(['javascript'], '/usage/unknown/')).toBeUndefined();
+  });
+
+  it('finds the platform itself for an empty path', () => {
+    expect(find(['rust'], '')).toBe('');
   });
 });
 

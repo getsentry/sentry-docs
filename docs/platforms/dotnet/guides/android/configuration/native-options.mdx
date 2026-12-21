@@ -155,6 +155,12 @@ Checks whether the device has been rooted and includes this in event context. Di
 
 </SdkOption>
 
+<SdkOption name="Native.EnableScopePersistence" type="bool" defaultValue="true" availableSince="7.2.0">
+
+Persists the current scope (user, tags, extras, breadcrumbs and so on) to the app's cache directory on every change, so the Android SDK can attach it to [ANR](/platforms/android/responsiveness/fatal-anrs/) and [tombstone](/platforms/android/configuration/tombstones/) events reported on the next app launch. Disable it to stop the Android SDK writing scope data to disk, at the cost of less context on those events. With `OnErrorSampleRate`, a crash also loses its [Session Replay](#session-replay), because the Android SDK sends that replay on the next app launch and finds it through the persisted scope.
+
+</SdkOption>
+
 ## Android NDK
 
 <SdkOption name="Native.EnableNdk" type="bool" defaultValue="true">
@@ -206,6 +212,16 @@ Enables a hook that flushes events when the main Java thread shuts down, ensurin
 <SdkOption name="Native.EnableUncaughtExceptionHandler" type="bool" defaultValue="true">
 
 Enables the handler that attaches to Java's `Thread.UncaughtExceptionHandler` to capture unhandled Java exceptions.
+
+</SdkOption>
+
+<SdkOption name="Native.FlushTimeout" type="TimeSpan?" defaultValue="null" availableSince="7.2.0">
+
+How long the Java SDK waits to save the event for an unhandled Java exception before the app closes. It stops waiting as soon as it has saved the event. When `null`, the Java SDK's Android default of 4 seconds applies.
+
+A longer wait keeps more of these events when the network is slow. When the exception is on the main thread, though, the app freezes during the wait, and Android can report an ANR after about 5 seconds.
+
+The Java SDK also uses this timeout when it reports ANRs and tombstones from earlier runs, and in its shutdown hook.
 
 </SdkOption>
 
