@@ -105,7 +105,23 @@ To opt out of individual categories use the `data_collection` option. For the fu
 
 In plain PHP, the tracing and profiling sampling options don't create transactions automatically. Start a transaction around the work you want to trace and profile, and finish it to send the data to Sentry:
 
-```php
+```php {tabTitle:SDK 5.x}
+$transactionContext = \Sentry\Tracing\TransactionContext::make()
+    ->setName('Example transaction')
+    ->setOp('task');
+
+$transaction = \Sentry\startTransaction($transactionContext);
+\Sentry\SentrySdk::getIsolationScope()->setSpan($transaction);
+
+try {
+    // Run the application code you want to trace and profile.
+} finally {
+    $transaction->finish();
+    \Sentry\SentrySdk::getIsolationScope()->setSpan(null);
+}
+```
+
+```php {tabTitle:SDK 4.x}
 $transactionContext = \Sentry\Tracing\TransactionContext::make()
     ->setName('Example transaction')
     ->setOp('task');
