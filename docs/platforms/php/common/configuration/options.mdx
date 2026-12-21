@@ -204,6 +204,25 @@ This parameter controls whether integrations should capture HTTP request bodies.
 
 </SdkOption>
 
+<PlatformSection notSupported={["php.laravel"]}>
+
+<SdkOption name="max_value_length" type='int|null' defaultValue='null'>
+
+The number of characters after which the values containing text in the event payload will be truncated. When `null`, values aren't truncated.
+
+In versions prior to `sentry/sentry` `5.0.0` and `sentry/sentry-symfony` `6.0.0`, the default is `1024`. Set it to `1024` to keep that limit.
+
+<Alert>
+  If the value you set for this is exceptionally large, the event may exceed 1
+  MiB and will be dropped by Sentry.
+</Alert>
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 <SdkOption name="max_value_length" type='int' defaultValue='1024'>
 
 The number of characters after which the values containing text in the event payload will be truncated.
@@ -214,6 +233,8 @@ The number of characters after which the values containing text in the event pay
 </Alert>
 
 </SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="max_breadth" type='int|null' defaultValue='null'>
 
@@ -296,7 +317,19 @@ A list of strings that match transaction names that shouldn't be sent to Sentry.
 
 </SdkOption>
 
-<PlatformSection notSupported={["php.symfony"]}>
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+<SdkOption name="trace_ignore_status_codes" type='array' defaultValue='[301, [305, 399], [401, 404]]'>
+
+A list of HTTP status codes. The SDK drops the transaction of an incoming request when the response has one of these status codes. Each entry is either a single status code or an inclusive `[min, max]` range, for example `[[400, 404], 429]`. A list you set replaces the default. Set it to `[]` to keep transactions for all status codes. Available in `sentry/sentry` `4.35.0` and later.
+
+In versions prior to `5.0.0`, the default is `[]`.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
 
 <SdkOption name="trace_ignore_status_codes" type='array' defaultValue='[]'>
 
@@ -308,9 +341,11 @@ A list of HTTP status codes. The SDK drops the transaction of an incoming reques
 
 <PlatformSection supported={["php.symfony"]}>
 
-<SdkOption name="trace_ignore_status_codes" type='array' defaultValue='[]' availableSince="5.16.0">
+<SdkOption name="trace_ignore_status_codes" type='array' defaultValue='[301, [305, 399], [401, 404]]' availableSince="5.16.0">
 
-A list of HTTP status codes. The SDK drops the transaction of an incoming request when the response has one of these status codes. Each entry is either a single status code or an inclusive `[min, max]` range.
+A list of HTTP status codes. The SDK drops the transaction of an incoming request when the response has one of these status codes. Each entry is either a single status code or an inclusive `[min, max]` range. A list you set replaces the default. Set it to `[]` to keep transactions for all status codes.
+
+In versions prior to `6.0.0`, the default is `[]`.
 
 {/* prettier-ignore */}
 ```yaml {filename:config/packages/sentry.yaml}
@@ -353,11 +388,25 @@ This function is called with a check-in event object, and can return a modified 
 
 ## Logs Options
 
+<PlatformSection notSupported={["php.laravel"]}>
+
+<SdkOption name="enable_logs" type='bool' defaultValue='false'>
+
+**Removed** in `sentry/sentry` `5.0.0` and `sentry/sentry-symfony` `6.0.0`. In earlier versions, this option has no effect. To disable logs, configure [`before_send_log`](#before_send_log) to return `null`.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 <SdkOption name="enable_logs" type='bool' defaultValue='false'>
 
 **Deprecated:** This option has no effect and will be removed in Sentry PHP SDK 5.0. To disable logs, configure [`before_send_log`](#before_send_log) to return `null`.
 
 </SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="log_flush_threshold" type='int|null' defaultValue='null'>
 
@@ -379,11 +428,25 @@ This function is called with a log object, and can return a modified log event o
 
 ## Metrics Options
 
+<PlatformSection notSupported={["php.laravel"]}>
+
+<SdkOption name="enable_metrics" type='bool' defaultValue='true'>
+
+**Removed** in `sentry/sentry` `5.0.0` and `sentry/sentry-symfony` `6.0.0`. In earlier versions, this option has no effect. To disable metrics, configure [`before_send_metric`](#before_send_metric) to return `null`.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 <SdkOption name="enable_metrics" type='bool' defaultValue='true'>
 
 **Deprecated:** This option has no effect and will be removed in Sentry PHP SDK 5.0. To disable metrics, configure [`before_send_metric`](#before_send_metric) to return `null`.
 
 </SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="before_send_metric" type='function (\Sentry\Metrics\Types\Metric $metric): ?\Sentry\Metrics\Types\Metric'>
 
