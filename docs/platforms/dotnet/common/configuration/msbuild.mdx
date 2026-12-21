@@ -312,7 +312,7 @@ The folder must contain the Sentry CLI v4 file for your build machine:
 
 Sentry CLI v3 files have different names, such as `sentry-cli-Darwin-arm64`, so a folder set up for v3 doesn't work with `SentryUseCLIv4`. If the file is missing, the build shows a warning that links to the file and skips uploads and release creation.
 
-Download the file from a Sentry CLI release on the [releases page](https://github.com/getsentry/toolkit/releases), where the tags look like `cli@4.6.0`. On Linux and macOS, make it executable:
+Download the file from the Sentry CLI release that the build would otherwise download, because the SDK is tested with that version. The warning names the release. You can find it on the [releases page](https://github.com/getsentry/toolkit/releases), where the tags look like `cli@4.9.0`. On Linux and macOS, make the file executable:
 
 ```shell
 chmod +x sentry-linux-x64
@@ -325,7 +325,7 @@ chmod +x sentry-linux-x64
 With `SentryUseCLIv4` on, the build works differently in these ways:
 
 - **Custom Sentry CLI path**: If you set `SentryCLI` to the path of a Sentry CLI file, it must be Sentry CLI v4.
-- **Command-line options**: Sentry CLI v4 doesn't accept the v3 options `--auth-token`, `--url`, `--ignore-missing`, `--ignore-empty`, and `--wait-for`. If `SentryCLIBaseOptions`, `SentryCLIUploadOptions`, or `SentrySetCommitOptions` contain them, the commands fail. Set the auth token as described in [Authentication](#authentication), and the server URL with [`SentryUrl`](#SentryUrl).
+- **Command-line options**: Sentry CLI v4 no longer has the v3 options `--auth-token`, `--url`, `--ignore-missing`, `--ignore-empty`, and `--wait-for`. If `SentryCLIBaseOptions`, `SentryCLIUploadOptions`, or `SentrySetCommitOptions` contain them, the Sentry CLI that the build downloads runs the v4 equivalent and warns that a future release will stop accepting the v3 syntax. With a token from `SENTRY_AUTH_TOKEN`, `--url` only works for a self-hosted server if the token is an organization auth token from that server. Instead of these options, set the auth token as described in [Authentication](#authentication), and the server URL with [`SentryUrl`](#SentryUrl).
 - **Self-hosted Sentry**: Set your server's URL with [`SentryUrl`](#SentryUrl). Sentry CLI v4 refuses a self-hosted `url` from a `.sentryclirc` file unless your auth token is an [organization auth token](/account/auth-tokens/#organization-tokens) from that server. The build then shows a warning and skips uploads and release creation.
 - **Waiting for symbols**: When `SentryUploadSymbols` and `SentryUploadSources` are both on, the build waits for Sentry to process the symbols before it uploads the sources, for up to five minutes by default. To change the limit, set `SentryCLIUploadOptions` to `--wait=<seconds>`, where `--wait=0` means no limit. `--no-wait` turns off the wait, but then Sentry can delete source bundles again.
 - **Unreachable server**: If Sentry CLI can't reach your Sentry server, the build shows the warning "The Sentry CLI could not reach the Sentry server" and skips uploads and release creation.
