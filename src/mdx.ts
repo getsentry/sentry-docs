@@ -1,5 +1,5 @@
 import {BinaryLike, createHash} from 'node:crypto';
-import {createReadStream, createWriteStream, mkdirSync} from 'node:fs';
+import {createReadStream, createWriteStream, mkdirSync, readFileSync} from 'node:fs';
 import {access, cp, mkdir, opendir, readFile} from 'node:fs/promises';
 import path from 'node:path';
 // @ts-expect-error ts(2305) -- For some reason "compose" is not recognized in the types
@@ -33,6 +33,7 @@ import remarkDefList from './mdx-deflist';
 import {DocMetrics} from './metrics';
 import rehypeOnboardingLines from './rehype-onboarding-lines';
 import rehypeSlug from './rehype-slug.js';
+import rehypeSpecSectionAnchors from './rehype-spec-section-anchors';
 import remarkCodeTabs from './remark-code-tabs';
 import remarkCodeTitles from './remark-code-title';
 import remarkComponentSpacing from './remark-component-spacing';
@@ -70,6 +71,18 @@ if (process.env.CI) {
 }
 
 const md5 = (data: BinaryLike) => createHash('md5').update(data).digest('hex');
+
+// A cached page keeps the output of the plugins that compiled it. Hashing the
+// plugin's own source into the key of the pages it rewrites gives those pages a
+// new key whenever the plugin changes. Read from the checkout because the
+// bundled module has no source text; a missing file fails the build on purpose.
+let cachedSpecSectionPluginHash: string | null = null;
+function getSpecSectionPluginHash(): string {
+  cachedSpecSectionPluginHash ??= md5(
+    readFileSync(path.join(root, 'src', 'rehype-spec-section-anchors.ts'))
+  );
+  return cachedSpecSectionPluginHash;
+}
 
 // Worker-level registry cache to avoid fetching multiple times per worker
 let cachedRegistryHash: Promise<string> | null = null;
@@ -705,7 +718,9 @@ export async function getFileBySlug(slug: string): Promise<SlugFile> {
 
   // Check cache in CI environments
   if (process.env.CI) {
-    const sourceHash = md5(source);
+    const sourceHash = source.includes('<SpecSection')
+      ? md5(`${source}\n${getSpecSectionPluginHash()}`)
+      : md5(source);
 
     // Include registry hash in cache key for registry-dependent files
     if (dependsOnRegistry) {
@@ -831,6 +846,7 @@ export async function getFileBySlug(slug: string): Promise<SlugFile> {
       options.rehypePlugins = [
         ...(options.rehypePlugins ?? []),
         rehypeSlug,
+        rehypeSpecSectionAnchors,
         [
           rehypeAutolinkHeadings,
           {

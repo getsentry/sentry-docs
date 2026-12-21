@@ -11,9 +11,8 @@ This document describes a desired state, it is not yet fully implemented in Rela
 Relay enforces quotas defined in Sentry and propagates them as rate limits to clients. In most cases,
 this is a simple one-to-one mapping of data category to envelope item.
 
-The transaction and span rate limits are more complicated. Spans and Transactions both
-have a "total" and an additional "indexed" category. They are also closely related, a transaction is a container for spans.
-A dropped transaction results in dropped spans.
+The transaction and span rate limits are more complicated. Spans and transactions are closely related:
+a transaction is a container for spans, so a dropped transaction results in dropped spans.
 
 The following document describes how transaction and span quotas interact with each other within Relay.
 
@@ -22,12 +21,6 @@ This section describes how Relay has to interpret quotas, SDKs and other consume
 should read [SDK Development / Rate Limiting](/sdk/rate-limiting/).
 </Alert>
 
-
-Related Documentation:
-- [The Indexed Outcome Category](/application-architecture/dynamic-sampling/outcomes/)
-
-
-
 ## Enforcement
 
 The following rules hold true:
@@ -35,29 +28,10 @@ The following rules hold true:
 - A quota for the span category is also enforced for the transaction category.
 - When a transaction is dropped, all the contained spans should be reported in outcomes.
 - If either transactions or spans are rate limited, clients should receive a limit for both categories.
-- Indexed quotas only affect the payload for their respective category.
-
-These rules can be visualized using this table:
-
-| Rate Limit / Item       | Transaction Payload | Transaction Metric | Span Payload | Span Metric |
-| ----------------------- | ------------------- | ------------------ | ------------ | ----------- |
-| **Transaction**         | ❌                  | ❌                 | ❌           | ❌          |
-| **Transaction Indexed** | ❌                  | ✅                 | ✅           | ✅          |
-| **Span**                | ❌                  | ❌                 | ❌           | ❌          |
-| **Span Indexed**        | ✅                  | ✅                 | ❌           | ✅          |
-
-- ❌: Item rejected.
-- ✅: Item accepted.
 
 ## Outcomes
 
-Outcomes must be generated in Relay for every span and transaction which is dropped. Usually a dropped
-span/transaction results in outcomes for their respective total and indexed category, refer to
-[The Indexed Outcome Category](/application-architecture/dynamic-sampling/outcomes/) for details.
-
-This is straight forward for all indexed rate limits, they only drop the payload which results in a single
-negative outcome in the indexed category of the item. A `transaction_indexed` rate limit does not
-cause any spans to be dropped and vice versa.
+Outcomes must be generated in Relay for every span and transaction which is dropped.
 
 A span quota and the resulting span rate limit is also trivial for standalone spans received by Relay,
 the standalone span is dropped, and a single outcome is generated.
@@ -76,8 +50,7 @@ or simply too expensive to compute.
 </Alert>
 
 After spans have been extracted, the transaction is no longer a container of span items and just represents itself,
-thus, a dropped transaction with spans already extracted only generates outcomes for the total transactions and
-indexed transaction categories.
+thus, a dropped transaction with spans already extracted only generates an outcome for the transaction category.
 
 <Alert>
 Span quotas are equivalent to transactions quotas, so all the above also applies for a span quota.
@@ -85,51 +58,6 @@ Span quotas are equivalent to transactions quotas, so all the above also applies
 
 
 ## Examples
-
-### Example: Span Indexed Quota
-
-**Quota**:
-
-```json
-{
-  "categories": ["span_indexed"],
-  "limit": 0
-  // ...
-}
-```
-
-**Transaction**:
-
-```json
-{
-  "type": "transaction",
-  "spans": [
-      { .. },
-      { .. },
-      { .. }
-  ],
-  // ...
-}
-```
-
-An envelope containing a transaction with 3 child spans generates 4 outcomes for rate limited spans in the
-`spans_indexed` category. 1 count for the generated segment span from the transaction and 3 counts for the
-contained spans. The transaction itself will still be ingested.
-
-**Ingestion**:
-
-| Transaction Payload | Transaction Metrics | Span Payload | Span Metrics |
-| ------------------- | ------------------- | ------------ | ------------ |
-| ✅                  | ✅                  | ❌           | ✅           |
-
-**Negative Outcomes**:
-
-| `transaction` | `transaction_indexed` | `span` | `span_indexed` |
-| ------------- | --------------------- | ------ | -------------- |
-| 0             | 0                     | 0      | 4              |
-
-**Rate Limits propagated to SDKs:** None.
-
 
 ### Example: Transaction Quota
 
@@ -157,17 +85,14 @@ contained spans. The transaction itself will still be ingested.
 }
 ```
 
-**Ingestion**:
-
-| Transaction Payload | Transaction Metrics | Span Payload | Span Metrics |
-| ------------------- | ------------------- | ------------ | ------------ |
-| ❌                  | ❌                  | ❌           | ❌           |
+The transaction and its 3 child spans are dropped. The span outcomes count 1 for the segment span generated
+from the transaction and 3 for the contained spans.
 
 **Negative Outcomes**:
 
-| `transaction` | `transaction_indexed` | `span` | `span_indexed` |
-| ------------- | --------------------- | ------ | -------------- |
-| 1             | 1                     | 4      | 4              |
+| `transaction` | `span` |
+| ------------- | ------ |
+| 1             | 4      |
 
 **Rate Limits propagated to SDKs:** Transaction, Span.
 
@@ -209,20 +134,9 @@ From top to bottom:
 - Do you completely disable ingestion? Configure the limit for the `span` and `transaction` data categories.
 - Is it billing related? For example, spike protection operates on the category of the billing unit,
 use the respective data category for the limit.
-- Use the total category (not indexed) which makes most sense to you. When in doubt, ask the Relay team.
-
-### Should I ever use an indexed category in a Quota?
-
-No, unless the intention is to protect infrastructure (abuse limits).
-
-Indexed quotas are only useful to protect downstream infrastructure through abuse quotas.
-They are inherently more expensive to enforce, cannot be propagated to clients and are generally a sign
-of misconfiguration.
-
-Dynamic-, smart- or client side-sampling should prevent any indexed quota from being enforced.
+- Use the category which makes most sense to you. When in doubt, ask the Relay team.
 
 ### What does this mean for standalone spans?
 
-They are not treated differently from extracted spans. After metrics extraction, which may happen in customer
-Relays, there is no more distinction. Having no special treatment for standalone spans also means we do not
-need any special logic in the SDKs.
+They are not treated differently from spans extracted from transactions. Having no special treatment for
+standalone spans also means we do not need any special logic in the SDKs.

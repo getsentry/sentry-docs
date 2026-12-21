@@ -1,0 +1,140 @@
+---
+title: Non-fatal ANRs
+sidebar_order: 2
+new_until: 2027-03-14
+description: Learn how to report main thread hangs from which your app recovers as non-fatal ANRs, and how to configure their sample rate and threshold.
+---
+
+<Alert>
+
+Non-fatal ANR reporting is available starting in SDK version `8.69.0`, on Android 11 (API level 30) and higher.
+
+</Alert>
+
+The SDK reports a <PlatformLink to="/responsiveness/fatal-anrs/">fatal ANR</PlatformLink> only after Android kills your app. Many hangs are shorter: the main thread is blocked for a second or two, the user notices that the app does not respond, and then the app recovers. These hangs never show up as fatal ANRs.
+
+With non-fatal ANR reporting, the SDK reports a main thread hang in the foreground when the hang ends. The event contains the stack trace observed most often during the hang, so you can find the code that blocks the main thread.
+
+```mermaid
+flowchart LR
+    A[Main thread<br>blocked > 300 ms] --> B[Sample main thread stack<br>every ~66 ms]
+    B --> C{Main thread<br>recovers?}
+    C -->|yes| D[Send non-fatal ANR event<br>if duration >= threshold]
+    C -->|no| E[Android kills app<br>with an ANR]
+    E --> F[Send fatal ANR event<br>on next app launch]
+```
+
+To enable non-fatal ANR reporting, set `nonFatalAnrSampleRate` to a value between `0.0` and `1.0`:
+
+```xml {filename:AndroidManifest.xml}
+<application>
+    <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="1.0" />
+</application>
+```
+
+```kotlin
+SentryAndroid.init(context) { options ->
+    options.nonFatalAnrSampleRate = 1.0
+}
+```
+
+```java
+SentryAndroid.init(context, options -> {
+    options.setNonFatalAnrSampleRate(1.0);
+});
+```
+
+The SDK makes the sampling decision for each hang. For example, with a sample rate of `0.1`, the SDK reports about 10% of the hangs as non-fatal ANRs. The SDK captures stack traces from the main thread only if the hang is selected for non-fatal ANR reporting or <PlatformLink to="/responsiveness/fatal-anrs/#anr-profiling">ANR profiling</PlatformLink>.
+
+Each non-fatal ANR event is an error event and counts toward your [error quota](/pricing/quotas/). Use the sample rate and the [threshold](#threshold) to control how many non-fatal ANRs the SDK reports.
+
+## Threshold
+
+By default, the SDK reports hangs that last at least 700 ms. To change this, set `nonFatalAnrThresholdMs`:
+
+```xml {filename:AndroidManifest.xml}
+<application>
+    <meta-data android:name="io.sentry.anr.non-fatal.sample-rate" android:value="1.0" />
+    <meta-data android:name="io.sentry.anr.non-fatal.threshold-ms" android:value="1000" />
+</application>
+```
+
+```kotlin
+SentryAndroid.init(context) { options ->
+    options.nonFatalAnrSampleRate = 1.0
+    options.nonFatalAnrThresholdMs = 1000
+}
+```
+
+```java
+SentryAndroid.init(context, options -> {
+    options.setNonFatalAnrSampleRate(1.0);
+    options.setNonFatalAnrThresholdMs(1000);
+});
+```
+
+The SDK starts to measure a hang when the main thread has been blocked for 300 ms. Thus, a threshold below 300 ms works like 300 ms.
+
+## What a non-fatal ANR event contains
+
+- A `NonFatalAnr` exception with the mechanism `NonFatalAnr`. The exception is marked as handled.
+- The culprit stack trace: during the hang, the SDK samples the main thread stack about every 66 ms, and uses the stack that it saw most often. If no stack samples are available, the exception has the value "Non-fatal ANR" and no stack trace.
+- The main thread with its thread state (for example, `BLOCKED`).
+- A `non_fatal_anr` context with `duration_ms` (the measured duration of the hang) and `sample_count` (the number of stack samples).
+- A breadcrumb with the category `anr` and the message "Non-fatal ANR".
+- A screenshot and the view hierarchy, if you enabled them. The SDK captures them after the main thread recovers, so they show the screen after the hang.
+
+Non-fatal ANR events do not end the session as crashed or abnormal, and they do not change the crash-free rate.
+
+Sentry groups non-fatal ANRs separately from fatal ANRs and from other errors with the same stack trace. If <PlatformLink to="/responsiveness/fatal-anrs/#anr-fingerprinting">ANR fingerprinting</PlatformLink> is enabled, Sentry groups all non-fatal ANRs whose stack traces contain only system frames into a single issue.
+
+To find non-fatal ANR issues, search your issue stream for:
+
+```
+mechanism:NonFatalAnr
+```
+
+## Filtering Non-fatal ANRs
+
+To drop or change non-fatal ANR events, use `beforeSend`. This example drops non-fatal ANRs from debug builds:
+
+```kotlin
+SentryAndroid.init(context) { options ->
+    options.nonFatalAnrSampleRate = 1.0
+    options.setBeforeSend { event, _ ->
+        val isNonFatalAnr = event.exceptions?.any { it.mechanism?.type == "NonFatalAnr" } == true
+        if (isNonFatalAnr && BuildConfig.DEBUG) {
+            null
+        } else {
+            event
+        }
+    }
+}
+```
+
+```java
+SentryAndroid.init(context, options -> {
+    options.setNonFatalAnrSampleRate(1.0);
+    options.setBeforeSend((event, hint) -> {
+        final List<SentryException> exceptions = event.getExceptions();
+        if (BuildConfig.DEBUG && exceptions != null) {
+            for (final SentryException exception : exceptions) {
+                final Mechanism mechanism = exception.getMechanism();
+                if (mechanism != null && "NonFatalAnr".equals(mechanism.getType())) {
+                    return null;
+                }
+            }
+        }
+        return event;
+    });
+});
+```
+
+To report only longer hangs, use the [threshold](#threshold) instead of `beforeSend`.
+
+## Limitations
+
+- Only available on Android 11 (API level 30) and higher. On lower Android versions, the <PlatformLink to="/responsiveness/fatal-anrs/#watchdog-v1">Watchdog (v1)</PlatformLink> reports hangs.
+- Only hangs in the foreground are reported.
+- Hangs while a debugger is attached are ignored, also when `anrReportInDebug` is `true`.
+- The SDK collects stack traces for a maximum of 8 seconds of a hang. If a hang lasts longer, the stack trace of the event comes only from the first 8 seconds.
