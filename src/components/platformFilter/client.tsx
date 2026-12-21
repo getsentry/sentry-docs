@@ -62,7 +62,7 @@ export function PlatformFilterClient({platforms}: {platforms: Platform[]}) {
           </h2>
           <p className="m-0">If you use it, we probably support it.</p>
         </div>
-        <div className="w-full flex justify-end">
+        <div className="w-full flex justify-end" role="search">
           <input
             placeholder="Search SDKs"
             aria-label="Search SDKs"

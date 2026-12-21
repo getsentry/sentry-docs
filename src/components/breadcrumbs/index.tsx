@@ -26,21 +26,26 @@ export function Breadcrumbs({items}: BreadcrumbsProps) {
   };
 
   return (
-    <ul className="not-prose list-none flex flex-wrap" style={{margin: 0}}>
-      {items.map(b => {
-        const isPlatformsLink = b.to === '/platforms/';
-        return (
-          <li className={styles['breadcrumb-item']} key={b.to}>
-            {isPlatformsLink ? (
-              <a href={b.to} onClick={handlePlatformsClick}>
-                {b.title}
-              </a>
-            ) : (
-              <Link href={b.to}>{b.title}</Link>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <nav aria-label="Breadcrumb">
+      <ol className="not-prose list-none flex flex-wrap" style={{margin: 0, padding: 0}}>
+        {items.map((b, i) => {
+          const isPlatformsLink = b.to === '/platforms/';
+          const ariaCurrent = i === items.length - 1 ? 'page' : undefined;
+          return (
+            <li className={styles['breadcrumb-item']} key={b.to}>
+              {isPlatformsLink ? (
+                <a href={b.to} onClick={handlePlatformsClick} aria-current={ariaCurrent}>
+                  {b.title}
+                </a>
+              ) : (
+                <Link href={b.to} aria-current={ariaCurrent}>
+                  {b.title}
+                </Link>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }

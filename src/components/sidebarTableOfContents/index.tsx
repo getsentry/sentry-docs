@@ -33,7 +33,7 @@ function recursiveRender(items: TocItem[]) {
         }
       >
         <a href={`${i.url}`}>{i.title}</a>
-        {i.children && <ul>{recursiveRender(i.children)}</ul>}
+        {i.children && i.children.length > 0 && <ul>{recursiveRender(i.children)}</ul>}
       </li>
     );
   });

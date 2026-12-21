@@ -406,7 +406,7 @@ export function Search({
   );
 
   return (
-    <div className={styles.search} ref={ref}>
+    <div className={styles.search} ref={ref} role="search">
       <div className={styles['search-bar']}>
         <div className={styles['input-wrapper']}>
           <input
