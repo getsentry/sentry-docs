@@ -91,21 +91,27 @@ export function TableOfContents({ignoreIds = []}: Props) {
     });
   }, [treeItems]);
 
+  if (treeItems.length === 0) {
+    return null;
+  }
+
   return (
     <ul>
       {treeItems.map(item => {
         return (
           <li key={item.id}>
             <a href={`#${item.id}`}>{item.name}</a>
-            <ul>
-              {item.children.map(child => {
-                return (
-                  <li key={child.id}>
-                    <a href={`#${child.id}`}>{child.name}</a>
-                  </li>
-                );
-              })}
-            </ul>
+            {item.children.length > 0 && (
+              <ul>
+                {item.children.map(child => {
+                  return (
+                    <li key={child.id}>
+                      <a href={`#${child.id}`}>{child.name}</a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </li>
         );
       })}

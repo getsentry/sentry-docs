@@ -714,11 +714,19 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/apigene/',
-    destination: '/integrations/debugging/apigene/',
+    destination: '/integrations/debugging/',
+  },
+  {
+    source: '/integrations/debugging/apigene/',
+    destination: '/integrations/debugging/',
   },
   {
     source: '/integrations/codecomet/',
-    destination: '/integrations/debugging/codecomet/',
+    destination: '/integrations/debugging/',
+  },
+  {
+    source: '/integrations/debugging/codecomet/',
+    destination: '/integrations/debugging/',
   },
   {
     source: '/integrations/foamai/',
@@ -858,7 +866,11 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/cased/',
-    destination: '/integrations/notification-incidents/cased/',
+    destination: '/integrations/notification-incidents/',
+  },
+  {
+    source: '/integrations/notification-incidents/cased/',
+    destination: '/integrations/notification-incidents/',
   },
   {
     source: '/integrations/discord/',
@@ -1447,6 +1459,14 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/organization/integrations/confidence/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/vibemonitor/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/organization/integrations/brix/',
     destination: '/integrations/third-party-integrations/',
   },
@@ -1460,6 +1480,58 @@ const userDocsRedirects = [
   },
   {
     source: '/organization/integrations/fareeqy/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/luke/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/watari/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/watchdog-security/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/alori/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/deckbell/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/cooperwright/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/superset/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/mesmer/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/inspect/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/beepo/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/oblique/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/oblique-eu/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/devintern/',
     destination: '/integrations/third-party-integrations/',
   },
   // DOCS-2426: WorkOS is an SSO provider; no dedicated page exists
@@ -1718,6 +1790,14 @@ const userDocsRedirects = [
     destination: '/integrations/third-party-integrations/',
   },
   {
+    source: '/integrations/confidence/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/vibemonitor/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
     source: '/integrations/brix/',
     destination: '/integrations/third-party-integrations/',
   },
@@ -1731,6 +1811,58 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/fareeqy/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/luke/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/watari/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/watchdog-security/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/alori/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/deckbell/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/cooperwright/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/superset/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/mesmer/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/inspect/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/beepo/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/oblique/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/oblique-eu/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/devintern/',
     destination: '/integrations/third-party-integrations/',
   },
   {
@@ -2209,6 +2341,10 @@ const userDocsRedirects = [
   {
     source: '/platforms/apple/configuration/integrations/:integration/',
     destination: '/platforms/apple/integrations/:integration/',
+  },
+  {
+    source: '/platforms/android/configuration/app-not-respond/',
+    destination: '/platforms/android/responsiveness/fatal-anrs/',
   },
   {
     source: '/platforms/apple/configuration/metric-kit/',
@@ -3671,20 +3807,24 @@ const userDocsRedirects = [
     destination: '/product/ai-in-sentry/seer/autofix/:path*',
   },
   {
+    source: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
+  },
+  {
     source: '/product/ai-in-sentry/ai-code-review/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/sentry-prevent-ai/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/sentry-prevent-ai',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   {
     source: '/product/ai-in-sentry/seer/ai-code-review/',
-    destination: '/product/ai-in-sentry/seer/code-review/',
+    destination: '/product/ai-in-sentry/seer/',
   },
   // .NET profiling guide redirects - consolidate to main profiling page
   {
@@ -3902,6 +4042,10 @@ const userDocsRedirects = [
   {
     source: '/product/alerts/create-alerts/uptime-alert-config/',
     destination: '/product/monitors-and-alerts/monitors/uptime-monitoring/',
+  },
+  {
+    source: '/product/alerts/uptime-monitoring/:path*',
+    destination: '/product/monitors-and-alerts/monitors/uptime-monitoring/:path*',
   },
   {
     source: '/product/alerts/',

@@ -16,7 +16,7 @@ supportedCategories:
 
 </Alert>
 
-AI agents that use your MCP server know when a tool is missing, fails, or returns something confusing. `@sentry/mcp` adds a feedback tool to your server so agents can report that friction. Each report arrives in [Feedback](/product/user-feedback/) with tags that describe what went wrong.
+AI agents that use your MCP server know when a tool is missing, fails, or returns something confusing. `@sentry/mcp` adds a feedback tool to your server so agents can report that friction. Each report arrives in [Feedback](/product/feedback/) with tags that describe what went wrong.
 
 ![An agent's tool call fails, the error result tells it to report the problem with submit_feedback, and the report arrives in Sentry as Feedback.](/img/agent-feedback-flow.svg)
 
@@ -78,7 +78,7 @@ Add it to the `Sentry.init` call in `sentry.server.config.ts`. Route handlers al
 
 <PlatformSection supported={["javascript.bun"]}>
 
-On Bun, Sentry only adds the tool to an instrumented server. Build your app with the [Sentry Bun plugin](/platforms/javascript/guides/bun/#build-with-the-sentry-plugin-recommended), or run it with `--preload @sentry/bun/import` on Bun 1.4.6 or newer. Without either, your server gets no tool, no hints, and no error capture.
+On Bun, Sentry only adds the tool to an instrumented server. Build your app with the [Sentry Bun plugin](/platforms/javascript/guides/bun/#build-with-the-sentry-plugin-optional), or run it with `--preload @sentry/bun/import` on Bun `1.5.0` or later. Without either, your server gets no tool, no hints, and no error capture.
 
 </PlatformSection>
 
@@ -165,12 +165,13 @@ Only the agent sees the hint. Errors in Sentry keep their original message, and 
 
 ### Error Hints
 
-By default, upstream HTTP 4xx errors (bad input, auth, rate limits) and JSON-RPC client errors (invalid params) don't get the hint, since they aren't your server's to fix.
+By default, every error result gets the hint, except when your tool threw an upstream HTTP 4xx error (bad input, auth, rate limits) or a JSON-RPC client error (invalid params), since those aren't your server's to fix. An error result your tool returns without throwing always gets the hint.
 
-The `errorHints` option of `mcpFeedbackIntegration` and `addFeedbackTool` lets you change which errors get the hint:
+The `errorHints` option of `mcpFeedbackIntegration` and `addFeedbackTool` lets you change which errors get the hint. Its callback gets a `context` with the `toolName`, the error `response` the agent gets, and the `error` your tool threw, which is only set when the tool threw one:
 
 - To build on the defaults and narrow them down further, pass a callback that combines `shouldHintFeedback` with your own logic.
 - To replace the defaults, pass a callback with your own logic.
+- To say when the agent should report it, return the condition as a string, as you would pass it to [`feedbackHint`](#other-result-hints).
 - To turn the error hints off for all tools, pass `false`.
 
 ```javascript
@@ -178,13 +179,19 @@ import { mcpFeedbackIntegration, shouldHintFeedback } from "@sentry/mcp";
 
 // Keep the defaults, and also skip errors of your own type
 mcpFeedbackIntegration({
-  errorHints: (toolName, failure) =>
-    shouldHintFeedback(failure) && !(failure instanceof CustomError),
+  errorHints: (context) =>
+    shouldHintFeedback(context) && !(context.error instanceof CustomError),
 });
 
 // Replace the defaults: hint on every error except those from search_orders
 mcpFeedbackIntegration({
-  errorHints: (toolName) => toolName !== "search_orders",
+  errorHints: ({ toolName }) => toolName !== "search_orders",
+});
+
+// Keep the defaults, and say when to report it
+mcpFeedbackIntegration({
+  errorHints: (context) =>
+    shouldHintFeedback(context) && "If the order ID is right",
 });
 
 // Turn the error hints off for all tools
@@ -230,7 +237,7 @@ If you don't say when to report it, the hint starts with "If this keeps failing 
 | `serverName`  | Your server's `title` or `name`, none for `createFeedbackTool` | Names your server in the tool description and the error hints                                           |
 | `description` | built-in                                                       | Replaces the tool description                                                                           |
 | `scrub`       | none                                                           | Removes more sensitive data from each report, after the built-in scrubbing                              |
-| `errorHints`  | `shouldHintFeedback`                                           | `false`, or a function that decides per failure                                                         |
+| `errorHints`  | `shouldHintFeedback`                                           | `false`, or a function that returns `true`, `false`, or the hint's condition                            |
 
 The report's display name includes the user ID only when <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.userInfo`</PlatformLink> is enabled.
 

@@ -1,0 +1,45 @@
+Set `tracesSampleRate` in your client and server `Sentry.init()` calls, and add `tanstackRouterBrowserTracingIntegration` in your router to trace page loads and navigations:
+
+```typescript {tabTitle:Client} {filename:src/instrument.client.ts}
+import * as Sentry from "@sentry/tanstackstart-react";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+
+  // We recommend adjusting this value in production, or using tracesSampler
+  // for finer control
+  tracesSampleRate: 1.0,
+});
+```
+
+```typescript {tabTitle:Router} {filename:src/router.tsx}
+import * as Sentry from "@sentry/tanstackstart-react";
+import { createRouter } from "@tanstack/react-router";
+import { routeTree } from "./routeTree.gen";
+
+export const getRouter = () => {
+  const router = createRouter({ routeTree });
+
+  if (!router.isServer) {
+    Sentry.addIntegration(
+      Sentry.tanstackRouterBrowserTracingIntegration(router)
+    );
+  }
+
+  return router;
+};
+```
+
+```javascript {tabTitle:Server} {filename:instrument.server.mjs}
+import * as Sentry from "@sentry/tanstackstart-react";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+
+  // We recommend adjusting this value in production, or using tracesSampler
+  // for finer control
+  tracesSampleRate: 1.0,
+});
+```
+
+For where to import these files, see <PlatformLink to="/manual-setup/">Manual Setup</PlatformLink>. On Cloudflare Workers, set `tracesSampleRate` in the files shown in the <PlatformLink to="/manual-setup/cloudflare/">Cloudflare guide</PlatformLink>.

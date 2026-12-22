@@ -132,30 +132,35 @@ The maximum time to wait (in milliseconds) for a connection to become available.
 
 <SdkOption name="traces_sample_rate" type='float' defaultValue='nil'>
 
-A number between `0.0` and `1.0` that determines the percentage of transactions that will be sent to Sentry. Either this or `traces_sampler` must be defined to enable tracing.
+A number between `0.0` and `1.0` that determines the percentage of transactions that will be sent to Sentry. Either this or `traces_sampler` must be defined to enable tracing. If neither is set, the SDK sends no transactions, not even for incoming traces that upstream sampled.
 
 ```elixir
 config :sentry,
   traces_sample_rate: 0.2  # Sample 20% of transactions
 ```
 
+Traces that upstream services already sampled are sent regardless of this rate, even when it's `0.0`. See <PlatformLink to="/tracing/#sampling-continued-traces">Sampling Continued Traces</PlatformLink>.
+
 </SdkOption>
 
 <SdkOption name="traces_sampler" type='function'>
 
-A function that determines the sample rate for transaction events. This function receives a sampling context map and should return a boolean or a float between `0.0` and `1.0`.
+A function that determines the sample rate for transaction events. It receives a sampling context and should return a boolean or a float between `0.0` and `1.0`. The context's `:parent_sampled` field is `true` when an upstream OpenTelemetry service already sampled the trace.
 
 ```elixir
 config :sentry,
   traces_sampler: fn sampling_context ->
-    case sampling_context.transaction_context.op do
-      "http.server" -> 0.1  # Sample 10% of HTTP requests
-      _ -> 0.05             # Sample 5% of other operations
+    if sampling_context.parent_sampled do
+      0.5  # Sample 50% of traces that upstream sampled
+    else
+      0.1  # Sample 10% of other traces
     end
   end
 ```
 
 If both `:traces_sampler` and `:traces_sample_rate` are configured, `:traces_sampler` takes precedence.
+
+The function isn't called when another Sentry SDK already decided whether to sample the trace. It is called for traces from OpenTelemetry services, so use it to control the volume of traces they sample. See <PlatformLink to="/tracing/#sampling-continued-traces">Sampling Continued Traces</PlatformLink>.
 
 If the function crashes, sampling falls back to `:traces_sample_rate`. If `:traces_sample_rate` isn't set either, the trace is dropped. If the function returns something other than a boolean or a float between `0.0` and `1.0`, the SDK logs a warning and drops the trace.
 
@@ -180,6 +185,34 @@ config :sentry,
 ```
 
 The SDK drops the transaction only once the response status is known, after the request has been handled. For sampled requests, the trace has already been propagated as sampled. Downstream services can still report spans, which appear in Sentry without their root transaction.
+
+</SdkOption>
+
+<SdkOption name="org_id" type='string' defaultValue='nil' availableSince='13.0.0'>
+
+Your Sentry organization ID. The SDK continues only traces from this organization and starts a new trace for traces from other organizations.
+
+By default, the SDK reads the ID from your DSN, for example `"1234"` from `o1234.ingest.sentry.io`. Set it when your DSN doesn't include the organization ID, such as with self-hosted Sentry or a Relay.
+
+```elixir
+config :sentry,
+  org_id: "1234"
+```
+
+See <PlatformLink to="/tracing/#traces-from-other-organizations">Traces From Other Organizations</PlatformLink>.
+
+</SdkOption>
+
+<SdkOption name="strict_trace_continuation" type='boolean' defaultValue='false' availableSince='13.0.0'>
+
+Set to `true` to start a new trace when only one of your app and the upstream service has an organization ID. By default, the SDK continues those traces. Traces from a different organization always start a new trace.
+
+```elixir
+config :sentry,
+  strict_trace_continuation: true
+```
+
+See <PlatformLink to="/tracing/#traces-from-other-organizations">Traces From Other Organizations</PlatformLink>.
 
 </SdkOption>
 

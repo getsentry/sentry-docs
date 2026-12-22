@@ -40,11 +40,11 @@ This guide also enables **Tracing**.
 
 <Include name="quick-start-features-expandable" />
 
-This guide sets Sentry up through Vite, which is what we recommend for Cloudflare Workers. The plugin does the wiring at build time, so your Worker code stays untouched.
+This guide sets Sentry up with the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`) and the Cloudflare Vite plugin, which is what we recommend for Cloudflare Workers. The plugin does the wiring at build time, so your Worker code stays untouched.
 
 <Alert>
 
-Not using Vite? See the <PlatformLink to="/install/wrangler/">Wrangler setup</PlatformLink> for the manual instrumentation.
+Using Wrangler? If you build with Vite and deploy with Wrangler, see <PlatformLink to="/install/vite-plugin-wrangler/">Vite Plugin With Wrangler</PlatformLink>. If you deploy with Wrangler without Vite, see the <PlatformLink to="/install/wrangler/">Wrangler setup</PlatformLink>.
 
 </Alert>
 
@@ -52,7 +52,7 @@ Not using Vite? See the <PlatformLink to="/install/wrangler/">Wrangler setup</Pl
 
 Add the Sentry plugin to your existing `vite.config.ts`, next to `cloudflare()`. Both of its behaviors are on by default.
 
-`autoInstrumentation` wraps your Worker entry, and any Durable Object, Workflow or Agents SDK class in your wrangler config, at build time, so you don't have to call `Sentry.withSentry()` yourself. `buildTimeInstrumentation` instruments bundled dependencies such as database clients, which is the only way to trace them in the Workers runtime, where the SDK can't patch them at runtime.
+`autoInstrumentation` wraps your Worker entry, and any Durable Object, Workflow or Agents SDK class in your `cloudflare.config.ts`, at build time, so you don't have to call `Sentry.withSentry()` yourself. `buildTimeInstrumentation` instruments bundled dependencies such as database clients, which is the only way to trace them in the Workers runtime, where the SDK can't patch them at runtime.
 
 To see its options, which packages it instruments, and how to opt out of either behavior, see <PlatformLink to="/install/vite-plugin/">Vite Plugin</PlatformLink>.
 
@@ -69,22 +69,60 @@ To see its options, which packages it instruments, and how to opt out of either 
  });
 ```
 
-Run `vite build` before `wrangler deploy`, and use `vite dev` in place of `wrangler dev` for local development.
+Run and deploy your Worker with the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`). `cf dev` and `cf deploy` run the Vite build for you, which applies the plugin:
+
+```bash
+cf dev     # local development
+cf deploy  # build and deploy
+```
 
 <PlatformContent includePath="getting-started-worker-entry" switchable />
 
-### Wrangler Configuration
+### Cloudflare Configuration
 
-<PlatformContent
-  includePath="getting-started-config"
-  platform="javascript.cloudflare"
-/>
+Set the compatibility date in your `cloudflare.config.ts` to today's date. With a compatibility date of `2026-08-04` or later, Cloudflare turns on [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) (`nodejs_compat`) by default, which the SDK needs. If your project uses an older date, also add the `nodejs_compat` compatibility flag.
+
+```typescript {filename:cloudflare.config.ts}
+import { defineConfig } from "cf/config";
+import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
+
+export default defineConfig({
+  worker: {
+    name: "my-worker",
+    entrypoint,
+    // Set this to today's date
+    compatibilityDate: "{{@inject new Date().toJSON().slice(0, 10) }}",
+  },
+});
+```
+
+### Release Configuration (Optional)
+
+If you don't set the `release` option manually, the SDK automatically detects it from these sources (in order of priority):
+
+1. The `SENTRY_RELEASE` environment variable
+2. The `CF_VERSION_METADATA.id` binding (if configured)
+
+To enable automatic release detection via Cloudflare's version metadata, add the `CF_VERSION_METADATA` binding to your `cloudflare.config.ts`. This provides access to the [Cloudflare version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/).
+
+```typescript {filename:cloudflare.config.ts}
+import { bindings, defineConfig } from "cf/config";
+
+export default defineConfig({
+  worker: {
+    // ...
+    env: {
+      CF_VERSION_METADATA: bindings.versionMetadata(),
+    },
+  },
+});
+```
 
 ### Add Your Sentry Options
 
-Create an `instrument.server.ts` file next to your Worker entry, the file that `main` points at in your wrangler config. If `main` is `src/index.ts`, the file belongs at `src/instrument.server.ts`, not at the project root.
+Create an `instrument.server.ts` file next to your Worker entry, the file that `entrypoint` points at in your `cloudflare.config.ts`. If your entry is `src/index.ts`, the file belongs at `src/instrument.server.ts`, not at the project root.
 
-The name is fixed. The plugin looks for `instrument.server` with a `.ts`, `.mts`, `.js`, `.mjs` or `.cjs` extension, and passes its default export to `withSentry`. Use `defineCloudflareOptions` to get the options type-checked.
+The name is fixed. The plugin looks for `instrument.server` with a `.ts`, `.mts`, `.js` or `.mjs` extension, and passes its default export to `withSentry`. Use `defineCloudflareOptions` to get the options type-checked.
 
 The snippet also turns on:
 
@@ -107,13 +145,33 @@ export default defineCloudflareOptions((env) => ({
 
 <Expandable title="Prefer to configure Sentry with bindings?">
 
-If you don't add an `instrument.server.*` file, the SDK reads its configuration from the Worker's `env` at runtime instead: `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_DEBUG`, `SENTRY_TUNNEL` and `SENTRY_TRACE_LIFECYCLE`. Set them as secrets or vars in your wrangler config.
+If you don't add an `instrument.server.*` file, the SDK reads its configuration from the Worker's `env` at runtime instead: `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, `SENTRY_TRACES_SAMPLE_RATE`, `SENTRY_DEBUG`, `SENTRY_TUNNEL` and `SENTRY_TRACE_LIFECYCLE`. Set them as bindings in your `cloudflare.config.ts`, for example `SENTRY_DSN: bindings.secret()`.
 
 </Expandable>
 
 ### Add Readable Stack Traces With Source Maps
 
-<PlatformContent includePath="getting-started-sourcemaps-short-version" />
+The stack traces in your Sentry errors probably won't look like your actual code without unminifying them. To fix this, upload your <PlatformLink to="/sourcemaps/">source maps</PlatformLink> to Sentry.
+
+Set [`build.sourcemap`](https://vite.dev/config/build-options#build-sourcemap) to `"hidden"` in your `vite.config.ts`, so that the build generates source maps for your Worker:
+
+```typescript {filename:vite.config.ts} {diff}
+ export default defineConfig({
+   plugins: [
+     cloudflare(),
+     sentryCloudflareVitePlugin(),
+   ],
++  build: {
++    sourcemap: "hidden",
++  },
+ });
+```
+
+Then run the Sentry Wizard and select Vite. It adds the Sentry Vite plugin, which uploads the source maps to Sentry during the build:
+
+```bash
+npx @sentry/wizard@latest -i sourcemaps
+```
 
 ### Control the Data You Send to Sentry
 

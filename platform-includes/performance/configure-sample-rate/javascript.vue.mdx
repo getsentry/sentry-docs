@@ -1,18 +1,24 @@
-```javascript
-import Vue from "vue";
+```javascript {tabTitle:Vue 3} {mdExpandTabs} {filename:main.js}
+import { createApp } from "vue";
+import { createRouter } from "vue-router";
 import * as Sentry from "@sentry/vue";
 
+const app = createApp({
+  // ...
+});
+const router = createRouter({
+  // ...
+});
+
 Sentry.init({
-  // Passing in `Vue` is optional, if you do not pass it `window.Vue` must be present.
-  Vue: Vue,
+  app,
   dsn: "___PUBLIC_DSN___",
 
   // This enables automatic instrumentation (highly recommended),
   // but is not necessary for purely manual usage
   // If you only want to use custom instrumentation:
   // * Remove the `BrowserTracing` integration
-  // * add `Sentry.addTracingExtensions()` above your Sentry.init() call
-  integrations: [Sentry.browserTracingIntegration()],
+  integrations: [Sentry.browserTracingIntegration({ router })],
 
   // We recommend adjusting this value in production, or using tracesSampler
   // for finer control
@@ -20,6 +26,44 @@ Sentry.init({
   // Set `tracePropagationTargets` to control for which URLs trace propagation should be enabled
   tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
 });
+
+app.use(router);
+app.mount("#app");
+```
+
+```javascript {tabTitle:Vue 2} {filename:main.js}
+import Vue from "vue";
+import Router from "vue-router";
+import * as Sentry from "@sentry/vue";
+import App from "./App.vue";
+
+Vue.use(Router);
+
+const router = new Router({
+  // ...
+});
+
+Sentry.init({
+  Vue,
+  dsn: "___PUBLIC_DSN___",
+
+  // This enables automatic instrumentation (highly recommended),
+  // but is not necessary for purely manual usage
+  // If you only want to use custom instrumentation:
+  // * Remove the `BrowserTracing` integration
+  integrations: [Sentry.browserTracingIntegration({ router })],
+
+  // We recommend adjusting this value in production, or using tracesSampler
+  // for finer control
+  tracesSampleRate: 1.0,
+  // Set `tracePropagationTargets` to control for which URLs trace propagation should be enabled
+  tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
+});
+
+new Vue({
+  router,
+  render: (h) => h(App),
+}).$mount("#app");
 ```
 
 ## Configure Tracing Instrumentation
@@ -28,7 +72,7 @@ If you want to track child components, you can configure the SDK using additiona
 
 ```javascript
 Sentry.init({
-  Vue,
+  app, // In Vue 2, pass `Vue` instead
   integrations: [
     Sentry.vueIntegration({
       tracingOptions: {
