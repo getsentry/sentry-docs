@@ -19,7 +19,7 @@ The plugin needs a Sentry auth token to upload files. Set it with the `SENTRY_AU
 export SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 ```
 
-In CI, store the token as a secret and expose it to the build step as `SENTRY_AUTH_TOKEN`.
+In CI, store the token as a secret and pass it to each step that uploads files. See [Upload Debug Files in GitHub Actions](#upload-debug-files-in-github-actions).
 
 ### Configure the Plugin
 
@@ -178,6 +178,54 @@ After building your application, run the plugin to upload debug symbols:
 ```bash
 flutter pub run sentry_dart_plugin
 ```
+
+## Upload Debug Files in GitHub Actions
+
+Save your Sentry organization auth token as a GitHub Actions secret named `SENTRY_AUTH_TOKEN`. After you install Flutter and run `flutter pub get`, add these steps to the same release job. Run both from the Flutter project root so the plugin can find the build outputs.
+
+This example uses the Sentry Android Gradle Plugin to upload R8 mappings during the build. The Dart plugin uploads the remaining debug files afterward. Both steps need access to the secret in this configuration.
+
+```yaml {filename:.github/workflows/release.yml}
+- name: Build Android APK
+  env:
+    SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+  run: flutter build apk --release
+
+- name: Upload Flutter debug files
+  env:
+    SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+  run: dart run sentry_dart_plugin
+```
+
+If you use `sentry_dart_plugin` 3.7.0 or later, choose one uploader for R8 mappings:
+
+- **Gradle** — Keep both `env` blocks and set `upload_proguard: false` under `sentry:` in `pubspec.yaml` to avoid duplicate uploads.
+- **Dart plugin** — With `sentry_flutter` 10.8.0 or later, the plugin automatically uploads mappings that contain an R8 map ID. If Gradle doesn't upload any files, remove the build step's `env` block and keep the secret in the upload step.
+
+### Obfuscated Android Builds
+
+If you obfuscate Dart code, replace the build step's `run` field with the following command. Keep the upload step unchanged.
+
+```yaml {filename:.github/workflows/release.yml}
+run: |
+  flutter build apk --release \
+    --obfuscate \
+    --split-debug-info=build/debug-info \
+    --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json
+```
+
+The map restores exception names in issue titles. The Dart plugin detects this path automatically starting in version 3.8.0. To specify it explicitly, set `dart_symbol_map_path: build/app/obfuscation.map.json` under `sentry:` in `pubspec.yaml`.
+
+## Verify a Release Build
+
+A successful build alone doesn't confirm that Sentry received the files. To check a release before you ship it, use a test device and a build with your production flags.
+
+1. Check the build and upload logs for skipped or failed uploads. In [Project Settings > Debug Files](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/debug-symbols/), confirm that the files match the build's <PlatformLink to="/data-management/debug-files/identifiers/">debug identifiers</PlatformLink>.
+2. Install that build on a test device and trigger a new error in a function you recognize. If you also want to verify R8 mappings, trigger an error in Java or Kotlin. A Dart exception alone won't exercise those mappings.
+3. Open the new event in Sentry. Check the exception type in the issue title and compare the app's function names, filenames, and line numbers with your source. Look for processing errors about missing debug files or mappings.
+4. Remove any temporary test code before shipping. Upload the files from the build you distribute.
+
+If the function names and line numbers are correct but you don't see the surrounding code, check the `upload_sources` option. On Android and iOS, Dart source context also requires `--split-debug-info`.
 
 ## Configuration Reference
 
