@@ -19,14 +19,16 @@ On Android and iOS, Dart exception frames are readable by default. A Flutter app
 | --- | --- | --- |
 | Dart with `--split-debug-info` | The `.symbols` files in the directory you passed to the flag | Dart function names, filenames, and line numbers |
 | Dart with [`--obfuscate`](https://docs.flutter.dev/deployment/obfuscate) on Android or iOS | The Dart obfuscation map in addition to the `.symbols` files | Original exception class names in issue titles |
-| Android with R8 or ProGuard | The release variant's `mapping.txt` | Java and Kotlin class names, methods, and source locations |
+| Android with R8 | The release variant's `mapping.txt`, uploaded automatically by the Dart plugin when it contains an R8 map ID | Java and Kotlin class names, methods, and source locations |
 | Android native libraries | Native debug symbols for each CPU architecture you ship | C and C++ frames |
 | iOS native code | Matching dSYM bundles from the app archive | Swift, Objective-C, and other native frames |
 | Flutter web compiled to JavaScript | Source maps generated with `flutter build web --release --source-maps` | Dart source locations in minified JavaScript stack traces |
 
 <Alert>
 
-**R8 runs independently of Dart obfuscation.** Even if you build without `--obfuscate`, check for `build/app/outputs/mapping/release/mapping.txt`. If you use flavors, look under the corresponding variant directory. A readable Dart exception doesn't tell you whether Sentry can resolve Java or Kotlin frames.
+**R8 runs independently of Dart obfuscation.** With `sentry_flutter` 10.8.0 or later and `sentry_dart_plugin` 3.7.0 or later, run `dart run sentry_dart_plugin` after the build to upload each variant's mapping, even if you don't use `--obfuscate`.
+
+If Java or Kotlin frames are still obfuscated, check `build/app/outputs/mapping/<variant>/mapping.txt` for `# pg_map_id`. Mappings without an R8 map ID, such as those from standalone ProGuard, require a matching UUID in the SDK and the plugin.
 
 </Alert>
 
