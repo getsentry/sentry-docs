@@ -52,7 +52,30 @@ The context array passed to Monolog methods becomes searchable attributes in the
 
 Use the breadcrumb handler when you want Monolog messages attached to future Sentry events for extra context.
 
-```php
+```php {tabTitle:SDK 5.x}
+<?php
+
+use Monolog\Level;
+use Monolog\Logger;
+
+// Set up the Sentry SDK, this can also be done elsewhere in your application
+\Sentry\init([
+    'dsn' => '___PUBLIC_DSN___',
+]);
+
+// Create a Monolog channel with a breadcrumb handler
+$log = new Logger('sentry');
+$log->pushHandler(new \Sentry\Monolog\BreadcrumbHandler(
+    level: Level::Info, // Messages with this level or higher will be attached to future Sentry events as breadcrumbs
+));
+
+$log->info('Starting checkout flow');
+$log->warning('API rate limit approaching', [
+    'endpoint' => '/api/users',
+]);
+```
+
+```php {tabTitle:SDK 4.x}
 <?php
 
 use Monolog\Level;

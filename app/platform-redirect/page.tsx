@@ -4,10 +4,15 @@ import {Alert} from 'sentry-docs/components/alert';
 import {DocPage} from 'sentry-docs/components/docPage';
 import {PlatformIcon} from 'sentry-docs/components/platformIcon';
 import {SmartLink} from 'sentry-docs/components/smartLink';
-import {extractPlatforms, getDocsRootNode, nodeForPath} from 'sentry-docs/docTree';
+import {extractPlatforms, getDocsRootNode} from 'sentry-docs/docTree';
 import {setServerContext} from 'sentry-docs/serverContext';
 
-import {landingPageFallbackGuide, platformUrlFor, sanitizeNext} from './utils';
+import {
+  findPlatformPage,
+  landingPageFallbackGuide,
+  platformUrlFor,
+  sanitizeNext,
+} from './utils';
 
 export const metadata: Metadata = {
   robots: 'noindex',
@@ -43,6 +48,8 @@ export default async function Page(props: {
   type PlatformOrGuide = {
     icon: string;
     key: string;
+    /** Where this platform has the page, which can differ from the requested path */
+    pathname: string;
     title: string;
     url: string;
     parentPlatform?: string;
@@ -53,11 +60,8 @@ export default async function Page(props: {
 
   for (const platformEntry of extractPlatforms(rootNode)) {
     // Check if the main platform path has the content
-    const mainPlatformNode = nodeForPath(rootNode, [
-      'platforms',
-      platformEntry.key,
-      ...pathname.split('/').filter(Boolean),
-    ]);
+    const mainPlatformPage = findPlatformPage(rootNode, [platformEntry.key], pathname);
+    const mainPlatformNode = mainPlatformPage?.node;
 
     // Extract title and description from the first valid node we find
     if (mainPlatformNode && title === defaultTitle && pathname.length > 0) {
@@ -66,19 +70,20 @@ export default async function Page(props: {
     }
 
     // Check which guides have the content
-    const supportedGuides: typeof platformEntry.guides = [];
+    const supportedGuides: Array<
+      (typeof platformEntry.guides)[number] & {pathname: string}
+    > = [];
     if (platformEntry.guides) {
       for (const guide of platformEntry.guides) {
-        const guideNode = nodeForPath(rootNode, [
-          'platforms',
-          platformEntry.key,
-          'guides',
-          guide.name,
-          ...pathname.split('/').filter(Boolean),
-        ]);
+        const guidePage = findPlatformPage(
+          rootNode,
+          [platformEntry.key, 'guides', guide.name],
+          pathname
+        );
 
-        if (guideNode) {
-          supportedGuides.push(guide);
+        if (guidePage) {
+          const guideNode = guidePage.node;
+          supportedGuides.push({...guide, pathname: guidePage.pathname});
 
           // Extract title and description if we haven't yet
           if (title === defaultTitle && pathname.length > 0) {
@@ -101,9 +106,10 @@ export default async function Page(props: {
     // Include platform if main path exists OR if any guides exist
     if (mainPlatformNode || filteredGuides.length > 0) {
       // Add the main platform entry only if it has content
-      if (mainPlatformNode) {
+      if (mainPlatformPage) {
         platformOrGuideList.push({
           key: platformEntry.key,
+          pathname: mainPlatformPage.pathname,
           title: platformEntry.title ?? platformEntry.key ?? '',
           url: platformEntry.url ?? '',
           icon: platformEntry.icon ?? platformEntry.key,
@@ -115,6 +121,7 @@ export default async function Page(props: {
       for (const guide of filteredGuides) {
         platformOrGuideList.push({
           key: `${platformEntry.key}.${guide.name}`,
+          pathname: guide.pathname,
           title: guide.title ?? guide.name ?? '',
           url: guide.url ?? '', // Always use the guide-specific URL
           icon: `${platformEntry.key}-${guide.name}`,
@@ -148,7 +155,12 @@ export default async function Page(props: {
       platformOrGuideList.find(p => p.key === requestedKey) ??
       platformOrGuideList.find(p => p.key === fallbackKey);
     if (validPlatform) {
-      return redirect(platformUrlFor(validPlatform.url, sanitized));
+      return redirect(
+        platformUrlFor(validPlatform.url, {
+          ...sanitized,
+          pathname: validPlatform.pathname,
+        })
+      );
     }
   }
 
@@ -170,7 +182,7 @@ export default async function Page(props: {
       <ul>
         {platformOrGuideList.map(p => (
           <li key={p.key} style={{marginLeft: p.shouldBeNested ? '20px' : '0'}}>
-            <SmartLink to={platformUrlFor(p.url, sanitized)}>
+            <SmartLink to={platformUrlFor(p.url, {...sanitized, pathname: p.pathname})}>
               <PlatformIcon
                 size={16}
                 platform={p.icon}

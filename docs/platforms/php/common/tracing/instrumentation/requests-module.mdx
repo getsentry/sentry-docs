@@ -30,7 +30,36 @@ $response = $client->get('https://example.com/');
 
 Here is an example of an instrumenting a HTTP request:
 
-```php
+```php {tabTitle:SDK 5.x}
+$parentSpan = \Sentry\SentrySdk::getIsolationScope()->getSpan();
+
+if ($parentSpan !== null) {
+    $context = \Sentry\Tracing\SpanContext::make()
+        ->setOp('http.client');
+    $span = $parentSpan->startChild($context);
+
+    // Set the span we just started as the current span
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($span);
+    
+    $client = new \Cake\Http\Client();
+    $response = $client->get('https://example.com/');
+    
+    $span
+        ->setDescription('GET https://example.com/')
+        ->setStatus(\Sentry\Tracing\SpanStatus::createFromHttpStatusCode($response->getStatusCode()))
+        ->setData([
+            'http.request.method' => 'GET',
+            'http.response.body.size' => $response->getBody()->getSize(),
+            'http.response.status_code' => $response->getStatusCode(),
+        ])
+        ->finish();
+
+    // Restore the span back to the parent span
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($parentSpan);
+}
+```
+
+```php {tabTitle:SDK 4.x}
 $parentSpan = \Sentry\SentrySdk::getCurrentHub()->getSpan();
 
 if ($parentSpan !== null) {

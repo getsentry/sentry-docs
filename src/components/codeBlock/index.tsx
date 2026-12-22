@@ -157,7 +157,7 @@ export function CodeBlock({filename, language, children, externalLink}: CodeBloc
             target="_blank"
             rel="noopener noreferrer"
             className={styles.copy}
-            title="View Github Source"
+            title="View GitHub Source"
             aria-label="View GitHub source"
           >
             <ExternalLink size={16} aria-hidden />
