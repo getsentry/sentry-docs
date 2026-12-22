@@ -45,8 +45,9 @@ Most of these share the trace ID, so an error, its spans, logs, and replay link 
 
 1. **Confirm the platform.** Find the SDK and framework from the project's files and the existing Sentry setup, and tell the user what you found. Use the [platform list](/platforms/) to find the most specific framework guide.
 2. **Fetch the platform's docs page** as Markdown by adding `.md` to its path, for example `https://docs.sentry.io/platforms/javascript/guides/nextjs.md`.
-3. **Look at what's already there:** the Sentry SDK version, its `init` and options, and any OpenTelemetry or framework instrumentation. A feature may need a newer SDK; the feature's page says which version.
-4. **For AI agent monitoring,** decide who owns the AI spans first. If the project uses an agent framework with its own Sentry guide (Eve, Flue, Mastra, Pi Durable), follow that guide. Otherwise use one route per runtime: the Sentry SDK's integration for the AI library, or a framework exporter, or OTLP, never more than one.
+3. **Look at what's already there:** the Sentry SDK version, its `init` and options, any OpenTelemetry or framework instrumentation, and the project's dependency manifests. A feature may need a newer SDK; the feature's page says which version.
+4. **For tracing, match integrations to dependencies.** Check the platform's tracing instrumentation and integration indexes for libraries the application uses. Auto-installed dependencies may still require runtime configuration. Use one instrumentation path per library to avoid duplicate spans.
+5. **For AI agent monitoring,** decide who owns the AI spans first. If the project uses an agent framework with its own Sentry guide (Eve, Flue, Mastra, Pi Durable), follow that guide. Otherwise use one route per runtime: the Sentry SDK's integration for the AI library, or a framework exporter, or OTLP, never more than one.
 
 ## Step 3: Add the Feature
 
@@ -54,7 +55,7 @@ Each feature's page sits under the platform's path, and the platform page links 
 
 Follow the feature's page and add its code to the existing setup. Notes per feature:
 
-- **Tracing and profiling:** sample every trace locally so you can verify, and start low in production (`0.1` is common) unless the project has a rate. Keep span names low-cardinality, such as `GET /users/:id`, with values in attributes. Tell the user which rates you chose.
+- **Tracing and profiling:** sample every trace locally so you can verify, and start low in production (`0.1` is common) unless the project has a rate. Configure integrations for important HTTP, database, queue, cache, scheduled job, and other dependencies. Follow each integration's **Configure** and **Verify** sections; installing its package alone may not activate it. Keep span names low-cardinality, such as `GET /users/:id`, with values in attributes. Tell the user which rates you chose.
 - **Session Replay:** keep the session sample rate low and the on-error rate high, and leave the docs' privacy masking on unless the user asks otherwise.
 - **Cron monitoring:** add check-ins around each scheduled job, using the page's monitor configuration so Sentry knows the schedule.
 - **Uptime monitoring:** there's no SDK code. Confirm the production URL with the user, check that it answers, then create the monitor. The Sentry CLI has no uptime command yet, so use the Sentry MCP server's `create_uptime_monitor` if it's connected. Otherwise, the user creates it in Sentry under **Monitors**; see [Uptime Monitoring](/product/monitors-and-alerts/monitors/uptime-monitoring/).
@@ -64,7 +65,7 @@ Follow the feature's page and add its code to the existing setup. Notes per feat
 
 Run the real application the way it normally starts, and exercise the code path that produces the new data, not a standalone script that bypasses the app's `init`:
 
-- **Tracing:** load a page or call an endpoint.
+- **Tracing:** load a page or call an endpoint, exercise each configured integration, and confirm the expected root and child spans arrived.
 - **Logs:** cause the app to log at a level the setup sends.
 - **Metrics:** run the code that records the metric.
 - **Cron monitoring:** run the job so its check-in fires.
