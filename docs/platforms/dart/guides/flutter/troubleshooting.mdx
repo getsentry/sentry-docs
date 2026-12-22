@@ -342,6 +342,32 @@ Now you should be able to see **two** instances of the same application side by 
 
 <Include name="troubleshooting/flutter/enable_multi_view.mdx" />
 
+## Using Sentry in a Flutter Add-to-App Project
+
+If you embed a Flutter module in an existing Android or iOS app ([add-to-app](https://docs.flutter.dev/add-to-app)), the host app usually sets up the native Sentry SDK already. By default, `SentryFlutter.init` initializes the native SDK again with the options from Flutter, replacing the host app's configuration.
+
+To keep the host app's configuration:
+
+1. Initialize the native SDK in the host app before the Flutter engine starts, as described in the [Android](/platforms/android/manual-setup/#configuration-via-sentryoptions) and [iOS](/platforms/apple/guides/ios/manual-setup/) manual setup guides. Otherwise, events from Flutter might not be captured.
+2. Set [autoInitializeNativeSdk](/platforms/dart/guides/flutter/configuration/options/#autoInitializeNativeSdk) to `false` in the Flutter module:
+
+```dart {3}
+await SentryFlutter.init((options) {
+  options.dsn = '___PUBLIC_DSN___';
+  options.autoInitializeNativeSdk = false;
+}, appRunner: () => runApp(SentryWidget(child: const MyApp())));
+```
+
+Flutter still sends its events through the native SDK and keeps scope data, such as the user, tags, and breadcrumbs, in sync with it.
+
+### Limitations
+
+Some features rely on Flutter initializing the native SDK. When the host app initializes it instead:
+
+- **Session Replay doesn't work.** The Flutter SDK only sets up its replay recorder when it initializes the native SDK itself. Follow [this GitHub issue](https://github.com/getsentry/sentry-dart/issues/3725) for updates.
+- **Options from `SentryFlutter.init` don't reach the native SDK**, for example `release`, `environment`, `dist`, and `sampleRate`. Set them in the host app's native setup too, using the same values, so native and Flutter events match.
+- **Profiling on iOS and macOS** must be configured in the native SDK, not in `options.profiling`.
+
 ## Which Native SDK Versions Are Bundled With Each Flutter SDK Release?
 
 You can find a complete list of bundled Android, Cocoa, JavaScript, and Native SDK versions for each Flutter SDK release in the [sdk-versions.md](https://github.com/getsentry/sentry-dart/blob/main/docs/sdk-versions.md) file on GitHub.
