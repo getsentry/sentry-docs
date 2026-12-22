@@ -12,21 +12,20 @@ Sentry Logs let you send structured log data from your Next.js application. Unli
 
 ## Setup
 
-### Enable Logging
+### Console
 
-Logs are enabled by default across all three runtime files. Initialize the SDK as usual, then use `Sentry.logger` to send logs.
-
-Logs work across all Next.js runtimes:
-
-- **Client** — Browser-side logging
-- **Server** — Node.js server-side logging
-- **Edge** — Edge runtime logging
+To send the logs your app already writes with `console`, add `consoleLoggingIntegration` in each runtime you want logs from:
 
 ```typescript {tabTitle:Client} {mdExpandTabs} {filename:instrumentation-client.ts}
 import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "info", "warn", "error"],
+    }),
+  ],
 });
 ```
 
@@ -35,6 +34,11 @@ import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "info", "warn", "error"],
+    }),
+  ],
 });
 ```
 
@@ -43,8 +47,25 @@ import * as Sentry from "@sentry/nextjs";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "info", "warn", "error"],
+    }),
+  ],
 });
 ```
+
+Use `levels` to choose which calls are sent. Multiple arguments are parsed as searchable attributes:
+
+```typescript
+console.log("User action:", userId, success);
+// -> message.parameter.0: userId
+// -> message.parameter.1: success
+```
+
+The console integration only captures `console` calls. If your app uses Pino, Consola, or Winston, add its [integration](#integrations) instead.
+
+If you only want to send logs with `Sentry.logger`, you don't need an integration. See [Send Logs](#send-logs).
 
 ## Send Logs
 
@@ -127,28 +148,6 @@ Sentry.withScope((scope) => {
 <PlatformContent includePath="logs/best-practices" />
 
 ## Integrations
-
-### Console
-
-Capture `console.log`, `console.warn`, and `console.error` calls as structured logs.
-
-The integration parses multiple arguments as searchable attributes.
-
-```typescript
-Sentry.init({
-  dsn: "___PUBLIC_DSN___",
-  integrations: [
-    Sentry.consoleLoggingIntegration({
-      levels: ["log", "warn", "error"],
-    }),
-  ],
-});
-
-// Arguments become searchable attributes
-console.log("User action:", userId, success);
-// -> message.parameter.0: userId
-// -> message.parameter.1: success
-```
 
 ### Pino
 

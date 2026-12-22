@@ -3,9 +3,9 @@
 # Label a PR `ai-evals:<mark>` to run the tests with that pytest mark on each target (a
 # harness with a model) that repo's plan-evals action lists, or `ai-evals:<mark>:<models>`
 # to run them on the targets whose `<harness>:<model>` contains `<models>`, and a last
-# `:x<count>` runs each test that many times, e.g. `ai-evals:llms_txt:sonnet-5.5:x3` for
-# three runs on Sonnet 5.5 of the test that starts from llms.txt with no Sentry skills or
-# MCP, only the docs. The labels are in .github/labels.yml, since sync-labels.yml deletes
+# `:x<count>` runs each test that many times, e.g. `ai-evals:llms_txt:sonnet:x3` for
+# three runs on Sonnet of each test that starts from llms.txt.
+# The labels are in .github/labels.yml, since sync-labels.yml deletes
 # any label that isn't. Each label runs with two sets of docs and the same skills, from
 # sentry-for-ai's `main`: the head reads docs.sentry.io from the PR's Vercel preview and
 # the base from the production deploy of the PR's merge base. The plan job creates one run
@@ -257,6 +257,7 @@ jobs:
           run-id: ${{ matrix.job.run-id || fromJSON(needs.plan.outputs.eval-runs)[format('{0}-{1}', matrix.job.label, matrix.job.revision)].id }}
           openrouter-api-key: ${{ secrets.AI_EVALS_OPENROUTER_API_KEY }}
           evals-api-key: ${{ secrets.SENTRY_EVALS_API_KEY }}
+          sentry-dsn: ${{ secrets.EVAL_SENTRY_DSN }}
 
   # Skipped when a new push cancelled the eval jobs, since that push's run posts instead.
   report:

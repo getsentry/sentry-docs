@@ -31,7 +31,7 @@ Sentry Python SDK `3.0` requires self-hosted Sentry `26.4.2` or higher, since th
 A number of options were removed, either because they're no longer needed or because they've been promoted out of `_experiments`:
 
 - `enable_tracing` was removed. Set `traces_sample_rate` instead.
-- `enable_logs` was removed. Sentry logs now work without any extra configuration.
+- `enable_logs` was removed. `sentry_sdk.logger` now works without any extra configuration. If you used `enable_logs` to send logs from the `logging` module or Loguru, add the integration instead (see [Logging and Loguru](#logging-and-loguru)).
 - `enable_metrics` was removed.
 - Experimental options that have stable counterparts (`before_send_log`, `before_send_metric`, `before_send_span`, `ignore_spans`, `data_collection`) can no longer be set via `_experiments`. Use the top-level options instead.
 - `propagate_traces` was removed. Use `trace_propagation_targets` to control which outgoing requests get trace headers.
@@ -44,6 +44,7 @@ A number of options were removed, either because they're no longer needed or bec
 
 ```python diff
 import sentry_sdk
++from sentry_sdk.integrations.logging import LoggingIntegration
 
 sentry_sdk.init(
     dsn="___PUBLIC_DSN___",
@@ -52,8 +53,9 @@ sentry_sdk.init(
 -   enable_tracing=True,
 +   traces_sample_rate=1.0,
 
-    # Remove enable_logs
+    # Replace enable_logs to keep sending logs from the logging module
 -   enable_logs=True,
++   integrations=[LoggingIntegration()],
 
     # Replace include_local_variables and include_source_context
 -   include_local_variables=False,
@@ -81,7 +83,7 @@ The `data_collection` defaults are more permissive than `send_default_pii=False`
 
 </Alert>
 
-If you were using `send_default_pii=True`, you can simply remove it. The new defaults collect a comparable amount of data.
+If you were using `send_default_pii=True`, you can simply remove it. The new defaults collect a comparable amount of data. One difference: the SDK now attaches SQL query parameter values to query breadcrumbs. Set `database_query_data` to `False` to turn that off.
 
 ```python diff
 sentry_sdk.init(
@@ -166,6 +168,14 @@ If you only use automatic instrumentation from integrations and configure tracin
 ### Span Operations
 
 Many integrations now emit a smaller, framework-neutral set of span operations. For example, Redis emits `db.query` instead of `db.redis`, middleware spans use `middleware` instead of `middleware.django` or `middleware.starlette`, and task queue integrations (Celery, RQ, ARQ, and others) emit `queue.publish` and `queue.process` instead of framework-specific ops like `queue.task.celery`.
+
+For AWS API calls made with boto3, update filters from `http.client` to `rpc`. SQS and SNS messaging calls use the ops in the table below.
+
+| AWS API call                                                            | Span op         |
+| ----------------------------------------------------------------------- | --------------- |
+| SQS `SendMessage`, `SendMessageBatch` and SNS `Publish`, `PublishBatch` | `queue.publish` |
+| SQS `ReceiveMessage`                                                    | `queue.receive` |
+| SQS `DeleteMessage`, `DeleteMessageBatch`                               | `queue.settle`  |
 
 If you have alerts, dashboards, or queries that filter on specific span ops, check the [detailed migration guide](https://github.com/getsentry/sentry-python/blob/master/MIGRATION_GUIDE.md#span-operation-consolidation) for the complete list of renamed ops.
 

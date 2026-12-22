@@ -51,8 +51,8 @@ logger.Out = os.Stderr
 // Get the Sentry client from the current hub
 hub := sentry.CurrentHub()
 client := hub.Client()
-if client == nil {
-    log.Fatalf("Sentry client is nil")
+if !client.IsEnabled() {
+    log.Fatalf("Sentry client is not enabled")
 }
 
 // Send selected log levels as structured logs.
@@ -111,13 +111,13 @@ if err := sentry.Init(sentry.ClientOptions{
 }
 hub := sentry.CurrentHub()
 client := hub.Client()
-if client != nil {
+if client.IsEnabled() {
     logHook := sentrylogrus.NewLogHookFromClient(
         []logrus.Level{logrus.InfoLevel, logrus.WarnLevel},
         client,
     )
 } else {
-    log.Fatalf("Sentrylogrus initialization failed: nil client")
+    log.Fatalf("Sentrylogrus initialization failed: Sentry client is not enabled")
 }
 ```
 

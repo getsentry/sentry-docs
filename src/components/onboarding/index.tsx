@@ -88,7 +88,7 @@ const optionDetails: Record<
     ),
   },
   'user-feedback': {
-    name: 'User Feedback',
+    name: 'Feedback',
     description: (
       <span>
         Collect user feedback from anywhere in your application with an embeddable widget

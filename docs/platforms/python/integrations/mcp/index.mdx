@@ -11,7 +11,7 @@ The support for **MCP (Model Context Protocol) Python SDK** is in its beta phase
 
 This integration connects Sentry with the [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), enabling monitoring and error tracking for MCP servers built with Python.
 
-The integration supports both the high-level FastMCP API and the low-level `mcp.server.lowlevel.Server` API, automatically instrumenting tools, prompts, and resources.
+The integration supports both the high-level `MCPServer` API (called `FastMCP` in MCP SDK versions prior to `2.0`) and the low-level `mcp.server.lowlevel.Server` API, automatically instrumenting tools, prompts, and resources.
 
 Once you've installed this SDK, you can use Sentry to monitor your MCP server's operations, track tool executions, and capture errors that occur during request handling.
 
@@ -61,15 +61,15 @@ sentry_sdk.init(
 
 Verify that the integration works by running an MCP server with tool handlers. The resulting data should show up in your Sentry dashboard.
 
-### Using FastMCP (High-Level API)
+### Using MCPServer (High-Level API)
 
-FastMCP provides a simplified decorator-based API for building MCP servers:
+`MCPServer` provides a simplified decorator-based API for building MCP servers. In MCP SDK versions prior to `2.0`, import `FastMCP` from `mcp.server.fastmcp` instead:
 
 ```python
 import sentry_sdk
 from sentry_sdk.integrations.mcp import MCPIntegration
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server import MCPServer
 
 # Initialize Sentry
 sentry_sdk.init(
@@ -85,7 +85,7 @@ sentry_sdk.init(
 )
 
 # Create the MCP server
-mcp = FastMCP("Example MCP Server")
+mcp = MCPServer("Example MCP Server")
 
 # Define a tool
 @mcp.tool()
@@ -116,18 +116,23 @@ mcp.run()
 
 ### Using the Low-Level API
 
-For more control over server behavior, use the low-level API:
+For more control over server behavior, use the low-level API. This example uses the MCP SDK `2.x` API, where handlers are passed to the `Server` constructor. MCP SDK versions prior to `2.0` register handlers with decorators such as `@server.list_tools()` instead:
 
 ```python
 import asyncio
-from typing import Any
 
 import sentry_sdk
 from sentry_sdk.integrations.mcp import MCPIntegration
 
-from mcp.server.lowlevel import Server
-from mcp.server import stdio
-from mcp.types import Tool, TextContent, GetPromptResult, PromptMessage
+from mcp.server import Server, ServerRequestContext, stdio
+from mcp.types import (
+    CallToolRequestParams,
+    CallToolResult,
+    ListToolsResult,
+    PaginatedRequestParams,
+    TextContent,
+    Tool,
+)
 
 # Initialize Sentry
 sentry_sdk.init(
@@ -142,37 +147,49 @@ sentry_sdk.init(
     ],
 )
 
-# Create the low-level MCP server
-server = Server("example-lowlevel-server")
-
 # List available tools
-@server.list_tools()
-async def list_tools() -> list[Tool]:
-    return [
-        Tool(
-            name="calculate_sum",
-            description="Add two numbers together",
-            inputSchema={
-                "type": "object",
-                "properties": {
-                    "a": {"type": "number", "description": "First number"},
-                    "b": {"type": "number", "description": "Second number"},
+async def list_tools(
+    ctx: ServerRequestContext, params: PaginatedRequestParams | None
+) -> ListToolsResult:
+    return ListToolsResult(
+        tools=[
+            Tool(
+                name="calculate_sum",
+                description="Add two numbers together",
+                input_schema={
+                    "type": "object",
+                    "properties": {
+                        "a": {"type": "number", "description": "First number"},
+                        "b": {"type": "number", "description": "Second number"},
+                    },
+                    "required": ["a", "b"],
                 },
-                "required": ["a", "b"],
-            },
-        ),
-    ]
+            ),
+        ]
+    )
 
 # Handle tool execution
-@server.call_tool()
-async def call_tool(name: str, arguments: dict[str, Any]) -> list[TextContent]:
-    if name == "calculate_sum":
-        a = arguments.get("a", 0)
-        b = arguments.get("b", 0)
-        result = a + b
-        return [TextContent(type="text", text=f"The sum is {result}")]
-    
-    return [TextContent(type="text", text=f"Unknown tool: {name}")]
+async def call_tool(
+    ctx: ServerRequestContext, params: CallToolRequestParams
+) -> CallToolResult:
+    arguments = params.arguments or {}
+    if params.name == "calculate_sum":
+        result = arguments.get("a", 0) + arguments.get("b", 0)
+        return CallToolResult(
+            content=[TextContent(type="text", text=f"The sum is {result}")]
+        )
+
+    return CallToolResult(
+        content=[TextContent(type="text", text=f"Unknown tool: {params.name}")],
+        is_error=True,
+    )
+
+# Create the low-level MCP server
+server = Server(
+    "example-lowlevel-server",
+    on_list_tools=list_tools,
+    on_call_tool=call_tool,
+)
 
 async def main():
     async with stdio.stdio_server() as (read_stream, write_stream):

@@ -1,6 +1,16 @@
-The `configureScope` helper will setup the scope for all events being captured by the Sentry SDK.
+The `configureIsolationScope` helper (`configureScope` in SDK 4.x) will setup the scope for all events being captured by the Sentry SDK.
 
-```php
+```php {tabTitle:SDK 5.x}
+\Sentry\configureIsolationScope(function (\Sentry\State\IsolationScope $scope): void {
+    $scope->setContext('character', [
+        'name' => 'Mighty Fighter',
+        'age' => 19,
+        'attack_type' => 'melee'
+    ]);
+});
+```
+
+```php {tabTitle:SDK 4.x}
 \Sentry\configureScope(function (\Sentry\State\Scope $scope): void {
     $scope->setContext('character', [
         'name' => 'Mighty Fighter',
@@ -10,9 +20,22 @@ The `configureScope` helper will setup the scope for all events being captured b
 });
 ```
 
-If you need to modify the scope for a single event, you can use the `withScope` helper instead, which does not keep the scope changes made.
+If you need to modify the scope for a single event, you can use the `withIsolationScope` helper (`withScope` in SDK 4.x) instead, which does not keep the scope changes made.
 
-```php
+```php {tabTitle:SDK 5.x}
+\Sentry\withIsolationScope(function (\Sentry\State\IsolationScope $scope) use ($e): void {
+    $scope->setContext('character', [
+        'name' => 'Mighty Fighter',
+        'age' => 19,
+        'attack_type' => 'melee'
+    ]);
+
+    \Sentry\captureMessage('The fighter is out of energy!');
+    // or: \Sentry\captureException($e);
+});
+```
+
+```php {tabTitle:SDK 4.x}
 \Sentry\withScope(function (\Sentry\State\Scope $scope) use ($e): void {
     $scope->setContext('character', [
         'name' => 'Mighty Fighter',

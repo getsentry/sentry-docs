@@ -499,7 +499,7 @@ Learn more about fixing these caching issues in the <PlatformLink to="/sourcemap
     ```js {filename:next.config.js}
       module.exports = withSentryConfig(module.exports, {
         sourcemaps: {
-          disable: true,
+          injectDebugIds: false,
         },
       }
     ```
@@ -648,6 +648,21 @@ Learn more about fixing these caching issues in the <PlatformLink to="/sourcemap
     ```
 
     If you do need `external`, list only packages you don't need traced, and keep your database clients, AI SDKs and instrumented frameworks off the list.
+
+  </Expandable>
+
+  <Expandable permalink title="`bun run` logs `No diagnostics-channel injection detected`">
+    The SDK prints this warning when your app runs without a build and nothing instruments your dependencies, so database clients, AI SDKs and instrumented frameworks record no spans.
+
+    Sentry instruments packages at runtime only on Bun `1.5.0` or later, with SDK version `11.15.0` or later. Check your Bun version with `bun --version`, and upgrade with `bun upgrade`. On earlier versions, build your app with `sentryBunPlugin` from `@sentry/bun/plugin`.
+
+    If the warning is gone but spans are still missing, your dependencies loaded before `Sentry.init()` ran. Preload your instrument file, or `@sentry/bun/import` if you call `Sentry.init()` inside your app:
+
+    ```bash
+    bun --preload ./instrument.js app.js
+    ```
+
+    The warning also shows up when you set `enableRuntimeChannelInjection: false` and don't build with the plugin.
 
   </Expandable>
 

@@ -21,11 +21,15 @@ To import and initialize Sentry, create a file named `instrument.(js|mjs)` in th
 
 The snippet also turns on:
 - Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
-- Profiling: via <PlatformLink to="/configuration/options/#profileSessionSampleRate">`profileSessionSampleRate`</PlatformLink> and `nodeProfilingIntegration()`
+- Profiling: via <PlatformLink to="/configuration/options/#profileSessionSampleRate">`profileSessionSampleRate`</PlatformLink>, <PlatformLink to="/configuration/options/#profileLifecycle">`profileLifecycle`</PlatformLink>, and `nodeProfilingIntegration()`
 
 <PlatformContent includePath="getting-started-config" switchable />
 
-Then, use the [--import](https://nodejs.org/api/cli.html#--importmodule) command line option and point it to your `instrument.(js|mjs)` file to load the module before the application starts:
+How you load Sentry depends on how you build your server.
+
+**If you bundle server dependencies**, use the <PlatformLink to="/install/bundler/">Sentry bundler plugin</PlatformLink> to instrument them at build time. For Vite, add `sentryVitePlugin()` from `@sentry/node/vite` to your server build. Import your instrument file first in the server entry point, then build and run the bundle without `--import`.
+
+**If Node.js loads your dependencies at runtime**, use [`--import`](https://nodejs.org/api/cli.html#--importmodule) to load your instrument file before the application starts. This also applies if you only bundle your frontend.
 
 ```bash {tabTitle:CommonJS}
 node --import ./instrument.js app.js
@@ -34,8 +38,6 @@ node --import ./instrument.js app.js
 ```bash {tabTitle:ESM}
 node --import ./instrument.mjs app.mjs
 ```
-
-If you are using a bundler like vite, you can also <PlatformLink to="/install/bundler/">follow the bundler setup docs</PlatformLink> instead.
 
 <PlatformContent includePath="getting-started-capture-errors" switchable />
 

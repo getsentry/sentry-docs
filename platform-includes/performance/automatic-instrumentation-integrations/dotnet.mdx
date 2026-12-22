@@ -85,3 +85,9 @@ The parameters for this span are:
 - Description: The query to be executed.
 
 - `db.operation_id`: The Operation ID from the connection.
+
+<Alert>
+
+SqlClient doesn't emit diagnostic events from `SqlDataReader`. When SQL Server reports an error only while the results are being read, as it can for a statement with an `OUTPUT` clause or one that follows a statement that returns rows, SqlClient has already reported the command as successful and the error is thrown later, from `Read` or `NextResult`. The `db.query` span for that command then finishes with an `ok` status. The exception itself is still captured as usual. Starting with version 7, Entity Framework Core saves changes to SQL Server with `OUTPUT` clauses by default, so `SaveChanges` errors such as constraint violations also leave the span `ok`. See [dotnet/SqlClient#1839](https://github.com/dotnet/SqlClient/issues/1839).
+
+</Alert>

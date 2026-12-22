@@ -16,6 +16,29 @@ To capture transactions and spans customized to your organization's needs, you m
 
 <PlatformContent includePath="performance/add-spans-example" />
 
+## Span Status
+
+Use `SetStatus` on a transaction or a span to record whether the operation succeeded or failed:
+
+- `ESentrySpanStatus::Ok` means the operation completed successfully.
+- `ESentrySpanStatus::Error` means the operation failed.
+
+```cpp
+USentrySpan* processSpan = transaction->StartChildSpan(
+    TEXT("process"),
+    TEXT("processing shopping cart")
+);
+
+const bool bProcessed = process_shopping_cart();
+
+processSpan->SetStatus(bProcessed ? ESentrySpanStatus::Ok : ESentrySpanStatus::Error);
+processSpan->Finish();
+
+transaction->SetStatus(bProcessed ? ESentrySpanStatus::Ok : ESentrySpanStatus::Error);
+transaction->Finish();
+```
+
+Set the status before you finish the transaction or span. A transaction or span without an explicit status is treated as successful. Transactions with the `Error` status count toward the failure rate in Sentry.
 ## Custom Timestamps
 
 Sometimes the work you want to measure has already happened, or its timing was recorded somewhere the SDK can't observe directly (for example, during a loading phase before tracing was started). For these cases, use the explicitly timed variants of the tracing functions:
