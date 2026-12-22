@@ -1,6 +1,6 @@
 'use client';
 
-import {useEffect, useState} from 'react';
+import {Fragment, useEffect, useState} from 'react';
 import {isNotNil} from 'sentry-docs/utils';
 
 import styles from './style.module.scss';
@@ -194,8 +194,14 @@ export function SidebarTableOfContents() {
 
   return (
     <div className={styles['doc-toc']}>
-      {!!tocItems.length && <h2 className={styles['doc-toc-title']}>On this page</h2>}
-      <ul className={styles['section-nav']}>{recursiveRender(buildTocTree(tocItems))}</ul>
+      {tocItems.length > 0 && (
+        <Fragment>
+          <h2 className={styles['doc-toc-title']}>On this page</h2>
+          <ul className={styles['section-nav']}>
+            {recursiveRender(buildTocTree(tocItems))}
+          </ul>
+        </Fragment>
+      )}
     </div>
   );
 }
