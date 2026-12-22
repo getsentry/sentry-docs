@@ -40,7 +40,7 @@ Keep CocoaPods if other plugins still require it. Flutter can use both dependenc
 
 ## Configure
 
-Initialize **Error Monitoring** with `Sentry.init()` and run your application in its `appRunner` callback to capture uncaught exceptions and unhandled asynchronous errors. **Logs** and **Application Metrics** are enabled by default in SDK v10, and you'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
+Initialize **Error Monitoring** with `SentryFlutter.init()` and run your application in its `appRunner` callback to capture uncaught exceptions and unhandled asynchronous errors. **Logs** and **Application Metrics** are enabled by default in SDK v10, and you'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
 This guide also enables **Tracing** and **Session Replay**.
 
 <Include name="quick-start-features-expandable" />
@@ -155,6 +155,17 @@ Now, head over to your project on [Sentry.io](https://sentry.io) to view the col
 
 <Include name="quick-start-locate-data-expandable" />
 
+Once you see the test exception in Sentry, remove it from your app.
+
+## Prepare for Production
+
+The test exception confirms that Sentry receives errors from your debug build. Release builds can rename functions or move debug information out of the app, so Sentry may need additional files to show where a crash happened.
+
+1. <PlatformLink to="/debug-symbols/dart-plugin/">Install and configure the Sentry Dart Plugin</PlatformLink> in your Flutter project.
+2. Check <PlatformLink to="/debug-symbols/#when-to-upload-debug-symbols">which files your release build generates</PlatformLink>. On Android, check for R8 or ProGuard mappings even if you don't use Dart's `--obfuscate` flag.
+3. Store `SENTRY_AUTH_TOKEN` as a secret in your CI environment. Pass it to each step that uploads files, including the Android build step if Gradle uploads your mappings.
+4. Run `dart run sentry_dart_plugin` from the project root after each release build, while the build outputs are still available.
+
 ## Next Steps
 
 At this point, you should have integrated Sentry into your Flutter application and should already be sending data to your Sentry project.
@@ -163,7 +174,6 @@ Now's a good time to customize your setup and look into more advanced topics.
 Our next recommended steps for you are:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- Add readable <PlatformLink to="/debug-symbols/#when-to-upload-debug-symbols">stack traces</PlatformLink> to errors
 - Add <PlatformLink to="/tracing/instrumentation/">performance instrumentation to your app</PlatformLink>
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">
