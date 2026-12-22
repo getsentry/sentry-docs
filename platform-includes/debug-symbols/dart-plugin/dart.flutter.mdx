@@ -19,7 +19,7 @@ The plugin needs a Sentry auth token to upload files. Set it with the `SENTRY_AU
 export SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
 ```
 
-In CI, store the token as a secret and pass it to each step that uploads files. See [Upload Debug Files in GitHub Actions](#upload-debug-files-in-github-actions).
+In CI, store the token as a secret and pass it to the Dart plugin's upload step. See [Upload Debug Files in GitHub Actions](#upload-debug-files-in-github-actions).
 
 ### Configure the Plugin
 
@@ -106,41 +106,11 @@ When the same value is set in multiple places, the highest priority wins in this
 
 For the full list of configuration options, see the [Configuration Reference](#configuration-reference) section.
 
-## Configure the Android Gradle Plugin
+## Android ProGuard and R8 Mappings
 
-This step is only required if R8 or ProGuard is enabled for your Android build. Without it, JVM stack traces are already readable and no mapping file upload is required.
+With `sentry_dart_plugin` 3.7.0 or later and `sentry_flutter` 10.8.0 or later, [run the Dart plugin](#running-the-plugin) after your Android release build. It automatically uploads each variant's `mapping.txt` file. The SDK and the plugin use the R8 map ID to match Java and Kotlin stack traces to the right mapping.
 
-<Expandable title="Using R8 or ProGuard? Configure the Sentry Android Gradle Plugin">
-
-For Android, the Sentry Android Gradle Plugin uploads the files needed to symbolicate JVM frames. It runs automatically during your Android build, so configure it before building your app.
-
-After installing the [Sentry Android Gradle Plugin](/platforms/android/configuration/gradle/), configure it in your `app/build.gradle.kts` file:
-
-```kotlin {filename: app/build.gradle.kts}
-sentry {
-    // Disable auto-installation of the Sentry Android SDK since it's already installed by the Sentry Flutter SDK
-    autoInstallation {
-        enabled.set(false)
-    }
-
-    // The slug of the Sentry organization to use for uploading ProGuard mappings.
-    org.set("___ORG_SLUG___")
-
-    // The slug of the Sentry project to use for uploading ProGuard mappings.
-    projectName.set("___PROJECT_SLUG___")
-
-    // The authentication token to use for uploading ProGuard mappings.
-    // WARNING: Do not expose this token in your build.gradle files, but rather set an environment
-    // variable and read it into this property.
-    authToken.set(System.getenv("SENTRY_AUTH_TOKEN"))
-}
-```
-
-ProGuard mapping upload is enabled automatically by the Sentry Android Gradle Plugin.
-Alternatively, you can use the [Sentry CLI](https://cli.sentry.dev/commands/proguard/#sentry-proguard-upload-path) to manually upload ProGuard mapping files.
-For more information, see the [Android Gradle Plugin guide](/platforms/android/configuration/gradle/).
-
-</Expandable>
+If your mapping has no R8 map ID, as with standalone ProGuard, set `SentryFlutterOptions.proguardUuid` and the plugin's `proguard_uuid` to the same UUID for that mapping. If your build produces multiple mappings, set `proguard_mapping_path` to the file for the variant you ship.
 
 ## Building Your Application
 
@@ -176,19 +146,17 @@ The more you upload, the more Sentry can symbolicate out of the box — includin
 After building your application, run the plugin to upload debug symbols:
 
 ```bash
-flutter pub run sentry_dart_plugin
+dart run sentry_dart_plugin
 ```
 
 ## Upload Debug Files in GitHub Actions
 
 Save your Sentry organization auth token as a GitHub Actions secret named `SENTRY_AUTH_TOKEN`. After you install Flutter and run `flutter pub get`, add these steps to the same release job. Run both from the Flutter project root so the plugin can find the build outputs.
 
-This example uses the Sentry Android Gradle Plugin to upload R8 mappings during the build. The Dart plugin uploads the remaining debug files afterward. Both steps need access to the secret in this configuration.
+The Dart plugin uploads debug files and [R8 mappings](#android-proguard-and-r8-mappings) in the same step. Only that step needs access to the secret.
 
 ```yaml {filename:.github/workflows/release.yml}
 - name: Build Android APK
-  env:
-    SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
   run: flutter build apk --release
 
 - name: Upload Flutter debug files
@@ -197,10 +165,7 @@ This example uses the Sentry Android Gradle Plugin to upload R8 mappings during 
   run: dart run sentry_dart_plugin
 ```
 
-If you use `sentry_dart_plugin` 3.7.0 or later, choose one uploader for R8 mappings:
-
-- **Gradle** — Keep both `env` blocks and set `upload_proguard: false` under `sentry:` in `pubspec.yaml` to avoid duplicate uploads.
-- **Dart plugin** — With `sentry_flutter` 10.8.0 or later, the plugin automatically uploads mappings that contain an R8 map ID. If Gradle doesn't upload any files, remove the build step's `env` block and keep the secret in the upload step.
+If you already use the Sentry Android Gradle Plugin to upload mappings, keep `SENTRY_AUTH_TOKEN` available to the Android build step too. Set `upload_proguard: false` under `sentry:` in `pubspec.yaml` to prevent the Dart plugin from uploading the same mappings twice.
 
 ### Obfuscated Android Builds
 
