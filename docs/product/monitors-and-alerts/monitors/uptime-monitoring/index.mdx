@@ -28,7 +28,7 @@ Each Uptime Monitor is configured with request details and thresholds that contr
 - **Headers**: Custom headers included in the request. Sentry automatically adds `User-Agent` and `Sentry-Trace` headers.
 - **Body**: Request payload, available for `POST`, `PUT`, and `PATCH` methods.
 - **Interval**: Time between each check (`1 minute`, `5 minutes`, `10 minutes`, `20 minutes`, `30 minutes`, or `1 hour`).
-- **Timeout**: Maximum time Sentry waits for a response before marking a check as failed (up to 30 seconds).
+- **Timeout**: Maximum time Sentry waits for a response before marking a check as failed, from 1 to 60 seconds. The form starts at 5 seconds.
 - **Allow Sampling**: Defers the span sampling decision to your SDK so uptime checks can participate in [distributed tracing](/product/monitors-and-alerts/monitors/uptime-monitoring/uptime-tracing/).
 
 <Alert level="warning">
@@ -61,7 +61,7 @@ Our uptime monitoring system verifies the availability of your URLs by performin
 1. **Successful Response (2xx Status Codes):**
    By default, the URL must return an HTTP status code in the 200–299 range, indicating a successful request. You can customize this behavior with [custom verification](#verification) (early access).
 2. **Automatic Handling of Redirects (3xx Status Codes):** Sentry will follow redirects for URLs returning an HTTP status code in the 300–399 range and verify that the final destination URL returns a successful response. This ensures that redirects won't falsely create downtime issues. Sentry follows up to 9 redirects. If the URL redirects more times than that, the check fails.
-3. **Timeout Setting:** Each request has a timeout threshold of 10 seconds.
+3. **Timeout Setting:** Each request must finish within the monitor's configured [timeout](#request).
    If the server doesn't respond within this period, the check will be marked as a failure,
    indicating a potential downtime or performance issues.
 4. **DNS Issue Detection:** Our monitoring also includes the detection of DNS resolution issues.
