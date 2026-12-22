@@ -348,8 +348,9 @@ If you embed a Flutter module in an existing Android or iOS app ([add-to-app](ht
 
 To keep the host app's configuration:
 
-1. Initialize the native SDK in the host app before the Flutter engine starts, as described in the [Android](/platforms/android/manual-setup/#configuration-via-sentryoptions) and [iOS](/platforms/apple/guides/ios/manual-setup/) manual setup guides. Otherwise, events from Flutter might not be captured.
-2. Set [autoInitializeNativeSdk](/platforms/dart/guides/flutter/configuration/options/#autoInitializeNativeSdk) to `false` in the Flutter module:
+1. In the host app, use the native SDK version [bundled with your Flutter SDK release](#which-native-sdk-versions-are-bundled-with-each-flutter-sdk-release). A different version might be incompatible with the Flutter SDK.
+2. Initialize the native SDK in the host app before the Flutter engine starts, as described in the [Android](/platforms/android/manual-setup/#configuration-via-sentryoptions) and [iOS](/platforms/apple/guides/ios/manual-setup/) manual setup guides. Otherwise, events from Flutter might not be captured.
+3. Set [autoInitializeNativeSdk](/platforms/dart/guides/flutter/configuration/options/#autoInitializeNativeSdk) to `false` in the Flutter module:
 
 ```dart {3}
 await SentryFlutter.init((options) {
@@ -364,7 +365,7 @@ Flutter still sends its events through the native SDK and keeps scope data, such
 
 Some features rely on Flutter initializing the native SDK. When the host app initializes it instead:
 
-- **Session Replay doesn't work.** The Flutter SDK only sets up its replay recorder when it initializes the native SDK itself. Follow [this GitHub issue](https://github.com/getsentry/sentry-dart/issues/3725) for updates.
+- **Session Replay doesn't work for Flutter screens.** The Flutter SDK only sets up its replay recorder when it initializes the native SDK itself. Follow [this GitHub issue](https://github.com/getsentry/sentry-dart/issues/3725) for updates.
 - **Options from `SentryFlutter.init` don't reach the native SDK**, for example `release`, `environment`, `dist`, and `sampleRate`. Set them in the host app's native setup too, using the same values, so native and Flutter events match.
 - **Profiling on iOS and macOS** must be configured in the native SDK, not in `options.profiling`.
 
