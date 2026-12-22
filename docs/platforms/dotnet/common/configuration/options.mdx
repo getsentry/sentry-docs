@@ -250,11 +250,13 @@ Combine flags with `|`, or use `HttpBodyTypes.None` to collect no bodies.
 
 You can also assign `true` (the same as `DenyList()`) or `false` (the same as `Off`).
 
-`HostName` controls the machine name (`Environment.MachineName`), which the SDK sends as the server name of events, as `SERVER_NAME` in the request data of ASP.NET Core events, and as `server.address` on logs and metrics. If you set <PlatformLink to="/configuration/options/#ServerName">`ServerName`</PlatformLink>, the SDK always sends that as the server name instead. `HostName` is available starting with version 7.2.0.
+`HostName` controls the machine name (`Environment.MachineName`), which the SDK sends as the server name of events, as `SERVER_NAME` in the request data of ASP.NET Core events and transactions, and as `server.address` on logs and metrics. If you set <PlatformLink to="/configuration/options/#ServerName">`ServerName`</PlatformLink>, the SDK always sends that as the server name instead. `HostName` is available starting with version 7.2.0.
 
-`HostName` defaults to `false` on Android, iOS, and Mac Catalyst, and in MAUI and Blazor WebAssembly apps, which run on a user's device. On desktop, the machine name often includes the user's name. To leave it out of any app, including ASP.NET Core and ASP.NET apps, set `HostName` to `false`. Before version 7.2.0, apps on a user's device sent the machine name when `SendDefaultPii` was `true`. To keep sending it, set `HostName` to `true`, or set `ServerName` to `Environment.MachineName`.
+On desktop, the machine name often includes the user's name. To leave it out of any app, including ASP.NET Core and ASP.NET apps, set `HostName` to `false`.
 
-Until you call `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`, and never where `HostName` defaults to `false`. ASP.NET Core events and ASP.NET request events don't need `SendDefaultPii`: they include the machine name unless you set `HostName` to `false`.
+`HostName` has no effect on Android, iOS, and Mac Catalyst, or in apps that use the Sentry MAUI or Blazor WebAssembly packages. Those apps run on a user's device, so the SDK never sends the machine name as the server name or as `server.address` there. Before version 7.2.0, they sent it when `SendDefaultPii` was `true`. To keep sending it, set `ServerName` to `Environment.MachineName`.
+
+Until you call `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`. ASP.NET Core events and transactions, and ASP.NET request events, don't need `SendDefaultPii`: they include the machine name unless you set `HostName` to `false`.
 
 Terms match key names as case-insensitive substrings. The built-in sensitive terms are `auth`, `token`, `secret`, `password`, `passwd`, `pwd`, `key`, `jwt`, `bearer`, `sso`, `saml`, `csrf`, `xsrf`, `credentials`, `session`, `sid`, and `identity`. They always apply, even to keys that match an allow-list term. Cookie names are also matched against extra terms for common session and sign-in cookies, such as `remember`, `__secure-`, and `.aspnetcore.`.
 
@@ -348,7 +350,7 @@ It still differs from `SendDefaultPii = false` in a few ways:
 
 - Failed outgoing HTTP requests include their headers, which follow `HttpHeaders`, and their URL fragment, which follows `UrlQueryParams`.
 - SQL statements are sanitized.
-- ASP.NET Core events and ASP.NET request events leave out the machine name, which `SendDefaultPii = false` sent. To keep sending it there, remove `dataCollection.HostName = false`.
+- ASP.NET Core events and transactions, and ASP.NET request events, leave out the machine name, which `SendDefaultPii = false` sent. To keep sending it there, remove `dataCollection.HostName = false`.
 - Credentials in URLs that your app adds to breadcrumbs or span descriptions, such as `https://user:password@example.com`, are sent as they are. The SDK still removes them from the URLs it records itself.
 
 Once you call `ConfigureDataCollection`, `SendDefaultPii` controls only one thing: whether the deprecated <PlatformLink to="/tracing/instrumentation/opentelemetry/">`Sentry.OpenTelemetry`</PlatformLink> integration sets the user from ASP.NET Core. If you rely on that, keep `SendDefaultPii = true` as well.

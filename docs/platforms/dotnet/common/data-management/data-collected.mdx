@@ -102,9 +102,11 @@ Entity Framework Core also logs each command it runs, and the logging integratio
 
 If you assign a value to <PlatformLink to="/configuration/options/#ServerName">`ServerName`</PlatformLink>, the SDK sends it with every event.
 
-Starting with version 7.2.0, `HostName` controls whether the SDK sends the machine name (`Environment.MachineName`): as the server name of events, as `SERVER_NAME` in the request data of ASP.NET Core events, and as `server.address` on logs and metrics. It defaults to `true`, except on Android, iOS, and Mac Catalyst, and in MAUI and Blazor WebAssembly apps, which run on a user's device. On desktop, the machine name often includes the user's name. To leave it out of any app, including ASP.NET Core and ASP.NET apps, set `HostName` to `false`.
+Starting with version 7.2.0, `HostName` controls whether the SDK sends the machine name (`Environment.MachineName`): as the server name of events, as `SERVER_NAME` in the request data of ASP.NET Core events and transactions, and as `server.address` on logs and metrics. It defaults to `true`. On desktop, the machine name often includes the user's name. To leave it out of any app, including ASP.NET Core and ASP.NET apps, set `HostName` to `false`.
 
-Without `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`, and never where `HostName` defaults to `false`. ASP.NET Core events and ASP.NET request events don't need `SendDefaultPii`: they include the machine name unless you set `HostName` to `false`.
+`HostName` has no effect on Android, iOS, and Mac Catalyst, or in apps that use the Sentry MAUI or Blazor WebAssembly packages. Those apps run on a user's device, so the SDK never sends the machine name as the server name or as `server.address` there. Before version 7.2.0, they sent it when `SendDefaultPii` was `true`. To keep sending it, set `ServerName` to `Environment.MachineName`.
+
+Without `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`. ASP.NET Core events and transactions, and ASP.NET request events, don't need `SendDefaultPii`: they include the machine name unless you set `HostName` to `false`.
 
 ## General Device Information
 
