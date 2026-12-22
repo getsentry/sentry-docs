@@ -29,6 +29,7 @@ import getPackageRegistry from './build/packageRegistry';
 import {apiCategories} from './build/resolveOpenAPI';
 import getAllFilesRecursively from './files';
 import {readGuideConfig, shouldInheritCommonContent} from './guideConfig';
+import {headingHasLink} from './headingHasLink';
 import remarkDefList from './mdx-deflist';
 import {DocMetrics} from './metrics';
 import rehypeOnboardingLines from './rehype-onboarding-lines';
@@ -74,7 +75,7 @@ const md5 = (data: BinaryLike) => createHash('md5').update(data).digest('hex');
 
 // Mixed into every cache key. Bump it when a change to the shared remark/rehype
 // options below should rebuild every cached page, not just pages whose source changed.
-const MDX_PIPELINE_VERSION = '1';
+const MDX_PIPELINE_VERSION = '2';
 
 // A cached page keeps the output of the plugins that compiled it. Hashing the
 // plugin's own source into the key of the pages it rewrites gives those pages a
@@ -855,6 +856,8 @@ export async function getFileBySlug(slug: string): Promise<SlugFile> {
           rehypeAutolinkHeadings,
           {
             behavior: 'wrap',
+            // A link can't contain another link, so these headings keep only their own.
+            test: node => !headingHasLink(node),
             properties: {
               className: 'autolink-heading',
             },
