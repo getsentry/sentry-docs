@@ -28,38 +28,36 @@ On this page you'll get an overview how to install, configure and use Sentry in 
 
 ## Installation
 
-Depending on your preferences, you can install Sentry in your Event Functions using the [Sentry AWS Lambda Layer](./install/layer/) (recommended) or the [Sentry AWS NPM package](./install/npm/).
-
 ### Should I use the Lambda Layer or the NPM package?
 
-We generally recommend using the Lambda layer as it doesn't require you to deploy any Sentry dependency alongside your function.
-With the layer, you can achieve the same level of customization as with the NPM package.
-There are two reasons why you still might want to use the NPM package instead:
-
-1. You want to minimize function size and tree-shake parts of the SDK code that you don't need. A related reason might be because you're transpiling your code and want to transpile your dependencies as well.
-2. You already use NPM packages and deploy `node_modules` with your function and you don't want to add a (or another) Lambda layer to your functions.
+- Use the [Sentry Lambda Layer](./install/layer/) (recommended) to get the SDK and an extension that handles event delivery. You can customize `Sentry.init()` without packaging the SDK yourself.
+- Use the [NPM package](./install/npm/) if you prefer to deploy the SDK with your dependencies or can't add a layer. The package alone doesn't include the delivery extension.
 
 ## Configuration
 
-After installing the SDK, you might want to configure some parameters. Besides the [common SDK configuration](./configuration/), you can also [configure Sentry's Lambda handler wrapper](./configuration/lambda-wrapper/) to optimize function runtime overhead and timeout warnings.
+Both installation methods use `NODE_OPTIONS` to load Sentry before Lambda loads your handler. Choose either the automatic preload or a custom initialization file from your installation guide.
+
+With the default integrations, the preload instruments the exported handler for both CommonJS and ESM. Leave your handler unwrapped. Calling `Sentry.init()` inside the handler module is too late for automatic invocation tracing. See [Lambda Handler Wrapper](./configuration/lambda-wrapper/) if you need to wrap a handler manually.
 
 ## Verify
 
-Once set up, verify that Sentry is reporting errors correctly by throwing a sample error in one of your functions:
+In a test function, temporarily use the following handler and keep your preload configured. Invoke the function through the Lambda runtime.
 
 ```javascript {filename:index.js}{tabTitle:CommonJS} {mdExpandTabs}{2}
 exports.handler = async (event, context) => {
-  throw new Error("This is a test error");
+  throw new Error("Sentry Test Error");
 };
 ```
 
-```javascript {filename:index.mjs}{tabTitle:ESM}{4}
-import * as Sentry from "@sentry/aws-serverless";
-
-export const handler = Sentry.wrapHandler(async (event, context) => {
-  throw new Error("This is a test error");
-});
+```javascript {filename:index.mjs}{tabTitle:ESM}{2}
+export const handler = async (event, context) => {
+  throw new Error("Sentry Test Error");
+};
 ```
+
+Look for `Sentry Test Error` in **Issues**. If tracing is enabled and the invocation was sampled, check that the error links to a trace with a span for the Lambda invocation. Calling your exported handler directly in a local script bypasses the runtime's handler selection.
+
+Restore your original handler after verification.
 
 ## Next Steps
 

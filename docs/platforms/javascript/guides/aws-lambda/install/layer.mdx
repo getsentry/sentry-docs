@@ -61,13 +61,9 @@ To set environment variables, navigate to your Lambda function, select **Configu
 
 ### Option B: Manual Setup
 
-To further customize the SDK setup, you can also manually initialize the SDK in your lambda function. The benefit of this installation method is that you can fully customize your Sentry SDK setup in a `Sentry.init` call.
+To customize `Sentry.init()`, create one of the following files at the root of your deployment package. Keep initialization separate from your handler module.
 
-Note that you don't have to actually install an NPM package for this to work, as the package is already included in the Lambda Layer.
-
-Create a new file, for example `instrument.js` to initialize the SDK:
-
-```javascript {filename:instrument.js} {tabTitle:CommonJS}
+```javascript {filename:instrument.cjs} {tabTitle:CommonJS} {mdExpandTabs}
 const Sentry = require("@sentry/aws-serverless");
 
 Sentry.init({
@@ -103,15 +99,19 @@ Sentry.init({
 });
 ```
 
-##### Load the SDK
+#### Load the SDK
 
-To load the SDK before your function starts, you need to preload the `instrument.js` by setting the `NODE_OPTIONS` environment variable:
+In **Configuration** > **Environment variables**, set `NODE_OPTIONS` to preload the file you deployed. Use this preload in place of `@sentry/aws-serverless/awslambda-auto`.
 
-```bash
-NODE_OPTIONS="--import ./instrument.js"
+```bash {tabTitle:CommonJS} {mdExpandTabs}
+NODE_OPTIONS="--import ./instrument.cjs"
 ```
 
-That's it — make sure to re-deploy your function and you're all set!
+```bash {tabTitle:ESM}
+NODE_OPTIONS="--import ./instrument.mjs"
+```
+
+Redeploy your function with its existing handler export and [verify the setup](/platforms/javascript/guides/aws-lambda/#verify).
 
 ## 3. Control the Data You Send to Sentry (Optional)
 
