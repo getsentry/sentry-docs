@@ -8,7 +8,7 @@ Sentry takes data privacy very seriously and has default settings in place that 
 
 The category types and amount of data collected vary, depending on the integrations you've enabled in the Sentry SDK. This page lists data categories that the Sentry Java SDK collects. Use <PlatformLink to="/configuration/options/#dataCollection"><PlatformIdentifier name="data-collection" /></PlatformLink> to control automatic collection for supported categories.
 
-After you configure any Data Collection field or call `options.getDataCollection().forceDataCollection()`, unconfigured fields use their documented defaults.
+Unconfigured Data Collection fields use their documented defaults. Explicit settings take precedence.
 
 Data Collection controls only data added automatically by SDK integrations. Data you add through scopes, event processors, `beforeSend`, or other APIs is still sent.
 
@@ -32,11 +32,13 @@ When `dataCollection.userInfo` is `true`, the SDK adds `"{{auto}}"` as the user'
 
 ## Request URL
 
-The request URL (without the query string) of outgoing and incoming HTTP requests is **always sent to Sentry**. Depending on your application, this could contain PII data.
+The scheme, host, port, and path of outgoing and incoming HTTP requests are **always sent to Sentry**. Depending on your application, the path could contain PII data.
 
-## Request Query String
+## Request Query String and URL Fragment
 
-Query parameters use `DENY_LIST` by default. Use `dataCollection.urlQueryParams` to filter or disable query string collection for instrumented incoming and outgoing URLs, including HTTP spans and breadcrumbs created by integrations such as Spring and OpenFeign.
+Query and fragment parameters use `DENY_LIST` by default. Use `dataCollection.urlQueryParams` to filter or disable both for instrumented incoming and outgoing URLs, including HTTP spans and breadcrumbs created by integrations such as Spring and OpenFeign.
+
+The SDK preserves fragment text that isn't a key-value pair, such as anchors and hash-route paths. Setting `urlQueryParams` to `OFF` omits the full query string and URL fragment.
 
 ## Request Body
 
@@ -74,7 +76,7 @@ GraphQL document and variable collection default to `true`. Use `dataCollection.
 
 ## OpenTelemetry Attributes
 
-Data Collection doesn't filter attributes added by OpenTelemetry instrumentation or your application. Configure the instrumentation that produces them, or scrub them with `beforeSendTransaction`.
+OpenTelemetry-derived HTTP headers are controlled by OpenTelemetry capture configuration, not Data Collection. Known security cookies remain filtered. Configure the instrumentation that produces other attributes, or scrub them with `beforeSendTransaction`.
 
 ## SQL Queries
 
