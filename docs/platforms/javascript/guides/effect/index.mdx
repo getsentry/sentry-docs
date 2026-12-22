@@ -35,14 +35,15 @@ pnpm add @sentry/effect
 
 ## Configure
 
-**Error Monitoring** starts working as soon as you provide `Sentry.layer()`. **Logs** and **Application Metrics** need no extra SDK configuration. To forward Effect-native logs and metrics, add the Sentry logger and metrics layers shown in this guide. You'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
-This guide also enables **Tracing**.
+`Sentry.layer()` initializes the SDK. To capture a failure from `Effect.fail`, use `Sentry.captureException` on Effect v3 or an error reporting boundary on Effect v4. See [Verify Your Setup](#verify-your-setup) for both examples.
+
+This guide also enables **Tracing** and shows you how to forward Effect **Logs** and **Application Metrics** to Sentry.
 
 <Include name="quick-start-features-expandable" />
 
 <AvailableSince version="11.18.0" />
 
-The SDK provides a `layer` that initializes Sentry. Merge it with the Sentry layers for the features you want. The setup is the same for Effect v3 and v4:
+Merge `Sentry.layer()` with the layers for the features you want.
 
 - `Sentry.layerTracer`: Records Effect spans as Sentry spans. Also set <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>.
 - `Sentry.layerLogger`: Forwards Effect logs to Sentry. It adds the Sentry logger to your existing loggers, so Effect still logs to the console.
@@ -52,7 +53,7 @@ Don't need a feature? Remove its layer and options from the snippet.
 
 On the server, provide `SentryLayer` before you launch your HTTP layer (for example, with `NodeRuntime`). In the browser, provide `SentryLayer` to your app layer.
 
-```typescript {tabTitle: Server} {filename: main.ts}
+```typescript {tabTitle: Server} {filename: main.ts} {mdExpandTabs}
 import * as Sentry from "@sentry/effect";
 import { NodeRuntime } from "@effect/platform-node";
 import * as Layer from "effect/Layer";
@@ -167,21 +168,43 @@ const program = Effect.gen(function* () {
 
 ## Verify Your Setup
 
-Let's test your setup and confirm that Sentry is working correctly and sending data to your Sentry project.
+`Effect.fail` creates a failure in Effect's error channel. Running it with `SentryLayer` alone doesn't send an event to Sentry.
 
-Run an Effect that fails using the layer that includes `Sentry.layer()`:
+In `main.ts`, keep the `Sentry` and `Layer` imports and the `SentryLayer` definition from [Configure](#configure). Temporarily replace your app's startup code with the example for your Effect version and run it once.
 
-```typescript
+```typescript {tabTitle: Effect v3} {filename: main.ts} {mdExpandTabs}
 import { Effect } from "effect";
 
-const program = Effect.fail(new Error("Sentry Test Error"));
+const test = Effect.fail(new Error("Sentry Test Error")).pipe(
+  Effect.tapError((error) => Effect.sync(() => Sentry.captureException(error))),
+  Effect.provide(SentryLayer),
+  // Provide a scope for Sentry.layerMetrics on Effect v3.
+  Effect.scoped
+);
 
-// Run with your layer that includes Sentry.layer().
+await Effect.runPromiseExit(test);
+await Sentry.flush(2000);
 ```
+
+```typescript {tabTitle: Effect v4} {filename: main.ts}
+import { Effect } from "effect";
+
+const test = Effect.fail(new Error("Sentry Test Error")).pipe(
+  Effect.withErrorReporting,
+  Effect.provide(SentryLayer)
+);
+
+await Effect.runPromiseExit(test);
+await Sentry.flush(2000);
+```
+
+`Effect.runPromiseExit` returns the failure without throwing. `Sentry.flush` gives the SDK up to two seconds to send the event before the process exits.
+
+On Effect v3, `Effect.tapError` only runs for typed failures. To also capture defects, such as an exception thrown inside `Effect.sync`, see <PlatformLink to="/usage/#effect-v3">Capturing Errors</PlatformLink>.
 
 ### View Captured Data in Sentry
 
-Now, head over to your project on [Sentry.io](https://sentry.io/) to view the collected data (it takes a couple of moments for the data to appear).
+Open **Issues** in your [Sentry project](https://sentry.io/) and look for `Sentry Test Error`. Once you see the event, restore your app's startup code.
 
 <Include name="quick-start-locate-data-expandable" />
 
