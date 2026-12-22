@@ -154,7 +154,30 @@ With a Cloudflare preset, the SDK doesn't use `sentry.server.config.ts`. Keep th
 2. Move the options from the plugin into `sentry.cloudflare.config.ts`. If you passed a function to the plugin, the function now gets the Worker `env` instead of `nitroApp`.
 3. Delete the plugin file from `server/plugins`. If you keep it, the plugin does nothing and logs a warning.
 
-If you can't update yet, follow the [setup with the Nitro plugin](/platforms/javascript/guides/nuxt/manual-setup/cloudflare__v10.x/).
+If you can't update yet, set up the SDK with the plugin. Delete `sentry.server.config.ts` if you have one, as it conflicts with the plugin. Then create a new file in `server/plugins` and add the code below to it:
+
+```TypeScript {filename:server/plugins/sentry-cloudflare-plugin.ts}
+import { sentryCloudflareNitroPlugin } from '@sentry/nuxt/module/plugins'
+
+export default defineNitroPlugin(sentryCloudflareNitroPlugin({
+  dsn: '___PUBLIC_DSN___',
+  tracesSampleRate: 1.0,
+}))
+```
+
+Or, if you need access to `nitroApp`:
+
+```TypeScript {filename:server/plugins/sentry-cloudflare-plugin.ts}
+import { sentryCloudflareNitroPlugin } from '@sentry/nuxt/module/plugins'
+
+export default defineNitroPlugin(sentryCloudflareNitroPlugin((nitroApp: NitroApp) => {
+  // You can access `nitroApp` here if needed
+  return {
+    dsn: '___PUBLIC_DSN___',
+    tracesSampleRate: 1.0,
+  }
+}))
+```
 
 </Expandable>
 
