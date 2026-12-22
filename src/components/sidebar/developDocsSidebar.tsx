@@ -60,11 +60,15 @@ export function DevelopDocsSidebar({
           </ul>
           <SidebarSeparator />
           <ul data-sidebar-tree>
-            <SidebarLink
-              href="https://open.sentry.io/code-of-conduct/"
-              title="Code of Conduct"
-            />
-            <SidebarLink href="https://docs.sentry.io" title="User Documentation" />
+            <li className="toc-item">
+              <SidebarLink
+                href="https://open.sentry.io/code-of-conduct/"
+                title="Code of Conduct"
+              />
+            </li>
+            <li className="toc-item">
+              <SidebarLink href="https://docs.sentry.io" title="User Documentation" />
+            </li>
           </ul>
         </div>
       </div>

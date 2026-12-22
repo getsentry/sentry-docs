@@ -78,6 +78,7 @@ export function Callout({
         className="callout-icon"
         onClick={titleOnClick}
         role={titleOnClick ? 'button' : undefined}
+        aria-hidden={titleOnClick ? undefined : true}
       />
       <div className="callout-content">
         {title && <Header title={title} id={id} onClick={titleOnClick} />}

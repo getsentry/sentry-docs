@@ -1,3 +1,4 @@
+import {Fragment} from 'react';
 import fields from 'sentry-docs/data/relay_event_pii.json';
 
 import styles from './style.module.scss';
@@ -23,16 +24,18 @@ export function PiiFields() {
   const hasStar = fields.some(field => field.additional_properties);
 
   return (
-    <ul>
-      {fields.map(field => (
-        <PiiField key={field.path} field={field} />
-      ))}
+    <Fragment>
+      <ul>
+        {fields.map(field => (
+          <PiiField key={field.path} field={field} />
+        ))}
+      </ul>
       {hasStar && (
-        <dd>
+        <p>
           * Not an actual field, but represents unstructured data that is not part of the
           schema.
-        </dd>
+        </p>
       )}
-    </ul>
+    </Fragment>
   );
 }
