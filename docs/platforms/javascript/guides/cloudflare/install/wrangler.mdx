@@ -30,6 +30,20 @@ You also have to keep the wrapper in your code, and list your RPC trace propagat
 
 ## Configure
 
+Merge the following [bindings](https://developers.cloudflare.com/workers/configuration/environment-variables/) into your configuration for each deployment. Named Wrangler environments need their own `vars`. Keep `SENTRY_AUTH_TOKEN` in your build system.
+
+```jsonc {filename:wrangler.jsonc}
+{
+  "vars": {
+    "SENTRY_DSN": "___PUBLIC_DSN___",
+    "SENTRY_ENVIRONMENT": "production",
+    "SENTRY_TRACES_SAMPLE_RATE": "0.1",
+  },
+}
+```
+
+For local verification, set `SENTRY_ENVIRONMENT` to `development` and `SENTRY_TRACES_SAMPLE_RATE` to `1.0` in `.dev.vars`. Use the DSN for the project where you want to see test events. The SDK reads these bindings when you omit the corresponding SDK options. If you use TypeScript, run `wrangler types` after changing bindings to update `Env`.
+
 Wrap your exported handler with `Sentry.withSentry()` to start capturing errors and traces from your Worker:
 
 ```typescript {filename:index.ts}
@@ -37,12 +51,7 @@ import * as Sentry from "@sentry/cloudflare";
 
 export default Sentry.withSentry(
   (env: Env) => ({
-    dsn: "___PUBLIC_DSN___",
-
-    // Set tracesSampleRate to 1.0 to capture 100% of spans for tracing.
-    // Learn more at
-    // https://docs.sentry.io/platforms/javascript/guides/cloudflare/configuration/options/#tracesSampleRate
-    tracesSampleRate: 1.0,
+    dsn: env.SENTRY_DSN,
   }),
   {
     async fetch(request, env, ctx) {
@@ -64,8 +73,7 @@ import { DurableObject, WorkflowEntrypoint } from "cloudflare:workers";
 import { Agent } from "agents";
 
 const sentryOptions = (env: Env) => ({
-  dsn: "___PUBLIC_DSN___",
-  tracesSampleRate: 1.0,
+  dsn: env.SENTRY_DSN,
   // Bindings that carry the trace over RPC. An empty list lets a class
   // receive traces over RPC without propagating them to other bindings.
   rpcTracePropagationBindings: [],
@@ -120,7 +128,7 @@ To send less data, turn off the categories you don't need in the `dataCollection
 ```typescript {filename:index.ts} {4-6}
 export default Sentry.withSentry(
   (env: Env) => ({
-    dsn: "___PUBLIC_DSN___",
+    dsn: env.SENTRY_DSN,
     dataCollection: {
       userInfo: false,
       // other categories
@@ -141,7 +149,7 @@ import * as Sentry from "@sentry/cloudflare";
 
 export default Sentry.withSentry(
   (env) => ({
-    dsn: "___PUBLIC_DSN___",
+    dsn: env.SENTRY_DSN,
   }),
   {
     async fetch(request) {
