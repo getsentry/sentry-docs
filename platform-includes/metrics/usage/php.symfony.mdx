@@ -1,4 +1,4 @@
-After the SDK is initialized, you can send metric data through `\Sentry\traceMetrics()`, which acts as the entry point for recording counts, gauges, and distributions.
+After the SDK is initialized, you can send metric data through `\Sentry\metrics()` (`\Sentry\traceMetrics()` in `sentry/sentry-symfony` 5.x), which acts as the entry point for recording counts, gauges, and distributions.
 
 The SDK buffers up to 1000 metric entries at a time. Once that limit is reached, it keeps only the most recent 1000. If you need to retain more than that, flush the metrics periodically before you exceed the buffer.
 
@@ -8,7 +8,12 @@ Counters are one of the more basic types of metrics and can be used to count cer
 
 To emit a counter, do the following:
 
-```php
+```php {tabTitle:sentry-symfony 6.x}
+// Record five total button clicks
+\Sentry\metrics()->count('button-click', 5, ['browser' => 'Firefox', 'app_version' => '1.0.0']);
+```
+
+```php {tabTitle:sentry-symfony 5.x}
 // Record five total button clicks
 \Sentry\traceMetrics()->count('button-click', 5, ['browser' => 'Firefox', 'app_version' => '1.0.0']);
 ```
@@ -19,8 +24,15 @@ Distributions help you get the most insights from your data by allowing you to o
 
 To emit a distribution, do the following:
 
-```php
-use \Sentry\Metrics\Unit;
+```php {tabTitle:sentry-symfony 6.x}
+use \Sentry\Unit;
+
+// Add '15.0' to a distribution used for tracking the loading times per page.
+\Sentry\metrics()->distribution('page-load', 15.0, ['page' => '/home'], Unit::millisecond());
+```
+
+```php {tabTitle:sentry-symfony 5.x}
+use \Sentry\Unit;
 
 // Add '15.0' to a distribution used for tracking the loading times per page.
 \Sentry\traceMetrics()->distribution('page-load', 15.0, ['page' => '/home'], Unit::millisecond());
@@ -32,8 +44,15 @@ Gauges let you obtain aggregates like `min`, `max`, `avg`, `sum`, and `count`. G
 
 To emit a gauge, do the following:
 
-```php
-use \Sentry\Metrics\Unit;
+```php {tabTitle:sentry-symfony 6.x}
+use \Sentry\Unit;
+
+// Add '15.0' to a gauge used for tracking the loading times per page.
+\Sentry\metrics()->gauge('page-load', 15.0, ['page' => '/home'], Unit::millisecond());
+```
+
+```php {tabTitle:sentry-symfony 5.x}
+use \Sentry\Unit;
 
 // Add '15.0' to a gauge used for tracking the loading times per page.
 \Sentry\traceMetrics()->gauge('page-load', 15.0, ['page' => '/home'], Unit::millisecond());
@@ -45,6 +64,10 @@ Metrics are flushed and sent to Sentry at the end of each request or command.
 
 If you emit more than 1000 metrics per request or command, make sure to manually flush to prevent losing metrics.
 
-```php
+```php {tabTitle:sentry-symfony 6.x}
+\Sentry\metrics()->flush();
+```
+
+```php {tabTitle:sentry-symfony 5.x}
 \Sentry\traceMetrics()->flush();
 ```

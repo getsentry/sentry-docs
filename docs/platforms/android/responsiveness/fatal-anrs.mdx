@@ -1,11 +1,12 @@
 ---
-title: Application Not Responding (ANR)
-sidebar_order: 4
-description: Learn how to turn off or configure ANR detection, profiling, and fingerprinting.
-og_image: /og-images/platforms-android-configuration-app-not-respond.png
+title: Fatal ANRs
+sidebar_order: 1
+description: Learn how to turn off or configure the detection of fatal ANRs, ANR profiling, and fingerprinting, and how Sentry calculates the ANR rate.
 ---
 
 Application Not Responding (ANR) errors are triggered when the main UI thread of an application is blocked for more than five seconds. The Android SDK reports ANR errors as Sentry events. In addition, Sentry calculates [ANR rate](#anr-rate) based on these events and user sessions.
+
+This page describes fatal ANRs, which end with Android killing your app. To report shorter hangs from which the app recovers, see <PlatformLink to="/responsiveness/non-fatal-anrs/">Non-fatal ANRs</PlatformLink>.
 
 ## ANR implementation details
 
@@ -40,7 +41,7 @@ The integration reports ANR events with `mechanism:ANR`.
 
 <Alert>
 
-Sentry does not report the ANR if the application is in debug mode.
+Sentry does not report the ANR while a debugger is attached. To report it anyway, set `io.sentry.anr.report-debug` to `true` (<PlatformIdentifier name="anrReportInDebug" />). This option only applies to the Watchdog (v1).
 
 </Alert>
 
@@ -109,7 +110,7 @@ SentryAndroid.init(context) { options ->
 
 <Alert>
 
-ANR Profiling is available starting in SDK version `8.35.0`.
+ANR Profiling is available starting in SDK version `8.35.0`. Starting in SDK version `8.69.0`, the profile starts when the main thread has been blocked for 300 ms instead of 1 second, so it also shows the beginning of the hang.
 
 </Alert>
 
@@ -126,11 +127,11 @@ The SDK can capture stack profiles for foreground ANRs of the main thread when a
 ```mermaid
 flowchart LR
     A[App start] --> B
-    B[Main thread<br>blocked > 1s] --> C[Collect and store ANR profile to disk]
+    B[Main thread<br>blocked > 300 ms] --> C[Collect and store ANR profile to disk]
     E[Next app start] --> F[Read<br>ApplicationExitInfo] --> G[Match stored<br>ANR profile] --> H[Attach ANR profile<br>to ANR event]
 ```
 
-To enable ANR profiling, set the `anrProfilingSampleRate` to a value between `0.0` and `1.0`. This controls the probability of collecting a profile for each detected foreground ANR:
+To enable ANR profiling, set the `anrProfilingSampleRate` to a value between `0.0` and `1.0`. This controls the probability of collecting a profile for each detected foreground ANR. The profile starts when the main thread has been blocked for 300 ms:
 
 ```xml {filename:AndroidManifest.xml}
 <application>
@@ -149,6 +150,8 @@ SentryAndroid.init(context, options -> {
     options.setAnrProfilingSampleRate(1.0);
 });
 ```
+
+ANR profiling and <PlatformLink to="/responsiveness/non-fatal-anrs/">non-fatal ANRs</PlatformLink> use the same main thread sampling, so you can enable both. If both features select the same hang, the SDK samples the main thread only one time.
 
 Once enabled, ANR events will include a profile section on the issue details page, showing a flame graph of the main thread activity at the time of the ANR:
 
@@ -218,7 +221,9 @@ ANR rate is the percentage of unique users who have experienced an ANR during th
 
 <Alert level="info">
 
-Since there's two implementations for ANR detection, Sentry calculates the ANR Rate depending on the implementation. On Android 11 and above Sentry only accounts for **Fatal ANRs** - ANRs that lead to your app being terminated, either by the user or the OS. On Android 10 and below both Fatal and Non-Fatal ANRs contribute to the ANR Rate calculation.
+Since there's two implementations for ANR detection, Sentry calculates the ANR Rate depending on the implementation. On Android 11 and above Sentry only accounts for **fatal ANRs** - ANRs that lead to your app being terminated, either by the user or the OS. On Android 10 and below both fatal and non-fatal ANRs contribute to the ANR Rate calculation.
+
+<PlatformLink to="/responsiveness/non-fatal-anrs/">Non-fatal ANR</PlatformLink> events do not count toward the ANR rate.
 
 </Alert>
 

@@ -46,7 +46,24 @@ Additionally, you can provide arbitrary key/value pairs beyond the reserved name
 
 If getting the user eagerly has side effects, for example because it starts a session, you can set a user resolver instead of setting the user up front. A user resolver is a callback that returns a `\Sentry\UserDataBag`, or `null` when no user is available yet:
 
-```php
+```php {tabTitle:SDK 5.x}
+\Sentry\configureIsolationScope(function (\Sentry\State\IsolationScope $scope): void {
+    $scope->setUserResolver(function (): ?\Sentry\UserDataBag {
+        $user = getAuthenticatedUser(); // Your application's user lookup
+
+        if ($user === null) {
+            return null;
+        }
+
+        return \Sentry\UserDataBag::createFromArray([
+            'id' => $user->id,
+            'email' => $user->email,
+        ]);
+    });
+});
+```
+
+```php {tabTitle:SDK 4.x}
 \Sentry\configureScope(function (\Sentry\State\Scope $scope): void {
     $scope->setUserResolver(function (): ?\Sentry\UserDataBag {
         $user = getAuthenticatedUser(); // Your application's user lookup

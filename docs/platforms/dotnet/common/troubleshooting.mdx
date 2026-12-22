@@ -14,6 +14,7 @@ When building .NET MAUI applications in release mode for iOS, macOS, or Mac Cata
 This is due to **a problem in the .NET SDK** that affects how debug information is handled when building for Apple platforms in release mode. This issue has been reported to Microsoft and is being tracked in the .NET runtime repository.
 
 If this issue affects your application, please:
+
 1. Visit the [.NET runtime issue](https://github.com/dotnet/runtime/issues/118700)
 2. Add a reaction (👍) to indicate this affects you
 3. Consider adding a comment describing your use case
@@ -35,6 +36,7 @@ Until the issue is resolved properly, symbolication on Apple platforms is only p
 ### Affected versions
 
 This issue affects:
+
 - .NET 9 applications targeting iOS, macOS, and Mac Catalyst
 - Applications built in release mode with trimming enabled
 - Specifically impacts the `net9.0-ios*` target frameworks
@@ -65,6 +67,7 @@ options.Native.ExperimentalOptions.SignalHandlerStrategy =
 ```
 
 **Important Note:**
+
 - Requires Android 8.0 (API level 26) or later. On older versions, the SDK falls back to the default strategy automatically.
 - Only needed on the **Mono** runtime. On CoreCLR, the SDK already avoids the duplicate and keeps the default strategy.
 - Not compatible with .NET runtimes 10.0.0–10.0.3 (.NET SDKs 10.0.100–10.0.103). On those versions, the SDK falls back to the default strategy automatically. This was fixed in .NET runtime 10.0.4 (.NET SDK 10.0.200).
@@ -75,7 +78,7 @@ As an alternative — or if you can't opt into the experimental strategy — you
 options.Android.SuppressSegfaults = true;
 ```
 
-**Important Note**: This stops the native SDK from capturing `SIGSEGV` errors altogether, so it can also hide *genuine* native segfaults originating in native (non-managed) code. Prefer `SignalHandlerStrategy.ChainAtStart` where possible.
+**Important Note**: This stops the native SDK from capturing `SIGSEGV` errors altogether, so it can also hide _genuine_ native segfaults originating in native (non-managed) code. Prefer `SignalHandlerStrategy.ChainAtStart` where possible.
 
 </PlatformSection>
 
@@ -100,6 +103,45 @@ Keep in mind that if the Sentry CLI is disabled, then debug information files su
 will not be sent to Sentry. If Sentry cannot locate symbols, then it cannot perform symbolication of stack traces.
 This means that for some types of projects (depending on configuration), you may not see filenames and line numbers
 to help you locate the source of an exception.
+
+## Releases Created by the Build Have the Wrong Version
+
+With [`SentryCreateRelease`](/platforms/dotnet/configuration/msbuild/#SentryCreateRelease) enabled, the build names the release
+`<assembly name>@<version>`. The version is meant to match the one the SDK reports at runtime: the assembly's informational version,
+or its assembly version if it doesn't have one. If the two don't match, events won't be associated with the release the build created.
+
+### Versions Before 6.12.1
+
+If your project has an assembly-level attribute that MSBuild can't load, the build silently uses the assembly version instead,
+for example `App@1.0.0.0`. `<UserSecretsId>` causes this, as do packages such as `Microsoft.Identity.Web` that make the Web SDK
+generate an `ApplicationPartAttribute`.
+
+In these versions, `SentryCreateRelease` also does nothing unless `UseSentryCLI` is set to `true` explicitly. `SentrySetCommits`
+does nothing unless `SentryCreateRelease` and `UseSentryCLI` are both set to `true` explicitly.
+
+Upgrade to version 6.12.1 or later to fix both problems. If you can't upgrade, set `SENTRY_RELEASE` for the build, and give your app the
+same value at runtime.
+
+### Windows Builds Without a Generated Informational Version
+
+On Windows, the build may not be able to tell which version your app will report. This only affects builds that run on Windows, for
+non-SDK-style projects, or SDK-style projects that set `GenerateAssemblyInfo` or `GenerateAssemblyInformationalVersionAttribute` to `false`.
+
+This can happen when the assembly's file version differs from its assembly version, and the assembly has no informational version
+or one that's the same as its file version. If the build can't tell, it uses the file version and logs a warning that names both:
+
+> Using 1.2.3.0 for the Sentry release, but App may report 1.0.0.0 at runtime. Set SENTRY_RELEASE to choose the release explicitly.
+
+Any one of these avoids it:
+
+- Give the assembly an informational version that differs from its file version, for example `[assembly: AssemblyInformationalVersion("1.2.3")]`
+  in `AssemblyInfo.cs`. The build and the SDK then both use it.
+- To choose the whole release name, put it in the informational version, for example
+  `[assembly: AssemblyInformationalVersion("myapp@1.2.3")]`. The build and the SDK both use a version that contains `@` as is.
+- In an SDK-style project, let the SDK generate the informational version (the default) instead of turning generation off.
+- Make the file version match the assembly version.
+- Set the `SENTRY_RELEASE` environment variable for the build, and give your app the same value at runtime, either with `SENTRY_RELEASE`
+  in its environment or with `options.Release`.
 
 ## Missing Source Context
 
@@ -193,6 +235,7 @@ If you use `Sentry` `5.7.0` in a .NET for Android application targeting `net9.0-
 If you also use `Microsoft.Maui.Essentials` version `9.0.50`, ultimately it depends on conflicting version of those same transitive dependencies.
 
 In this scenario you would see a warning or an error like the following when running `dotnet restore`:
+
 ```
 NU1608: Detected package version outside of dependency constraint: Xamarin.AndroidX.Lifecycle.Common.Java8 2.8.5.1 requires Xamarin.AndroidX.Lifecycle.Common (>= 2.8.5.1 && < 2.8.6) but version Xamarin.AndroidX.Lifecycle.Common 2.8.7.2 was resolved.
 ```
@@ -300,7 +343,6 @@ Disposing the SDK flushes the event before the exception reaches the app's crash
 </PlatformSection>
 
 ## Obfuscated Code and Stack Traces
-
 
 It's important to define what obfuscation means. If you're getting illegible stack traces because of missing [debug files](/platforms/dotnet/data-management/debug-files/), all you need to do is enabling debug file upload, which is done automatically by the [Sentry SDK via MSBuild](/platforms/dotnet/guides/aspnet/configuration/msbuild/).
 

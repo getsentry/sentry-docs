@@ -22,7 +22,38 @@ Make sure that there's a transaction running when you create the spans. See <Pla
 You must also include Sentry's trace headers (`sentry-trace` and `baggage`) in your queue job's payload so that your consumers can continue your trace once your job is picked up.
 
 
-```php
+```php {tabTitle:SDK 5.x}
+$parentSpan = \Sentry\SentrySdk::getIsolationScope()->getSpan();
+
+if ($parentSpan !== null) {
+    $context = \Sentry\Tracing\SpanContext::make()
+        ->setOp('queue.publish')
+        ->setDescription('App\Jobs\MyJob');
+
+    $span = $parentSpan->startChild($context);
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($span);
+
+    // Publish your job to the queue
+    Queue::push($job, [
+        'publish_time' => microtime(true),
+        'sentry_trace' => \Sentry\getTraceparent(),
+        'baggage' => \Sentry\getBaggage(),
+    ]);
+    
+    $span
+        ->setData([
+            'messaging.message.id' => $job->getId(),
+            'messaging.destination.name' => $job->getQueue(),
+            'messaging.message.body.size' => $job->getSize(),
+        ])
+        ->finish();
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($parentSpan);
+}
+```
+
+```php {tabTitle:SDK 4.x}
 $parentSpan = \Sentry\SentrySdk::getCurrentHub()->getSpan();
 
 if ($parentSpan !== null) {
@@ -71,7 +102,38 @@ Make sure that there's a transaction running when you create the spans. See <Pla
 Use `\Sentry\continueTrace()` to connect your consumer transaction to their associated producer spans, and `$transaction->setStatus()` to mark the trace of your message as success or failed.
 
 
-```php
+```php {tabTitle:SDK 5.x}
+$context = \Sentry\continueTrace(
+    $job->getMetadata('sentry_trace'),
+    $job->getMetadata('baggage')
+)
+    ->setOp('queue.process')
+    ->setName('App\Jobs\MyJob');
+
+$transaction = \Sentry\startTransaction($context);
+
+\Sentry\SentrySdk::getIsolationScope()->setSpan($transaction);
+
+$job = Queue::pop();
+
+try {
+    // Continue job processing...
+} catch (\Throwable $e) {
+    $transaction->setStatus(\Sentry\Tracing\SpanStatus::internalError());
+}
+
+$transaction
+    ->setData([
+        'messaging.message.id' => $job->getId(),
+        'messaging.destination.name' => $job->getQueue(),
+        'messaging.message.body.size' => $job->getSize(),
+        'messaging.message.receive.latency' =>  microtime(true) - $job->getMetadata('publish_time'),
+        'messaging.message.retry.count' => $job->getRetryCount(),
+    ])
+    ->finish();
+```
+
+```php {tabTitle:SDK 4.x}
 $context = \Sentry\continueTrace(
     $job->getMetadata('sentry_trace'),
     $job->getMetadata('baggage')
