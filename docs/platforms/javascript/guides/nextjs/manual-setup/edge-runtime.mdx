@@ -1,0 +1,70 @@
+---
+title: "Edge Runtime Setup"
+sidebar_title: "Edge Runtime"
+sidebar_order: 6
+description: "Learn how to initialize Sentry in the Edge runtime to capture errors and traces from middleware and Edge routes in your Next.js application."
+---
+
+Next.js can run middleware and routes in the [Edge runtime](https://nextjs.org/docs/app/api-reference/edge) instead of Node.js. The Edge runtime doesn't load `sentry.server.config.ts`, so it needs its own `Sentry.init()` call. Without it, Sentry doesn't capture errors or traces from code that runs there.
+
+## When You Need This
+
+A typical Next.js 16 app runs all of its server code on Node.js and doesn't need this setup. Add it if your app has one of the following:
+
+- **A `middleware.ts` file**, which runs in the Edge runtime by default. This applies to Next.js 15 and older, and to Next.js 16 apps that still use `middleware.ts`.
+- **A route that opts in to the Edge runtime**, with `export const runtime = "edge"` in the App Router or `export const config = { runtime: "edge" }` in the Pages Router.
+
+You don't need it for `proxy.ts`, which replaces `middleware.ts` in Next.js 16 and always runs on Node.js.
+
+If you deploy to Cloudflare, follow the [Cloudflare guide](/platforms/javascript/guides/nextjs/manual-setup/cloudflare/) instead.
+
+<Alert level="info">
+  Next.js has deprecated [`runtime =
+  "edge"`](https://nextjs.org/docs/messages/edge-runtime-deprecated) for routes.
+  Sentry continues to support the Edge runtime.
+</Alert>
+
+## Initialize the SDK
+
+Complete the [main setup](/platforms/javascript/guides/nextjs/manual-setup/) first. Then create `sentry.edge.config.ts` next to your `sentry.server.config.ts`:
+
+```typescript {filename:sentry.edge.config.ts}
+import * as Sentry from "@sentry/nextjs";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+
+  // Enables Tracing.
+  // Capture 100% in dev, 10% in production
+  // Adjust based on your traffic volume
+  tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,
+});
+```
+
+The two files don't share options. If you change an option in `sentry.server.config.ts` and want it to apply to Edge code too, set it in both. This includes integrations such as `serveTunnelIntegration` and `consoleLoggingIntegration`.
+
+## Load the Configuration
+
+Import the file in the `register` function of your `instrumentation.ts`:
+
+```typescript {filename:instrumentation.ts} {8-10}
+import * as Sentry from "@sentry/nextjs";
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    await import("./sentry.server.config");
+  }
+
+  if (process.env.NEXT_RUNTIME === "edge") {
+    await import("./sentry.edge.config");
+  }
+}
+
+export const onRequestError = Sentry.captureRequestError;
+```
+
+If your `instrumentation.ts` is in `src` and your config files are in the project root, import them from `../` instead.
+
+## Integrations
+
+Most Node.js integrations, such as those for databases and AI libraries, don't work in the Edge runtime. See <PlatformLink to="/configuration/integrations/">Integrations</PlatformLink> for the ones that do.
