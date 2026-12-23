@@ -552,7 +552,11 @@ Learn more about fixing these caching issues in the <PlatformLink to="/sourcemap
 
     In transaction mode (`traceLifecycle: "static"`), the SDK snapshots the request transaction when the response is returned, so spans that finish later may be missing. Stream mode, the default since SDK version 11.0.0, sends sampled spans in batches as they finish, which captures deferred work.
 
-    If you use transaction mode, remove `traceLifecycle: "static"` or set it to `"stream"`. On SDK version 10, explicitly set `traceLifecycle: "stream"`, which requires `@sentry/cloudflare` version `10.49.0` or newer:
+    If you use transaction mode, remove `traceLifecycle: "static"` or set it to `"stream"`.
+
+    <PlatformSection notSupported={["javascript.vinext"]}>
+
+    On SDK version 10, explicitly set `traceLifecycle: "stream"`, which requires `@sentry/cloudflare` version `10.49.0` or newer:
 
     ```javascript {filename:index.js}
     export default Sentry.withSentry(
@@ -564,6 +568,8 @@ Learn more about fixing these caching issues in the <PlatformLink to="/sourcemap
       worker
     );
     ```
+
+    </PlatformSection>
 
     If you need to keep transaction mode, wrap the background work in its own span with `forceTransaction: true`, which records it as a separate transaction. `forceTransaction` isn't available in stream mode.
 
@@ -583,7 +589,20 @@ Learn more about fixing these caching issues in the <PlatformLink to="/sourcemap
   <Expandable permalink title="My events have no release, or the wrong one">
     The SDK resolves the release from the `release` option you pass, then the `SENTRY_RELEASE` environment variable, then the `CF_VERSION_METADATA.id` binding. The first one that is set wins. Reading the binding automatically needs `@sentry/cloudflare` version `10.35.0` or newer; on earlier versions, pass `release: env.CF_VERSION_METADATA?.id` to `withSentry` yourself.
 
-    If your events carry no release, check that the binding is declared in your wrangler config:
+    If your events carry no release, check that the binding is declared in your `cloudflare.config.ts` or wrangler config:
+
+    ```typescript {tabTitle:Cloudflare CLI} {filename:cloudflare.config.ts}
+    import { bindings, defineConfig } from "cf/config";
+
+    export default defineConfig({
+      worker: {
+        // ...
+        env: {
+          CF_VERSION_METADATA: bindings.versionMetadata(),
+        },
+      },
+    });
+    ```
 
     ```jsonc {tabTitle:JSON} {filename:wrangler.jsonc}
     {
@@ -604,7 +623,7 @@ Learn more about fixing these caching issues in the <PlatformLink to="/sourcemap
 
     To pin the release to the Cloudflare version ID no matter what else is set, pass it yourself:
 
-    ```typescript {filename:src/instrument.server.ts}
+    ```typescript {filename:instrument.server.ts}
     import { defineCloudflareOptions } from "@sentry/cloudflare";
 
     export default defineCloudflareOptions((env) => ({
@@ -613,7 +632,11 @@ Learn more about fixing these caching issues in the <PlatformLink to="/sourcemap
     }));
     ```
 
-    If you deploy with `wrangler` directly, or your SDK version is older than `10.68.0`, add the same `release` option to the options you pass to `withSentry`, as shown in the <PlatformLink to="/install/wrangler/#configure">Wrangler setup</PlatformLink>.
+    <PlatformSection notSupported={["javascript.vinext"]}>
+
+    If you deploy with `wrangler` directly, or your SDK version is older than `10.68.0`, add the same `release` option to the options you pass to `withSentry`, as shown in the [Wrangler setup](/platforms/javascript/guides/cloudflare/install/wrangler/#configure).
+
+    </PlatformSection>
 
   </Expandable>
 </PlatformSection>

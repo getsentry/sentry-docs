@@ -132,7 +132,14 @@ Put `instrumentation.ts` next to your `app` directory (in your project root, or 
 
 A Cloudflare AI application can need three independent layers. Inspect the host, every model client it calls, and its conversation IDs instead of stopping after the first integration:
 
-1. **Instrument the host.** Use the <PlatformLink to="/install/vite-plugin/">Vite plugin</PlatformLink>, which wraps your Worker and your <PlatformLink to="/agent-tracing/agents-sdk/">Agents SDK</PlatformLink> classes at build time. If you deploy with `wrangler` directly, wrap them yourself as shown in the <PlatformLink to="/install/wrangler/">Wrangler setup</PlatformLink>.
+1. **Instrument the host.** Use the [Vite plugin](/platforms/javascript/guides/cloudflare/install/vite-plugin/), which wraps your Worker and your [Agents SDK](/platforms/javascript/guides/cloudflare/agent-tracing/agents-sdk/) classes at build time.
+
+   <PlatformSection notSupported={["javascript.vinext"]}>
+
+   If you deploy with `wrangler` directly, wrap them yourself as shown in the [Wrangler setup](/platforms/javascript/guides/cloudflare/install/wrangler/).
+
+   </PlatformSection>
+
 2. **Instrument each model client.** Workers AI (`env.AI`) is automatic when the Sentry host wrapper supplies the instrumented `env`. For bundled provider SDKs, use Vite build-time instrumentation or the provider's manual wrapper. Follow the matching integration page for Vercel AI, LangChain, LangGraph, or another library.
 3. **Group the conversation.** The Agents SDK can infer a conversation ID. For other chat applications, including Workers AI without the Agents SDK, set one before the model or tool calls. See [Tracking Conversations](#tracking-conversations).
 
@@ -202,7 +209,7 @@ To control one integration separately, set its `recordInputs` and `recordOutputs
 
 <PlatformSection supported={["javascript.cloudflare", "javascript.vinext"]}>
 
-```typescript {filename:src/instrument.server.ts}
+```typescript {filename:instrument.server.ts}
 import { defineCloudflareOptions } from "@sentry/cloudflare";
 
 export default defineCloudflareOptions((env) => ({
