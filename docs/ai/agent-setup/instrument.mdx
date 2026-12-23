@@ -55,7 +55,9 @@ Each feature's page sits under the platform's path, and the platform page links 
 
 Follow the feature's page and add its code to the existing setup. Notes per feature:
 
-- **Tracing and profiling:** sample every trace locally so you can verify, and start low in production (`0.1` is common) unless the project has a rate. Keep span names low-cardinality, such as `GET /users/:id`, with values in attributes. Tell the user which rates you chose.
+- **Tracing and profiling:** sample every trace locally so you can verify, and start low in production (`0.1` is common) unless the project has a rate. Keep span names low-cardinality, such as `GET /users/:id`, with values in attributes. Tell the user which rates you chose. If the app has an important operation that fits tracing that auto instrumentation doesn't cover, such as a background job, add one custom span around it and tell the user why. See "Where to Add Spans" in [Adding Custom Spans](/get-started/guides/custom-spans/). If nothing fits naturally, skip it and mention that custom spans exist.
+- **Logs:** enabling logs sends little on its own. Add one high-signal, structured log at a point that matters in this app, such as a login, a checkout, or a call to an external API. Put values in attributes, not the message. See "Where to Add Logs" in [What to Log in Sentry](/get-started/guides/logs/). This is the log you trigger in Step 4. Tell the user what you added.
+- **Metrics:** nothing is recorded automatically. Add one metric for a business KPI Sentry can't derive from errors or spans, such as orders placed or job queue depth. See "Where to Track Metrics" in [What Metrics to Track](/get-started/guides/metrics/). This is the metric you record in Step 4. Tell the user what you added.
 - **Session Replay:** keep the session sample rate low and the on-error rate high, and leave the docs' privacy masking on unless the user asks otherwise.
 - **Cron monitoring:** add check-ins around each scheduled job, using the page's monitor configuration so Sentry knows the schedule.
 - **Uptime monitoring:** there's no SDK code. Confirm the production URL with the user, check that it answers, then create the monitor. The Sentry CLI has no uptime command yet, so use the Sentry MCP server's `create_uptime_monitor` if it's connected. Otherwise, the user creates it in Sentry under **Monitors**; see [Uptime Monitoring](/product/monitors-and-alerts/monitors/uptime-monitoring/).
@@ -87,6 +89,13 @@ Offer follow-ups without starting them:
 - Ship the change to production, with the production sample rates and the `release` and `environment` options set.
 - An uptime monitor, if the app has a public URL and no monitor yet.
 - Another feature: logs, Session Replay, or profiling are common next steps.
+- Instrument the app's critical flows. Identify business-critical paths in the codebase, such as signup, checkout, or a key workflow or algorithm. Propose instrumentation for each, matching the signal to what's being measured:
+
+  - **A span** to understand how an operation executes, where time is spent, and where failures occur, such as a third-party API call or background job. See [Adding Custom Spans](/get-started/guides/custom-spans/).
+  - **A metric** to understand how often something happens or measure a quantity, such as completed signups, declined payments, or order totals. See [What Metrics to Track](/get-started/guides/metrics/).
+
+  One flow often needs both: a checkout span shows where the time went, and a failed-checkout counter shows how often it breaks.
+
 - Readable stack traces and releases: source maps for JavaScript, debug symbols for native and mobile, and [Releases](/product/releases/setup/) so issues link to the deploy that introduced them.
 
 ## When You're Done
