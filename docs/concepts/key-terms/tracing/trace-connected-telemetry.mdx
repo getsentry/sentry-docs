@@ -1,0 +1,77 @@
+---
+title: Correlate Errors, Logs, Metrics, and Traces with a Trace ID
+sidebar_title: Connected Telemetry Concept
+sidebar_order: 40
+description: >-
+  How connected telemetry removes the need to switch between tools to debug your application by linking key data types using a trace ID.
+---
+
+## The Problem
+
+Applications span multiple services and systems. When errors, logs, and metrics live in separate places, debugging can mean switching between data sources and losing valuable time and context. A single bug could involve copying a timestamp from an error, searching logs for the right window, and guessing which service and request were involved. Tying that back to a spike in a critical event like failed checkouts or slow logins means comparing timestamps across tools by hand. Each piece of data alone only tells one part of the story. When all of this data can be captured in one tool, and linked together, you can start at any point where a problem is captured, and follow data through to the root cause.
+
+### Why It Matters
+
+Context is expensive. Help your team and your agents see the whole picture without the cognitive overload of "which tool do I open first?" or "where do I find the correlating information to solve this problem?"
+
+Debugging goes faster when the evidence is already connected. Your team spends less time matching timestamps, and agents can work from the full picture instead of guessing from a single error or log line, or trying to connect the dots across tools.
+
+### Example: Tracing a Failed Checkout
+
+A customer can't check out. The frontend error only says the request failed with a 500.
+
+1. The trace follows the request from the browser to the payment service, where one database span timed out.
+
+2. The logs in that trace show the payment service waiting for a free database connection.
+
+The error appeared in the frontend, but the fix belongs in the payment service. With separate tools, each step would mean a new search and a guess about which timestamps match. Here, each step leads to the next, whether a person or an agent is investigating.
+
+### Example: Finding a Problem With No Errors
+
+Average order value suddenly drops. Nothing is throwing errors, and no requests are failing.
+
+1. A monitor on the order value metric flags the drop as an anomaly.
+
+2. Grouping the metric by release shows that the drop only affects the latest release.
+
+3. The low-value samples link to their traces, where the spans show the pricing service applying the same discount twice.
+
+4. The commits in that release include a change to the discount code.
+
+The metric was the only sign that something was wrong. The trace ID led from that metric to the affected requests, and the release pointed to the change that caused it.
+
+## Valuable Use Cases
+
+- An error with an unhelpful stack trace, where the logs in the same trace show an upstream API returned an empty payload.
+- "The page feels slow": the replay shows the slow click, the trace finds an N+1 query two services down, and a metric shows it started after a deploy.
+- Checkout fails in the frontend, but the real cause is a timeout in a downstream service.
+- A bug that hits one user: feedback leads to the replay, then the trace, then the logs.
+- An agent run fails mid-task: the trace shows which tool call broke, and the logs show what went into it.
+- A cron job fails overnight: the failed check-in links to the job's trace and errors.
+
+## How Connected Telemetry Works
+
+Different data types are connected through a shared key. By associating traces, logs, metrics, and other data types like errors and session replays with a common key, you can follow the flow of a request through your application and see all of the relevant information in one place.
+
+### How Connected Telemetry Works in Sentry
+
+In Sentry, that key is the `trace_id`. When an error, log, or metric is captured, it can be associated with a trace. That trace contains spans that represent the operations that happened during that request. Each span has a `span_id` and a `parent_span_id` that nest them into a waterfall. When you view a trace, you can see all of the spans and their relationships to each other, as well as any errors, logs, or metrics that are associated with those spans.
+
+Sentry's SDKs automatically attach the `trace_id`, and the connected data becomes available in [trace explorer](/product/trace-explorer/) and in [issue details](/product/issues/issue-details/) pages. You can also use the `trace_id` to search for related data in Sentry, or start an investigation with [Seer](/product/ai-in-sentry/seer/), Sentry's AI agent.
+
+Sentry also tracks what changed in your application, including [releases and deploys](/product/releases/), [commits](/product/issues/suspect-commits/), and [feature flags](/product/issues/issue-details/feature-flags/). You can go from the telemetry that shows a problem to the change that likely caused it.
+
+Learn the details of [How Sentry Connects Traces, Logs, and Metrics with a Trace ID](/concepts/key-terms/tracing/sentry-trace-connected-telemetry-reference/).
+
+![Diagram showing errors, logs, spans, metrics, replays, cron check-ins, and user feedback connected by one shared trace ID. Profiles connect through spans.](./img/connected-telemetry.png)
+
+_A replay can link to several traces, and some connections depend on your SDK and setup._
+
+## Related
+
+- [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/)
+- [Trace View](/concepts/key-terms/tracing/trace-view/)
+- [Sample Rates](/concepts/key-terms/sample-rates/)
+- [Search Syntax](/concepts/search/)
+- [Data Retention Periods](/security-legal-pii/security/data-retention-periods/)
+- [Trace Propagation spec (SDK developers)](https://develop.sentry.dev/sdk/foundations/trace-propagation/)
