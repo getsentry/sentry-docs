@@ -45,3 +45,20 @@ monolog:
       name: sentry_breadcrumbs
       id: Sentry\Monolog\BreadcrumbHandler
 ```
+
+## Skip Issue Reporting for a Log Record
+
+<Alert level="info">Requires `sentry/sentry` version 4.40.0 or later.</Alert>
+
+If you use `Sentry\Monolog\LogToSentryIssueHandler` or `Sentry\Monolog\ExceptionToSentryIssueHandler` to create Sentry issues from Monolog records, you can skip individual records. Set `sentry_ignore` to `true` in the record's context:
+
+```php
+$logger->warning('Invalid CSV row', [
+    'row' => 42,
+    'sentry_ignore' => true,
+]);
+```
+
+The record doesn't create an issue, but the breadcrumb handler still records it. The logs handler still sends it as a log, unless its context contains an exception.
+
+This only affects records you log yourself. The bundle still reports unhandled exceptions.
