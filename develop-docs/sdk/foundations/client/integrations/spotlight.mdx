@@ -199,6 +199,9 @@ When Spotlight is enabled, SDKs MUST implement the following data collection beh
   copies the DSN's envelopes can't send it to Spotlight.
 - When sampling drops an item, SDKs **MUST** still record it and send it to Spotlight only. The sampling decision in trace headers
   and the `sample_rate` client reports for the DSN stay as they are without Spotlight.
+- Without a traces sample rate, there's no sampling decision. SDKs **MUST** still record spans for Spotlight, but turning on Spotlight
+  **MUST NOT** add or change the sampled flag in outgoing `sentry-trace` headers, or the sampling values in outgoing `baggage`. Otherwise,
+  the services that the app calls would sample differently.
 
 For example, with a DSN, one error, and one span:
 
@@ -206,6 +209,7 @@ For example, with a DSN, one error, and one span:
 |----------------------------------------|----------|----------------|
 | `1.0` | The error and the span | The error and the span |
 | `0.0` | Neither. The client report counts both as `sample_rate` | The error and the span |
+| Not set | The error. The client report doesn't count the span | The error and the span |
 
 ### Hooks
 
