@@ -142,15 +142,22 @@ Flue is the exception to this composition. Its blueprint owns the host and model
 
 ## Tracking Conversations
 
-[Conversations](/product/agents/conversations/) groups multi-turn AI activity into a single replay of messages and tool calls. Use `setConversationId()` so every AI span in a chat session shares the same `gen_ai.conversation.id`.
+[Conversations](/product/agents/conversations/) groups multi-turn AI activity into a single replay of messages and tool calls. Every AI span in a chat session needs the same `gen_ai.conversation.id`.
 
-Some integrations read a conversation ID that your code already passes to the AI library:
+Some integrations set the conversation ID for you. They take it from a value your code passes to the AI library, or from the framework's own session:
 
-- **OpenAI:** the ID of an [OpenAI conversation](https://platform.openai.com/docs/guides/conversation-state), passed as the `conversation` parameter of `responses.create()`, or returned by `conversations.create()`. Chat Completions calls never get a conversation ID.
+- **OpenAI:** the ID of an [OpenAI conversation](https://platform.openai.com/docs/guides/conversation-state), passed as the `conversation` parameter of `responses.create()`, or returned by `conversations.create()`. Chat Completions calls don't get one automatically.
 - **Vercel AI SDK** (SDK `11.5.0` and higher): `providerOptions.openai.conversation`.
 - **LangChain and LangGraph** (SDK `11.5.0` and higher): `thread_id`, `session_id`, or `sessionId` in the run's `metadata` or `configurable`.
+- **Anthropic** (SDK `11.12.0` and higher): the session ID of a Managed Agents session tool runner. Other Anthropic calls don't get one automatically.
+- **TanStack AI** (SDK `11.21.0` and higher): the `threadId` passed to `chat()`.
+- **Mastra:** the memory thread ID.
+- **Flue:** the Flue conversation ID.
+- **Eve:** the Eve session ID, when you use `eveInstrumentation()` or `eveConversationHook()`.
+- **Pi Durable:** the session ID that Pi Durable stores for the conversation. If there is none, the SDK creates an ID.
+- **Cloudflare Agents SDK:** an ID that the SDK creates for each agent.
 
-The Cloudflare Agents SDK creates a conversation ID for each agent. For everything else (including Workers AI), set the ID yourself at the start of **every request or operation that makes AI calls**, before those calls run. Reuse the same session ID across messages in the chat. If your app has no chat session, such as an endpoint that answers one prompt per request, skip the conversation ID: there's nothing to group, and the AI spans still show up in traces and the [Agents Dashboard](/product/agents/dashboards/). The ID is applied to AI-related spans on the current isolation scope (which is typically request-scoped). Pass `null` to unset it.
+In all other cases (including Workers AI), call `setConversationId()` yourself at the start of **every request or operation that makes AI calls**, before those calls run. Reuse the same session ID across messages in the chat. If your app has no chat session, such as an endpoint that answers one prompt per request, skip the conversation ID: there's nothing to group, and the AI spans still show up in traces and the [Agents Dashboard](/product/agents/dashboards/). The ID is applied to AI-related spans on the current isolation scope (which is typically request-scoped). Pass `null` to unset it.
 
 ```javascript
 Sentry.setConversationId("conv_abc123");

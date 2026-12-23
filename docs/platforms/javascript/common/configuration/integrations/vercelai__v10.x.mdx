@@ -179,13 +179,38 @@ On both entrypoints, adding the integration is not enough on its own. Cloudflare
 
 ## Record Inputs and Outputs
 
-Prompts and completions are not captured by default, because they usually contain user data. Turn recording on with `recordInputs` and `recordOutputs`.
+Prompts and completions usually contain user data. Control whether they're captured with `recordInputs` and `recordOutputs`. If you set neither, the default depends on your AI SDK version:
+
+- **AI SDK v7:** not captured, unless `dataCollection.genAI` turns recording on.
+- **AI SDK v6 and below:** captured on every call that sets `experimental_telemetry: { isEnabled: true }`, even if `dataCollection.genAI` is off. On calls that don't set `isEnabled`, `dataCollection.genAI` decides.
+
+<PlatformSection supported={['javascript.cloudflare', 'javascript.deno', 'javascript.nextjs']}>
+
+<Alert level="warning" title="Recording is on by default with AI SDK v6 and below">
+
+You need `isEnabled: true` on every call to get spans, so your prompts and completions are sent to Sentry unless you turn recording off. Set both options to `false` on each call, or on the constructor for `ToolLoopAgent`:
+
+```javascript
+const result = await generateText({
+  model: openai("gpt-4o"),
+  experimental_telemetry: {
+    isEnabled: true,
+    recordInputs: false,
+    recordOutputs: false,
+  },
+});
+```
+
+</Alert>
+
+</PlatformSection>
 
 Sentry resolves both settings in this order, and stops at the first one that is set:
 
 1. The integration option — applies to every call.
-2. The call's `experimental_telemetry` — applies to that call.
-3. <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.genAI`</PlatformLink> — applies to every call.
+2. The call's `recordInputs` and `recordOutputs` in `experimental_telemetry` — applies to that call.
+3. The call's `isEnabled: true` — turns recording on for that call (AI SDK v6 and below only).
+4. <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.genAI`</PlatformLink> — applies to every call.
 
 The integration option wins over the call, not the other way around. If you set `recordInputs: false` on the integration, no call site can turn it back on.
 
@@ -358,6 +383,8 @@ const result = await generateText({
 ```
 
 For `ToolLoopAgent`, set it on the constructor instead. See [ToolLoopAgent](#toolloopagent).
+
+With AI SDK v6 and below, `isEnabled: true` also records prompts and completions. To prevent that, set `recordInputs: false` and `recordOutputs: false` next to it. See [Record inputs and outputs](#record-inputs-and-outputs).
 
 </PlatformSection>
 
@@ -612,7 +639,7 @@ const result = await generateText({
 
 <Expandable title="Why are my prompts and completions missing?">
 
-Recording is off unless you turn it on. Check, in order:
+Check, in order:
 
 1. `recordInputs` and `recordOutputs` are set. See [Record inputs and outputs](#record-inputs-and-outputs).
 2. You set them in a place the runtime reads. Some runtimes ignore the integration options and take them per call only.
