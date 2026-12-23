@@ -183,8 +183,8 @@ When Spotlight is enabled, SDKs MUST implement the following data collection beh
 ### Independence From the DSN
 
 - SDKs **MUST** start and send to Spotlight without a DSN.
-- What the DSN gets **MUST** be the same with and without Spotlight. This includes events, client reports, and the sampling decision in trace
-  headers.
+- Spotlight **MUST NOT** change which items the DSN gets, the sampling decision in trace headers, or the client reports. Fields inside an
+  item or header **MAY** differ, such as the span ID of an error whose trace isn't sampled.
 - A failing, slow, or rate-limited DSN **MUST NOT** stop or delay sending to Spotlight. A failing, slow, or rate-limited Spotlight server
   **MUST NOT** stop or delay sending to the DSN.
 - SDKs **MUST NOT** record, consume, or change [client reports](/sdk/telemetry/client-reports/) because of what happens to a Spotlight
@@ -197,8 +197,8 @@ When Spotlight is enabled, SDKs MUST implement the following data collection beh
   This also applies when the app sets no traces sample rate, or continues a trace that isn't sampled.
 - SDKs **MUST** apply this rule before they build the envelope. Data that sampling drops never reaches an envelope, so a transport that only
   copies the DSN's envelopes can't send it to Spotlight.
-- When sampling drops an item, SDKs **MUST** still record it and send it to Spotlight only. The DSN's sampling decision, its trace
-  headers, and its `sample_rate` client reports stay as they are without Spotlight.
+- When sampling drops an item, SDKs **MUST** still record it and send it to Spotlight only. The sampling decision in trace headers
+  and the `sample_rate` client reports for the DSN stay as they are without Spotlight.
 
 For example, with a DSN, one error, and one span:
 
@@ -209,7 +209,8 @@ For example, with a DSN, one error, and one span:
 
 ### Hooks
 
-- Spotlight gets data after event processors and hooks, such as `before_send`, `before_send_transaction`, and `before_send_log`, have run.
+- Spotlight gets data after event processors and hooks, such as `before_send`, `before_send_transaction`, and `before_send_log`, have run. So these
+  also run for items that sampling drops.
 - If a hook or a filter, such as `ignore_errors`, drops an item, SDKs **MUST NOT** send it to Spotlight.
 
 ### Telemetry Types
