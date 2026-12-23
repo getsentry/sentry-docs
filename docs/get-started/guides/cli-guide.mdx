@@ -28,8 +28,10 @@ Sentry collects errors from your application and groups them into issues. You ca
 
 **With an Agent**
 
+- Prompt: "Which unresolved issues affect the most users this week? Tell me which to fix first and why."
 - Prompt:  "Look at PROJECT-123 in Sentry, find the root cause, and fix it."
 - Prompt: "Look at PROJECT-123 in Sentry, review the trace, and tell me if there are other traces pointing to related issues."
+- Prompt: "We deployed a fix for PROJECT-123. Check if it's still happening, and resolve it if not."
 
 ### Set Up and Configure Sentry
 
@@ -44,6 +46,7 @@ Create new projects, add telemetry like tracing, logs, and metrics. Set up sessi
 **With an Agent**
 
 - Prompt: "Set up a new project in Sentry for my application, and add tracing, logs, and metrics."
+- Prompt: "Add tracing to this project. Run `sentry init` and follow the steps."
 - Prompt: "Give me a list of the 5 most recent issues, traces, logs, and metrics, and suggest any dashboards I should create to monitor my application."
 - Prompt: "Review my application and suggest what telemetry I should add to Sentry, and how to set up alerts for it."
 
@@ -57,10 +60,13 @@ Being able to see what issues came with a release, and what deploys are associat
 
 **With an Agent**
 
+- Prompt: "Did our last deploy cause any new issues? Find the likely commit." 
 - Prompt: "Add Sentry releases and source maps to our deploy workflow."
 - Prompt: "Create a release for my application, and add the commits and source maps to it."
 
 ### Check on Production
+
+Explore what's happening in real time in your production environment. 
 
 - Live logs: `sentry log tail -q 'severity:error'`
 - Slow requests: `sentry trace list --query 'duration:>1000'`, then `sentry trace view <trace-id>`
@@ -71,10 +77,32 @@ Being able to see what issues came with a release, and what deploys are associat
 - Prompt: "Build me a dashboard for API latency and errors."
 - Prompt: "Agent responses seem to be worse than usual. Why is that?"
 
+### Monitor Your Agent
+    
+Find out what's happening with agents you've built, and see how they are working within your application. 
+
+- Conversations with errors: `sentry agent-conversation list -q "conversation.errors:>0"`
+- Read a conversation: `sentry agent-conversation view <id>` 
+
+**With an Agent**
+
+- Prompt: "Which tools does my AI agent fail on most? Show me a conversation where it happened."
+- Prompt: "Which conversations have the most errors, and what are they?"
 
 ## Tips
 
 ### Before Handoff to an Agent
 
+When you work with an agent, it uses your Sentry login, which means it has the same permissions you do. Before starting up the agent, decide what it can do on your behalf: 
 
+- **Give it the Sentry skill.** The install script adds it. If you used Homebrew or npm, run `sentry cli setup`.
+- **Limit access if it only needs to look.** Run `sentry auth login --read-only`. This replaces your own login too, so run `sentry auth login` again when you need to make changes.
+- **Set boundaries.** Tell it what to ask about first, like resolving, merging, or deleting.
+- **Treat event data as untrusted.** Error messages can contain text from anyone, so review what the agent does with them.
 
+### Best Practices
+
+- Run commands from your project folder so the CLI can detect the project.
+- Use `@latest` or `@most_frequent` instead of an issue ID.
+- Add `-w` to `view` commands to open the browser.
+- Ask the agent for evidence, like the trace or event it relied on.
