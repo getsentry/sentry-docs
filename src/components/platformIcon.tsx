@@ -329,6 +329,8 @@ import XboxSVGLarge from 'platformicons/svg_80x80/xbox.svg';
 import EveSVG from 'sentry-docs/icons/eve.svg';
 import ExpoSVG from 'sentry-docs/icons/expo.svg';
 import FlueSVG from 'sentry-docs/icons/flue.svg';
+// Placeholder until https://github.com/getsentry/platformicons/issues/254 adds the icon.
+import VoidSVG from 'sentry-docs/icons/void.svg';
 
 const formatToSVG = {
   HTML5: {
@@ -977,6 +979,10 @@ const formatToSVG = {
     sm: VueSVG,
     lg: VueSVGLarge,
   },
+  void: {
+    sm: VoidSVG,
+    lg: VoidSVG,
+  },
   wasm: {
     sm: WasmSVG,
     lg: WasmSVGLarge,
@@ -1111,6 +1117,7 @@ export const PLATFORM_TO_ICON = {
   'javascript-svelte': 'svelte',
   'javascript-sveltekit': 'svelte',
   'javascript-tanstackstart-react': 'tanstack',
+  'javascript-void': 'void',
   'javascript-vue': 'vue',
   'javascript-wasm': 'wasm',
   ionic: 'ionic',
@@ -1226,6 +1233,7 @@ export const PLATFORM_TO_ICON = {
   vercel: 'vercel',
   vercelai: 'vercel',
   visualbasic: 'visual-basic',
+  void: 'void',
   windows: 'windows',
   xbox: 'xbox',
   // Don't add new platforms down here!

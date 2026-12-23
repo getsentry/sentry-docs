@@ -1,0 +1,214 @@
+---
+title: Manual Setup
+sidebar_order: 1
+description: "Learn how to manually set up Sentry in your Void app on Cloudflare and capture your first errors and traces."
+sdk: sentry.javascript.cloudflare
+fallbackGuide: javascript.cloudflare
+icon: void
+runtime: cloudflare
+categories:
+  - server
+  - serverless
+  - server-only
+keywords:
+  - void
+  - void.cloud
+  - cloudflare
+  - vite
+---
+
+<PlatformContent includePath="sentry-init/manual-setup-callout" />
+
+This guide sets up Sentry in a [Void](https://void.cloud/) app that runs on Cloudflare, either in your own Cloudflare account or on a Void platform. Void generates the Worker entry each time it builds your app, so there's no entry file for you to wrap. The Sentry Vite plugin wraps the generated entry instead.
+
+<Include name="void/meta-frameworks-alert" />
+
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+- A Void app (`void` version `1.18.0` or above) with the `cloudflare` target, which is Void's default
+- `@sentry/cloudflare` version `11.29.0` or above
+
+<StepConnector selector="h2" showNumbers={true}>
+
+## Install
+
+Add the Sentry Cloudflare SDK to your app:
+
+```bash {tabTitle:npm}
+npm install @sentry/cloudflare --save
+```
+
+```bash {tabTitle:yarn}
+yarn add @sentry/cloudflare
+```
+
+```bash {tabTitle:pnpm}
+pnpm add @sentry/cloudflare
+```
+
+Then add `wrangler` as a dev dependency. Void doesn't install it, but the Sentry Vite plugin uses it to read the bindings of your app. Without it, your Durable Objects aren't instrumented, and the build doesn't warn you.
+
+```bash {tabTitle:npm}
+npm install wrangler --save-dev
+```
+
+```bash {tabTitle:yarn}
+yarn add wrangler --dev
+```
+
+```bash {tabTitle:pnpm}
+pnpm add wrangler --save-dev
+```
+
+## Configure
+
+**Error Monitoring** starts working as soon as you configure the SDK. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
+This guide also enables **Tracing**.
+
+<Include name="quick-start-features-expandable" />
+
+### Add the Vite Plugin
+
+Add `sentryCloudflareVitePlugin` to your `vite.config.ts`, after `voidPlugin`:
+
+```typescript {filename:vite.config.ts} {diff}
++import { sentryCloudflareVitePlugin } from "@sentry/cloudflare/vite";
+ import { defineConfig } from "vite";
+ import { voidPlugin } from "void";
+
+ export default defineConfig({
+   plugins: [
+     voidPlugin(),
++    sentryCloudflareVitePlugin(),
+   ],
+ });
+```
+
+At build time, the plugin instruments:
+
+- The Worker entry that Void generates, including your routes and the files in `middleware/`
+- Durable Objects in `durable-objects/` and WebSocket routes (`*.ws.ts`)
+- Workflows in `workflows/`
+- Named Worker exports in `worker.exports.ts`
+- Supported packages that your app bundles, such as database clients
+
+To see all options, read about the [Sentry Cloudflare Vite plugin](/platforms/javascript/guides/cloudflare/install/vite-plugin/).
+
+### Add Your Sentry Options
+
+Create an `instrument.server.ts` file in the root of your project, next to `vite.config.ts`. The plugin looks for this file name and uses the default export as the Sentry options. Keep the file in the root even if you set `sourceDir` in your `void.config.ts`.
+
+The snippet also turns on:
+
+- Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
+
+```typescript {filename:instrument.server.ts}
+import { defineCloudflareOptions } from "@sentry/cloudflare";
+
+export default defineCloudflareOptions((env) => ({
+  dsn: "___PUBLIC_DSN___",
+
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of spans for tracing.
+  // We recommend reducing this value in production.
+  tracesSampleRate: 1.0,
+}));
+```
+
+<Expandable title="Using an existing Worker entry?">
+
+If you set [`cloudflare.main`](https://void.cloud/integrations/cloudflare#keep-your-worker-entrypoint) in your `void.config.ts`, Void uses your own Worker entry and doesn't generate one. The plugin then wraps that entry, and looks for `instrument.server.ts` next to it. For example, if `cloudflare.main` is `src/index.ts`, create `src/instrument.server.ts`.
+
+This setup always needs `wrangler`. Without it, the plugin prints a warning and turns auto-instrumentation off.
+
+</Expandable>
+
+### Turn On Node.js Compatibility
+
+The SDK needs [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/). Without it, your Worker doesn't start. Add the `nodejs_compat` flag to your `void.config.ts`:
+
+```typescript {filename:void.config.ts} {diff}
+ import { defineConfig } from "void/config";
+
+ export default defineConfig({
+   worker: {
+     compatibility_date: "2026-02-24",
++    compatibility_flags: ["nodejs_compat"],
+   },
+ });
+```
+
+With a `compatibility_date` of `2026-08-04` or later, Cloudflare turns on Node.js compatibility by default, and you don't need the flag.
+
+### Add Readable Stack Traces With Source Maps
+
+To see your original code in stack traces, upload your source maps with the Sentry Vite plugin. Install it as a dev dependency:
+
+```bash {tabTitle:npm}
+npm install @sentry/bundler-plugins --save-dev
+```
+
+```bash {tabTitle:yarn}
+yarn add @sentry/bundler-plugins --dev
+```
+
+```bash {tabTitle:pnpm}
+pnpm add @sentry/bundler-plugins --save-dev
+```
+
+Add `sentryVitePlugin` after your other plugins. By default, Void leaves your source code out of the Worker's source maps, so also set `sourcemapExcludeSources` to `false`:
+
+```typescript {filename:vite.config.ts} {diff}
++import { sentryVitePlugin } from "@sentry/bundler-plugins/vite";
+ import { sentryCloudflareVitePlugin } from "@sentry/cloudflare/vite";
+ import { defineConfig } from "vite";
+ import { voidPlugin } from "void";
+
+ export default defineConfig({
+   plugins: [
+     voidPlugin(),
+     sentryCloudflareVitePlugin(),
++    sentryVitePlugin({
++      org: "___ORG_SLUG___",
++      project: "___PROJECT_SLUG___",
++      authToken: process.env.SENTRY_AUTH_TOKEN,
++    }),
+   ],
++  environments: {
++    void_worker: {
++      build: {
++        rolldownOptions: { output: { sourcemapExcludeSources: false } },
++      },
++    },
++  },
+ });
+```
+
+<Include name="void/source-maps-auth-token" />
+
+The plugin removes the source maps from the build output after the upload. If you want Void to upload them to Cloudflare too, for readable stack traces in Workers Logs, set [`sourcemaps.delete`](/platforms/javascript/sourcemaps/uploading/bundler-plugin-options/#sourcemaps.delete) to `false`.
+
+### Control the Data You Send to Sentry
+
+<PlatformContent includePath="getting-started-data-collection" />
+
+<Include name="void/logs-metrics-verify" />
+
+<Include name="void/next-steps" />
+
+For more on what the SDK can do in the Workers runtime, see the [Cloudflare-specific features](/platforms/javascript/guides/cloudflare/features/).
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK?">
+
+- **Your Worker doesn't start, or the build warns about unexpected Node.js imports.** [Turn on Node.js compatibility](#turn-on-nodejs-compatibility).
+- **Calls to your Durable Objects have no spans.** Check that `wrangler` is in your `devDependencies`.
+- **Spans have a duration of `0ms`.** The Cloudflare Workers runtime only advances its clock after I/O. See [Known Limitations](/platforms/javascript/guides/cloudflare/#known-limitations).
+- Find various topics in [Cloudflare troubleshooting](/platforms/javascript/guides/cloudflare/troubleshooting/)
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
+
+</StepConnector>

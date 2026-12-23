@@ -1,0 +1,114 @@
+---
+title: Void on Bun
+sidebar_title: Bun
+sidebar_order: 3
+description: "Learn how to manually set up Sentry in your Void app on Bun and capture your first errors and traces."
+runtime: bun
+---
+
+This guide sets up Sentry in a [Void](https://void.cloud/) app that you build for Bun. Void bundles its router into the server build, so the setup has two parts: a Vite plugin that instruments the router at build time, and an instrument file that starts Sentry before your server.
+
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+- A Void app (`void` version `1.18.0` or above) with [`target: "bun"`](https://void.cloud/integrations/nodejs-bun-deno) in its `void.config.ts`
+- `@sentry/bun` and `@sentry/node` version `11.29.0` or above
+
+<StepConnector selector="h2" showNumbers={true}>
+
+## Install
+
+Add the Sentry Bun SDK, which runs in your app, and the Sentry Node SDK, which contains the Vite plugin for your build:
+
+```bash
+bun add @sentry/bun @sentry/node
+```
+
+## Configure
+
+**Error Monitoring** starts working as soon as you call `Sentry.init()`. **Logs** and **Application Metrics** need no extra configuration, and you'll learn how to send them in steps [#3](#send-logs) and [#4](#send-application-metrics-).
+This guide also enables **Tracing**.
+
+<Include name="quick-start-features-expandable" />
+
+### Add the Vite Plugin
+
+Add `sentryVitePlugin` from `@sentry/node/vite` to your `vite.config.ts`, after your other plugins. It instruments your routes and middleware, and uploads your source maps, so stack traces in Sentry show your original code:
+
+```typescript {filename:vite.config.ts} {diff}
++import { sentryVitePlugin } from "@sentry/node/vite";
+ import { defineConfig } from "vite";
+ import { voidPlugin } from "void";
+
+ export default defineConfig({
+   plugins: [
+     voidPlugin(),
++    sentryVitePlugin({
++      org: "___ORG_SLUG___",
++      project: "___PROJECT_SLUG___",
++      authToken: process.env.SENTRY_AUTH_TOKEN,
++    }),
+   ],
+ });
+```
+
+<Include name="void/source-maps-auth-token" />
+
+### Initialize Sentry
+
+Create an `instrument.mjs` file in the root of your project.
+
+The snippet also turns on:
+
+- Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
+
+```javascript {filename:instrument.mjs}
+import * as Sentry from "@sentry/bun";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of spans for tracing.
+  // We recommend reducing this value in production.
+  tracesSampleRate: 1.0,
+});
+```
+
+### Start Your App
+
+Load the instrument file with the `--preload` flag when you start the built server:
+
+```json {filename:package.json}
+{
+  "scripts": {
+    "build": "vite build",
+    "start": "bun --preload ./instrument.mjs dist/ssr/index.js"
+  }
+}
+```
+
+### Control the Data You Send to Sentry
+
+<PlatformContent
+  includePath="getting-started-data-collection"
+  platform="javascript"
+  noGuides
+/>
+
+<Include name="void/logs-metrics-verify" />
+
+<Include name="void/next-steps" />
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK?">
+
+- **Nothing reaches Sentry.** Check that your start command loads `instrument.mjs` with `--preload`. Importing the file from your app doesn't work, because Void generates the server entry.
+- **Requests aren't named after their routes, or middleware has no spans.** Check that `sentryVitePlugin` is in your `vite.config.ts`, then build your app again.
+- Find various topics in <PlatformLink to="/troubleshooting/">Troubleshooting</PlatformLink>
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
+
+</StepConnector>
