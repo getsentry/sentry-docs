@@ -20,6 +20,21 @@ $baggageHeader = $request->getHeaderLine('baggage');
 
 Sentry's `\Sentry\continueTrace()` function will extract the given headers, try to find the `sentry-trace` and `baggage` headers, and store them in memory for later use.
 
+<PlatformSection notSupported={["php.laravel"]}>
+
+### Continue a Trace From Environment Variables
+
+As of `sentry/sentry` `5.0.0` and `sentry/sentry-symfony` `6.0.0`, scripts and console commands automatically continue the trace in these environment variables, so you don't need to call `\Sentry\continueTrace()`:
+
+- `SENTRY_TRACE`: the value of the `sentry-trace` header
+- `SENTRY_BAGGAGE`: the value of the `baggage` header
+
+To turn this off, set `SENTRY_USE_ENVIRONMENT=false`.
+
+The SDK doesn't read these variables in contexts you start with `\Sentry\startContext()` or `\Sentry\withContext()`. Call `\Sentry\continueTrace()` there instead.
+
+</PlatformSection>
+
 ## Step 2) Inject Tracing Information to Outgoing Requests
 
 For distributed tracing to work, the two headers `sentry-trace` and `baggage`, must now also be added to outgoing requests. If you pregenerate HTML on the server-side, you might want to take a look at option 2 as well, which describes how to pass on tracing information through HTML meta tags.
