@@ -61,6 +61,32 @@ Grouping in Sentry is different for events with stack traces and without. As a r
 
 </SdkOption>
 
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+<SdkOption name="send_default_pii" type='bool' defaultValue='false'>
+
+Removed in version `5.0.0`. The SDK ignores this option. Use [`data_collection`](#data_collection) instead.
+
+In versions prior to `5.0.0`, this flag makes active integrations add certain personally identifiable information (PII). It is ignored if `data_collection` is set.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+<SdkOption name="send_default_pii" type='bool' defaultValue='false'>
+
+Removed in version `6.0.0`. A configuration that still sets this option is rejected. Use [`data_collection`](#data_collection) instead.
+
+In versions prior to `6.0.0`, this flag makes active integrations add certain personally identifiable information (PII). It is ignored if `data_collection` is set.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 <SdkOption name="send_default_pii" type='bool' defaultValue='false'>
 
 If this flag is enabled, certain personally identifiable information (PII) is added by active integrations.
@@ -79,11 +105,13 @@ If you set both, `send_default_pii` is ignored.
 
 </SdkOption>
 
+</PlatformSection>
+
 <PlatformSection notSupported={["php.laravel", "php.symfony"]}>
 
-<SdkOption name="data_collection" type='array|\Sentry\DataCollection\DataCollectionOptions|null' defaultValue='null' availableSince="4.33.0">
+<SdkOption name="data_collection" type='array|\Sentry\DataCollection\DataCollectionOptions' defaultValue='[]' availableSince="4.33.0">
 
-Controls which categories of data the SDK collects automatically, replacing the single `send_default_pii` boolean with a per-category configuration. All keys are optional.
+Controls which categories of data the SDK collects automatically. All keys are optional.
 
 ```php
 \Sentry\init([
@@ -95,9 +123,9 @@ Controls which categories of data the SDK collects automatically, replacing the 
 ]);
 ```
 
-Passing a `data_collection` array opts you into its defaults, which are more permissive than `send_default_pii` set to `false`. Any key you don't set falls back to its default, so the SDK collects rich debugging context (the user's IP address, cookies, and request and response bodies) and scrubs values whose keys match the built-in sensitive denylist (`auth`, `token`, `password`, and similar).
+Any key you don't set falls back to its default, so the SDK collects rich debugging context (the user's IP address, cookies, and request and response bodies) and scrubs values whose keys match the built-in sensitive denylist (`auth`, `token`, `password`, and similar).
 
-If you set both `data_collection` and `send_default_pii`, `send_default_pii` is ignored. The `context_lines` option is ignored as well, in favor of `frame_context_lines`.
+In versions prior to `5.0.0`, the default is `null`, which keeps the legacy `send_default_pii` and `context_lines` options. Passing an array opts you into the defaults above, and the two legacy options are then ignored.
 
 For the full reference of available keys and their defaults, see <PlatformLink to="/data-management/data-collection/">Data Collection</PlatformLink>.
 
@@ -107,9 +135,9 @@ For the full reference of available keys and their defaults, see <PlatformLink t
 
 <PlatformSection supported={["php.symfony"]}>
 
-<SdkOption name="data_collection" type='array|null' defaultValue='null' availableSince="5.14.0">
+<SdkOption name="data_collection" type='array|null' defaultValue='{}' availableSince="5.14.0">
 
-Controls which categories of data the SDK collects automatically, replacing the single `send_default_pii` boolean with a per-category configuration. All keys are optional.
+Controls which categories of data the SDK collects automatically. All keys are optional.
 
 {/* prettier-ignore */}
 ```yaml {filename:config/packages/sentry.yaml}
@@ -120,9 +148,9 @@ sentry:
             http_bodies: ['incomingRequest']
 ```
 
-Setting `data_collection` opts you into its defaults, which are more permissive than `send_default_pii` set to `false`. Any key you don't set falls back to its default, so the SDK collects rich debugging context (the logged-in user, cookies, request and response bodies, and database query parameters) and scrubs values whose keys match the built-in sensitive denylist (`auth`, `token`, `password`, and similar). Set it to `{}` to apply the defaults of every key.
+Any key you don't set falls back to its default, so the SDK collects rich debugging context (the logged-in user, cookies, request and response bodies, and database query parameters) and scrubs values whose keys match the built-in sensitive denylist (`auth`, `token`, `password`, and similar). Omitting the option, `~` (`null`), and `{}` all apply the defaults of every key.
 
-If you set both `data_collection` and `send_default_pii`, `send_default_pii` is ignored. The `context_lines` option is ignored as well, in favor of `frame_context_lines`.
+In versions prior to `6.0.0`, omitting the option or setting it to `~` keeps the legacy `send_default_pii` and `context_lines` options. Setting it opts you into the defaults above, and the two legacy options are then ignored.
 
 For the full reference of available keys and their defaults, see <PlatformLink to="/data-management/data-collection/">Data Collection</PlatformLink>.
 
@@ -293,7 +321,23 @@ By default, the error types reported are determined by the value returned by the
 
 The number of context lines for each frame in the stack trace when loading a file.
 
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+Removed in version `5.0.0`. Use the <PlatformLink to="/data-management/data-collection/#source-context">`frame_context_lines`</PlatformLink> key of [`data_collection`](#data_collection) instead. In versions prior to `5.0.0`, this option is ignored when `data_collection` is set.
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+Removed in version `6.0.0`. Use the <PlatformLink to="/data-management/data-collection/#source-context">`frame_context_lines`</PlatformLink> key of [`data_collection`](#data_collection) instead. In versions prior to `6.0.0`, this option is ignored when `data_collection` is set.
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 This option is ignored when [`data_collection`](#data_collection) is set. Use its <PlatformLink to="/data-management/data-collection/#source-context">`frame_context_lines`</PlatformLink> key instead.
+
+</PlatformSection>
 
 </SdkOption>
 
