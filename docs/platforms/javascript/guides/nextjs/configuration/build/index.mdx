@@ -203,11 +203,24 @@ If set to `true`, the Sentry SDK will attempt to tree-shake any debugging code w
 
 </SdkOption>
 
-<SdkOption name="bundleSizeOptimizations.excludeTracing" type="boolean">
+<SdkOption name="bundleSizeOptimizations.excludeTracing" type="boolean | object">
 
 If set to `true`, the Sentry SDK will attempt to tree-shake code related to tracing and performance monitoring.
 
-**Notice:** Do not enable this when using any performance monitoring-related SDK features.
+To exclude tracing from only one side of your app, pass an object instead. `client` covers the browser build, and `server` covers both the Node.js and the edge runtime builds. A build you leave out keeps tracing. This works with both webpack and Turbopack.
+
+<AvailableSince version="11.29.0" />
+
+```javascript {filename:next.config.ts}
+export default withSentryConfig(nextConfig, {
+  bundleSizeOptimizations: {
+    // Keep tracing on the server, but remove it from the browser bundle
+    excludeTracing: { client: true },
+  },
+});
+```
+
+**Notice:** Do not exclude tracing from a build that uses any performance monitoring-related SDK features. When you exclude tracing from the client, the SDK also ignores `tracesSampleRate` and `tracesSampler` in the browser, so no spans are sent from there, including manual ones.
 
 </SdkOption>
 
