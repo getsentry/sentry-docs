@@ -75,7 +75,7 @@ const md5 = (data: BinaryLike) => createHash('md5').update(data).digest('hex');
 
 // Mixed into every cache key. Bump it when a change to the shared remark/rehype
 // options below should rebuild every cached page, not just pages whose source changed.
-const MDX_PIPELINE_VERSION = '2';
+const MDX_PIPELINE_VERSION = '3';
 
 // A cached page keeps the output of the plugins that compiled it. Hashing the
 // plugin's own source into the key of the pages it rewrites gives those pages a
