@@ -7,9 +7,11 @@ sidebar_order: 2
 og_image: /og-images/platforms-javascript-guides-aws-lambda-install-npm.png
 ---
 
-Deploy `@sentry/aws-serverless` with your Lambda Event Function. You can use [environment variables](#option-a-automatic-setup-recommended) or [a custom initialization file](#option-b-manual-setup). Both options preload the SDK and instrument your handler automatically.
+In this guide you will learn how to set up the `@sentry/aws-serverless` SDK for AWS Lambda Event Functions using NPM.
+We recommend starting the SDK automatically via environment variables so that you only have to make minimal code changes to your function.
+If you need more control over the SDK setup, you can also [initialize the SDK in code](#option-b-manual-setup).
 
-If you prefer to get the SDK and the event delivery extension without packaging Sentry dependencies, use the [Lambda Layer](/platforms/javascript/guides/aws-lambda/install/layer/).
+However, you need to modify your code and deploy the Sentry dependencies alongside your function code. If you're looking for the most simple way to set up Sentry, use the [Lambda Layer](/platforms/javascript/guides/aws-lambda/install/layer/) instead.
 
 ## 1. Prerequisites
 
@@ -84,9 +86,11 @@ That's it - make sure to re-deploy your function and you're all set!
 
 ### Option B: Manual Setup
 
-To customize `Sentry.init()`, create one of the following files at the root of your deployment package. Keep initialization separate from your handler module.
+To further customize the SDK setup, you can also manually initialize the SDK in your lambda function. The benefit of this installation method is that you can fully customize your Sentry SDK setup in a `Sentry.init` call.
 
-```javascript {filename:instrument.cjs} {tabTitle:CommonJS} {mdExpandTabs}
+Create a new file, for example `instrument.js` to initialize the SDK:
+
+```javascript {filename:instrument.js} {tabTitle:CommonJS} {mdExpandTabs}
 const Sentry = require("@sentry/aws-serverless");
 // ___PRODUCT_OPTION_START___ profiling
 const { nodeProfilingIntegration } = require("@sentry/profiling-node");
@@ -108,6 +112,7 @@ Sentry.init({
   tracesSampleRate: 1.0,
   // ___PRODUCT_OPTION_END___ performance
   // ___PRODUCT_OPTION_START___ profiling
+
 
   // Enable profiling for a percentage of sessions
   // Learn more at
@@ -150,19 +155,21 @@ Sentry.init({
 });
 ```
 
-#### Load the SDK
+##### Load the SDK
 
-In **Configuration** > **Environment variables**, set `NODE_OPTIONS` to preload the file you deployed. Use this preload in place of `@sentry/aws-serverless/awslambda-auto`.
+Set `NODE_OPTIONS` to preload the initialization file you deployed before Lambda loads your handler.
 
 ```bash {tabTitle:CommonJS} {mdExpandTabs}
-NODE_OPTIONS="--import ./instrument.cjs"
+NODE_OPTIONS="--import ./instrument.js"
 ```
 
 ```bash {tabTitle:ESM}
 NODE_OPTIONS="--import ./instrument.mjs"
 ```
 
-Redeploy your function with its existing handler export and [verify the setup](/platforms/javascript/guides/aws-lambda/#verify).
+To set environment variables, navigate to your Lambda function, select **Configuration**, then **Environment variables**.
+
+That's it - make sure to re-deploy your function and you're all set!
 
 ## 4. Control the Data You Send to Sentry (Optional)
 
