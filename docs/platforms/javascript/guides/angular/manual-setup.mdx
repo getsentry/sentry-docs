@@ -45,12 +45,12 @@ In its current major version, the Sentry Angular SDK supports Angular 14 and new
 
 If you're using an older version of Angular, you also need to use an older version of the SDK. See the table below for compatibility guidance:
 
-| Angular version | Recommended Sentry SDK                                                                                   |
-| --------------- | -------------------------------------------------------------------------------------------------------- |
-| 14 and newer    | `@sentry/angular`                                                                                        |
-| 12 or 13        | `@sentry/angular-ivy@^7` (see [Note](#what-is-sentryangular-ivy)) \*                                     |
-| 10 or 11        | `@sentry/angular@^7` \*                                                                                  |
-| 9 and below     | `@sentry/angular@^6` \*                                                                                  |
+| Angular version | Recommended Sentry SDK                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| 14 and newer    | `@sentry/angular`                                                                                       |
+| 12 or 13        | `@sentry/angular-ivy@^7` (see [Note](#what-is-sentryangular-ivy)) \*                                    |
+| 10 or 11        | `@sentry/angular@^7` \*                                                                                 |
+| 9 and below     | `@sentry/angular@^6` \*                                                                                 |
 | AngularJS/1.x   | `@sentry/browser@^6` with the [AngularJS integration](/platforms/javascript/guides/angular/angular1/) \* |
 
 \* These versions of the SDK are no longer maintained or tested. Version 7 might still receive bug fixes but we don't guarantee support.
@@ -75,26 +75,21 @@ This guide also enables **Tracing**, **Session Replay**, and the **User Feedback
 The main configuration should happen as early as possible in your app's lifecycle. Typically that means in your `main.ts` file.
 
 The snippet also turns on:
-
 - Tracing: via `browserTracingIntegration()` and <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
 - Session Replay: via `replayIntegration()`, sampled with <PlatformLink to="/configuration/options/#replaysSessionSampleRate">`replaysSessionSampleRate`</PlatformLink> and <PlatformLink to="/configuration/options/#replaysOnErrorSampleRate">`replaysOnErrorSampleRate`</PlatformLink>
 - User Feedback Widget: via <PlatformLink to="/user-feedback/configuration/">`feedbackIntegration()`</PlatformLink>
 
 Don't need a feature? Remove its integration and options from the snippet.
 
-The DSN is public and selects the destination project. Use your Angular build configuration to supply the DSN and `environment` for each deployment. Keep `SENTRY_AUTH_TOKEN` out of the browser bundle.
-
-```typescript {tabTitle: App Config} {mdExpandTabs} {filename: main.ts} {5-36}
+```typescript {tabTitle: App Config} {mdExpandTabs} {filename: main.ts} {5-41}
 import { bootstrapApplication } from "@angular/platform-browser";
 import { appConfig } from "./app/app.config";
 import { AppComponent } from "./app/app.component";
 
-import { isDevMode } from "@angular/core";
 import * as Sentry from "@sentry/angular";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
-  environment: isDevMode() ? "development" : "production",
 
   integrations: [
     // Registers and configures the Tracing integration,
@@ -110,7 +105,10 @@ Sentry.init({
     }),
   ],
 
-  tracesSampleRate: isDevMode() ? 1.0 : 0.1,
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of spans for tracing.
+  // We recommend reducing this value in production.
+  tracesSampleRate: 1.0,
 
   // Set `tracePropagationTargets` to control for which URLs trace propagation should be enabled
   tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
@@ -127,16 +125,14 @@ bootstrapApplication(AppComponent, appConfig).catch((err) =>
 );
 ```
 
-```typescript {tabTitle: NGModule Config} {filename: main.ts} {4-35}
+```typescript {tabTitle: NGModule Config} {filename: main.ts} {4-40}
 import { platformBrowserDynamic } from "@angular/platform-browser-dynamic";
 import { AppModule } from "./app/app.module";
 
-import { isDevMode } from "@angular/core";
 import * as Sentry from "@sentry/angular";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
-  environment: isDevMode() ? "development" : "production",
 
   integrations: [
     // Registers and configures the Tracing integration,
@@ -152,7 +148,10 @@ Sentry.init({
     }),
   ],
 
-  tracesSampleRate: isDevMode() ? 1.0 : 0.1,
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of spans for tracing.
+  // We recommend reducing this value in production.
+  tracesSampleRate: 1.0,
 
   // Set `tracePropagationTargets` to control for which URLs trace propagation should be enabled
   tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
@@ -287,6 +286,7 @@ export class AppModule {
 
 <PlatformContent includePath="getting-started-sourcemaps-short-version" />
 
+
 ### Control the Data You Send to Sentry
 
 <PlatformContent includePath="getting-started-data-collection" />
@@ -335,10 +335,7 @@ Now, head over to your project on [Sentry.io](https://sentry.io/) to view the co
 At this point, you should have integrated Sentry into your Angular application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- <PlatformLink to="/troubleshooting/#dealing-with-ad-blockers">
-    Set up tunneling
-  </PlatformLink>
-  to avoid ad blockers from blocking Sentry events
+- <PlatformLink to="/troubleshooting/#dealing-with-ad-blockers">Set up tunneling</PlatformLink> to avoid ad blockers from blocking Sentry events
 - Make use of <PlatformLink to="/features/">Angular-specific features</PlatformLink>
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">

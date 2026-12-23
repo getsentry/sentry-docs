@@ -1,24 +1,21 @@
-<Include name="javascript-server-environment" />
-
 ```javascript {tabTitle:CommonJS} {filename: instrument.js}
 const Sentry = require("@sentry/node");
 const { nodeProfilingIntegration } = require("@sentry/profiling-node");
-
-const environment = process.env.SENTRY_ENVIRONMENT || "production";
-
 Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment,
-  release: process.env.SENTRY_RELEASE,
+  dsn: "___PUBLIC_DSN___",
 
   integrations: [
     // Add our Profiling integration
     nodeProfilingIntegration(),
   ],
 
-  tracesSampleRate: environment === "development" ? 1.0 : 0.1,
+  // Set SENTRY_ENVIRONMENT=development locally to sample all traces.
+  // Adjust the 10% sample rate for other environments to suit your traffic.
+  tracesSampleRate:
+    process.env.SENTRY_ENVIRONMENT === "development" ? 1.0 : 0.1,
 
-  profileSessionSampleRate: environment === "development" ? 1.0 : 0.1,
+  // Enables Profiling for every session.
+  profileSessionSampleRate: 1.0,
   profileLifecycle: "trace",
 });
 ```
@@ -27,21 +24,22 @@ Sentry.init({
 import * as Sentry from "@sentry/node";
 import { nodeProfilingIntegration } from "@sentry/profiling-node";
 
-const environment = process.env.SENTRY_ENVIRONMENT || "production";
-
+// Ensure to call this before importing any other modules!
 Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment,
-  release: process.env.SENTRY_RELEASE,
+  dsn: "___PUBLIC_DSN___",
 
   integrations: [
     // Add our Profiling integration
     nodeProfilingIntegration(),
   ],
 
-  tracesSampleRate: environment === "development" ? 1.0 : 0.1,
+  // Set SENTRY_ENVIRONMENT=development locally to sample all traces.
+  // Adjust the 10% sample rate for other environments to suit your traffic.
+  tracesSampleRate:
+    process.env.SENTRY_ENVIRONMENT === "development" ? 1.0 : 0.1,
 
-  profileSessionSampleRate: environment === "development" ? 1.0 : 0.1,
+  // Enables Profiling for every session.
+  profileSessionSampleRate: 1.0,
   profileLifecycle: "trace",
 });
 ```

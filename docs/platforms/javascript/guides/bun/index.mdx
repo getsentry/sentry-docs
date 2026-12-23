@@ -41,18 +41,16 @@ The snippet also turns on:
 
 Don't need a feature? Remove its integration and options from the snippet.
 
-<Include name="javascript-server-environment" />
-
 ```javascript {filename: instrument.js}
 import * as Sentry from "@sentry/bun";
 
-const environment = process.env.SENTRY_ENVIRONMENT || "production";
-
+// Ensure to call this before importing any other modules!
 Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment,
-  release: process.env.SENTRY_RELEASE,
-  tracesSampleRate: environment === "development" ? 1.0 : 0.1,
+  dsn: "___PUBLIC_DSN___",
+  // Set SENTRY_ENVIRONMENT=development locally to sample all traces.
+  // Adjust the 10% sample rate for other environments to suit your traffic.
+  tracesSampleRate:
+    process.env.SENTRY_ENVIRONMENT === "development" ? 1.0 : 0.1,
 });
 ```
 
@@ -60,7 +58,7 @@ Sentry.init({
 
 Preload your instrumentation file with the [`--preload`](https://bun.com/docs/runtime#param-preload) flag. This is what guarantees that `Sentry.init()` runs before any other module is loaded.
 
-```bash {tabTitle:From source} {mdExpandTabs}
+```bash {tabTitle:From source}
 bun --preload ./instrument.js app.js
 ```
 
@@ -106,11 +104,7 @@ await Bun.build({
 <PlatformContent includePath="getting-started-logs" />
 
 If you're already logging with another library, use an integration to capture those logs as Sentry Logs automatically:
-
-- <PlatformLink to="/logs/#console-integration">
-    `consoleLoggingIntegration`
-  </PlatformLink>
-  for `console` calls
+- <PlatformLink to="/logs/#console-integration">`consoleLoggingIntegration`</PlatformLink> for `console` calls
 - <PlatformLink to="/logs/#console-integration">Consola</PlatformLink>
 - <PlatformLink to="/configuration/integrations/pino/">Pino</PlatformLink>
 
@@ -124,10 +118,7 @@ For Bun, <PlatformLink to="/configuration/integrations/bunruntimemetrics/">`bunR
 
 Let's test your setup and confirm that Sentry is working correctly and sending data to your Sentry project.
 
-<PlatformContent
-  includePath="getting-started-verify-issues-tracing"
-  switchable
-/>
+<PlatformContent includePath="getting-started-verify-issues-tracing" switchable />
 
 ### View Captured Data in Sentry
 
@@ -140,9 +131,7 @@ Finally, head over to your project on [Sentry.io](https://sentry.io/) to view th
 At this point, you should have integrated Sentry into your Bun application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to
-  follow agent runs from system prompt to final output, capturing every model
-  call, tool execution, and handoff as a span
+- <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to follow agent runs from system prompt to final output, capturing every model call, tool execution, and handoff as a span
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">
 

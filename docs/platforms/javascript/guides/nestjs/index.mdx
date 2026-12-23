@@ -40,24 +40,23 @@ The snippet also turns on:
 
 Don't need a feature? Remove its integration and options from the snippet.
 
-<Include name="javascript-server-environment" />
-
 ```typescript {filename: instrument.ts}
 import * as Sentry from "@sentry/nestjs";
 import { nodeProfilingIntegration } from "@sentry/profiling-node";
 
-const environment = process.env.SENTRY_ENVIRONMENT || "production";
-
+// Ensure to call this before requiring any other modules!
 Sentry.init({
-  dsn: process.env.SENTRY_DSN,
-  environment,
-  release: process.env.SENTRY_RELEASE,
+  dsn: "___PUBLIC_DSN___",
   integrations: [
     // enables Profiling
     nodeProfilingIntegration(),
   ],
-  tracesSampleRate: environment === "development" ? 1.0 : 0.1,
-  profileSessionSampleRate: environment === "development" ? 1.0 : 0.1,
+  // Set SENTRY_ENVIRONMENT=development locally to sample all traces.
+  // Adjust the 10% sample rate for other environments to suit your traffic.
+  tracesSampleRate:
+    process.env.SENTRY_ENVIRONMENT === "development" ? 1.0 : 0.1,
+  // Enables Profiling for every session.
+  profileSessionSampleRate: 1.0,
   profileLifecycle: "trace",
 });
 ```
@@ -100,7 +99,6 @@ import { AppService } from "./app.service";
 })
 export class AppModule {}
 ```
-
 ### Control the Data You Send to Sentry
 
 <PlatformContent includePath="getting-started-data-collection" />
@@ -122,11 +120,7 @@ Sentry automatically isolates background jobs using `@Cron()`, `@Interval()`, `@
 <PlatformContent includePath="getting-started-logs" />
 
 If you're already logging with another library, use an integration to capture those logs as Sentry Logs automatically:
-
-- <PlatformLink to="/logs/#console-integration">
-    `consoleLoggingIntegration`
-  </PlatformLink>
-  for `console` calls
+- <PlatformLink to="/logs/#console-integration">`consoleLoggingIntegration`</PlatformLink> for `console` calls
 - <PlatformLink to="/logs/#console-integration">Consola</PlatformLink>
 - <PlatformLink to="/configuration/integrations/pino/">Pino</PlatformLink>
 
@@ -157,9 +151,7 @@ Now, head over to your project on [Sentry.io](https://sentry.io/) to view the co
 At this point, you should have integrated Sentry into your Nest.js application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to
-  follow agent runs from system prompt to final output, capturing every model
-  call, tool execution, and handoff as a span
+- <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to follow agent runs from system prompt to final output, capturing every model call, tool execution, and handoff as a span
 - Extend Sentry to your frontend using one of our [frontend SDKs](/)
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">

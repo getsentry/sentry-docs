@@ -64,18 +64,6 @@ export default defineConfig({
 
 The plugin registers the Flue instrumentation for you at build time, so you don't write an `instrument()` call as you do on Node.js. It instruments the other libraries your tools call at the same point, so their spans land in the agent's trace.
 
-Set the DSN and environment for each Wrangler deployment. Merge these values into your existing config and keep Node.js compatibility enabled. For local verification, override `SENTRY_ENVIRONMENT` with `development` in `.dev.vars`. Run `wrangler types` to update `Env`. See [Wrangler configuration](/platforms/javascript/guides/cloudflare/install/wrangler/#configure) for more on bindings.
-
-```jsonc {filename:wrangler.jsonc}
-{
-  "compatibility_flags": ["nodejs_compat"],
-  "vars": {
-    "SENTRY_DSN": "___PUBLIC_DSN___",
-    "SENTRY_ENVIRONMENT": "production",
-  },
-}
-```
-
 Each Flue agent runs in its own Durable Object, which is a separate isolate from your Worker entry. `Sentry.init()` has to run inside it, so create a module that wraps the generated agent Durable Object:
 
 ```typescript {filename:src/sentry.ts}
@@ -86,10 +74,13 @@ export const cloudflare = extend({
   wrap: (Final) =>
     Sentry.instrumentDurableObjectWithSentry(
       (env: Env) => ({
-        dsn: env.SENTRY_DSN,
-        environment: env.SENTRY_ENVIRONMENT,
+        dsn: "___PUBLIC_DSN___",
         // ___PRODUCT_OPTION_START___ performance
-        tracesSampleRate: import.meta.env.DEV ? 1.0 : 0.1,
+
+        // Set tracesSampleRate to 1.0 to capture 100%
+        // of spans for tracing.
+        // We recommend adjusting this value in production.
+        tracesSampleRate: 1.0,
         // ___PRODUCT_OPTION_END___ performance
       }),
       Final
@@ -109,6 +100,14 @@ Without this re-export the agent still runs normally and nothing errors, but no 
 
 </Alert>
 
+Enable Node.js compatibility in your Wrangler config so the SDK can run on Workers:
+
+```json {filename:wrangler.jsonc}
+{
+  "compatibility_flags": ["nodejs_compat"]
+}
+```
+
 <Include name="flue/captured-summary" />
 
 ### Privacy Controls
@@ -118,7 +117,7 @@ The SDK will record generative AI inputs and outputs (the prompts your agent sen
 ```typescript {filename:src/sentry.ts}
 Sentry.instrumentDurableObjectWithSentry(
   (env: Env) => ({
-    dsn: env.SENTRY_DSN,
+    dsn: "___PUBLIC_DSN___",
     dataCollection: {
       genAI: { inputs: false, outputs: false },
     },
