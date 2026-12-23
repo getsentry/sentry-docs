@@ -1042,6 +1042,7 @@ export const PLATFORM_TO_ICON = {
   'google-genai': 'gemini',
   groq: 'groq',
   'together-ai': 'default',
+  openrouter: 'default',
   'go-echo': 'echo',
   'go-fasthttp': 'fasthttp',
   'go-fiber': 'fiber',
