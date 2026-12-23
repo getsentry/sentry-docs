@@ -129,16 +129,6 @@ export default defineConfig({
 
 Create a `src/instrumentation.server.(js|ts)` file (if you don't have one already) to initialize the server-side SDK.
 
-<Alert title="Using adapter-auto with SvelteKit 3?">
-
-If `@sveltejs/adapter-auto` can't detect your deployment environment, requests can fail with “`instrumentation.server.js` only works in certain environments.” Configure an adapter that supports server instrumentation.
-
-For local testing without a known host, put the `Sentry.init()` call below in `src/hooks.server.(js|ts)` before `Sentry.sentryHandle()`. Omit the instrumentation file or remove it if you created it just for Sentry. Hooks run later, so you may miss instrumentation for dependencies that already loaded.
-
-Once you configure a compatible adapter, move the call back to the instrumentation file and verify server errors, traces, and source maps in the deployed build.
-
-</Alert>
-
 The snippet also turns on:
 - Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
 
@@ -172,6 +162,16 @@ export const handle = Sentry.sentryHandle();
 // Or use `sequence` if you're using your own handler(s):
 // export const handle = sequence(Sentry.sentryHandle(), yourHandler());
 ```
+
+<Expandable title="Does SvelteKit 3 say that instrumentation.server.js only works in certain environments?">
+
+This can happen when `@sveltejs/adapter-auto` can't detect your deployment environment. Use an adapter that supports server instrumentation.
+
+For local development, move `Sentry.init()` to `src/hooks.server.(js|ts)` before `Sentry.sentryHandle()`. Remove the instrumentation file if you created it just for Sentry.
+
+Move `Sentry.init()` back to the instrumentation file once you configure a compatible adapter. This lets Sentry instrument dependencies that load before the server hooks run.
+
+</Expandable>
 
 <Expandable title="Having CSP issues with `fetch` instrumentation on older SvelteKit versions?">
 
