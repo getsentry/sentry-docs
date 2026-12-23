@@ -242,8 +242,11 @@ For example, with a DSN, one error, and one span:
 - SDKs **MUST** also send `sentry local` the data that the app turns off with [`dataCollection`](/sdk/foundations/client/data-collection/) or
   `sendDefaultPii`, with and without a DSN.
 - The DSN's copy **MUST** still follow the app's settings. Data that they turn off **MUST NOT** reach the DSN or the services that the app calls.
-- Passwords, tokens, and other [sensitive values](/sdk/foundations/client/data-collection/#sensitive-denylist) **MUST** stay `"[Filtered]"` in
-  both copies. This includes values that match terms that the app adds to a deny list, because these can be secrets too.
+- SDKs **MUST** keep replacing [sensitive values](/sdk/foundations/client/data-collection/#sensitive-denylist) in headers, cookies, and URL
+  query params with `"[Filtered]"` in both copies. This includes values that match terms that the app adds to a deny list, because these can be
+  secrets too.
+- This filtering doesn't cover other data, such as request and response bodies, local variables, and AI messages. Passwords and tokens in that
+  data can reach `sentry local` unfiltered.
 - [Session Replay](/sdk/foundations/client/data-collection/#session-replay) isn't part of this rule. Its own privacy options apply to both copies.
 
 This is an exception to [Write-Time Gating](/sdk/foundations/client/data-collection/#scope-data-write-time-gating-not-read-time-gating), which
