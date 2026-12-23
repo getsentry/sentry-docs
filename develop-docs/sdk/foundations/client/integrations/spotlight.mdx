@@ -69,10 +69,13 @@ environment variable to the URL that the SDK sends envelopes to:
 - A plain `sentry local run` sets it to `http://localhost:<port>/stream`. The port is `8969`, or a free port when the Local daemon or a process
   that isn't a Local or Spotlight server holds `8969`.
 - `sentry local run --session <name>` sets it to the session's URL on the Local daemon, such as
-  `http://localhost:8969/stream/<id>`. The last path segment selects the session.
+  `http://localhost:8969/stream/<id>`. Each app in the session can get its own longer URL below that one.
 
-So SDKs that read `SENTRY_SPOTLIGHT` keep working when the port or the path changes. `sentry local run` also sets the same URL under
-framework client prefixes, such as `NEXT_PUBLIC_SENTRY_SPOTLIGHT` and `VITE_SENTRY_SPOTLIGHT`, for browser bundles.
+So SDKs that read `SENTRY_SPOTLIGHT` keep working when the port or the path changes.
+
+`sentry local run` also sets the same URL under framework client prefixes, such as `NEXT_PUBLIC_SENTRY_SPOTLIGHT` and
+`VITE_SENTRY_SPOTLIGHT`. Browser SDKs don't read these variables. The app passes the value to the SDK, for example as the `sidecarUrl` of
+`spotlightBrowserIntegration`.
 
 The value MUST be parsed according to the following rules:
 
@@ -102,8 +105,9 @@ The following values MUST be treated as `spotlight: false` (disabling Spotlight)
 
 Any other string value MUST be treated as a Spotlight backend URL, enabling Spotlight with that URL.
 
-SDKs MUST keep that URL's path when they send envelopes to it. They MUST NOT keep only its host and port or replace its path,
-because a `sentry local` session URL carries the session in its path.
+SDKs **MUST** keep that URL's path when they send envelopes to it. They **MUST NOT** keep only its host and port or replace its path,
+because a `sentry local` session URL carries the session in its path. SDKs **MUST** treat the path as opaque. It can have any number of
+segments.
 
 **Example parsing logic (Python reference):**
 
@@ -200,24 +204,6 @@ When Spotlight is enabled, SDKs MUST implement the following data collection beh
 
 ### Pipeline Architecture
 
-**Ideal Implementation:**
-
-```python
-# Separate pipeline that bypasses sampling
-def send_to_spotlight(envelope):
-    # Clone envelope to avoid affecting upstream
-    spotlight_envelope = clone_envelope(envelope)
-
-    # Override sampling - ensure 100% sample rate
-    spotlight_envelope.sample_rate = 1.0
-
-    # Enable all PII
-    spotlight_envelope.send_default_pii = True
-
-    # Send to Spotlight server
-    spotlight_transport.send(spotlight_envelope)
-```
-
 **Fallback Implementation:**
 
 If separate pipeline is not feasible:
@@ -267,42 +253,37 @@ SDKs MUST handle Spotlight server connectivity issues gracefully:
 **RECOMMENDED retry strategy:**
 
 ```python
-import time
 import logging
+import time
 
 logger = logging.getLogger(__name__)
 
 class SpotlightTransport:
+    INITIAL_RETRY_DELAY = 1.0  # Seconds
+    MAX_RETRY_DELAY = 60.0
+
     def __init__(self, url):
         self.url = url
-        self.retry_delay = 1.0  # Start with 1 second
-        self.max_retry_delay = 60.0  # Max 60 seconds
-        self.error_logged = False
+        self._reset()
+
+    def _reset(self):
+        self.retry_delay = self.INITIAL_RETRY_DELAY
+        self.retry_at = None  # Set while the server is unreachable
 
     def send(self, envelope):
+        # Drop envelopes until the delay has passed. Don't sleep or queue them.
+        if self.retry_at is not None and time.monotonic() < self.retry_at:
+            return
+
         try:
-            # Attempt to send
             self._send_envelope(envelope)
-            # Reset retry delay on success
-            self.retry_delay = 1.0
-            self.error_logged = False
         except ConnectionError as e:
-            # Exponential backoff
-            if not self.error_logged:
-                logger.error(f"Spotlight server unreachable at {self.url}: {e}")
-                self.error_logged = True
-
-            # Wait before retry
-            time.sleep(self.retry_delay)
-            self.retry_delay = min(self.retry_delay * 2, self.max_retry_delay)
-
-            # Retry once, then give up for this envelope
-            try:
-                self._send_envelope(envelope)
-                self.retry_delay = 1.0
-            except ConnectionError:
-                # Silently drop envelope after retry
-                pass
+            if self.retry_at is None:
+                logger.warning("Spotlight server unreachable at %s: %s", self.url, e)
+            self.retry_at = time.monotonic() + self.retry_delay
+            self.retry_delay = min(self.retry_delay * 2, self.MAX_RETRY_DELAY)
+        else:
+            self._reset()
 ```
 
 ### Logging
@@ -433,5 +414,5 @@ public class SpotlightConfig {
 ## References
 
 - [`sentry local` Documentation](https://cli.sentry.dev/commands/local/)
-- [Sentry Spotlight GitHub Repository](https://github.com/getsentry/spotlight)
-- [Python SDK Implementation Reference](https://github.com/getsentry/sentry-python/blob/master/sentry_sdk/utils.py)
+- [Spotlight GitHub Repository](https://github.com/getsentry/spotlight) (the standalone app and sidecar that Sentry Local replaces)
+- [Python SDK Implementation Reference](https://github.com/getsentry/sentry-python/blob/master/sentry_sdk/spotlight.py)
