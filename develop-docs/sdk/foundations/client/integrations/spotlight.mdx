@@ -1,15 +1,15 @@
 ---
-title: Spotlight
+title: Sentry Local (Spotlight)
 sidebar_order: 5
 ---
 
 The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "MAY", and "OPTIONAL" in this document are to be interpreted as described in [RFC 2119](https://ietf.org/rfc/rfc2119.txt).
 
-Sentry Local (Spotlight) lets an SDK send a copy of every envelope to a server on the developer's machine, for real-time observability of errors, traces, logs, and performance data during development. The reference server is [`sentry local`](https://cli.sentry.dev/commands/local/) from Sentry CLI, which shows this data in the terminal and in the [Sentry Local](https://local.sentry.dev) viewer, and replaces the standalone Spotlight app and sidecar. SDK options, environment variables, and APIs keep the Spotlight name. SDKs SHOULD implement support for Sentry Local (Spotlight) to unlock the power of Sentry for local development.
+Sentry Local lets an SDK send a copy of every envelope to a server on the developer's machine, for real-time observability of errors, traces, logs, and performance data during development. The reference server is [`sentry local`](https://cli.sentry.dev/commands/local/) from Sentry CLI, which shows this data in the terminal and in the [Sentry Local](https://local.sentry.dev) viewer. It replaces Spotlight, the standalone app and sidecar, so SDK options, environment variables, and APIs still have that name. SDKs SHOULD implement support for `sentry local` to unlock the power of Sentry for local development.
 
 ## Configuration Options
 
-SDKs MUST support Spotlight configuration through one of two approaches:
+SDKs MUST support `sentry local` configuration through one of two approaches:
 
 ### Single Attribute Approach (Recommended)
 
@@ -17,9 +17,9 @@ This approach MUST be used if the SDK language allows for a single configuration
 
 The SDK MUST accept a single `spotlight` configuration attribute that can be:
 
-- `false` or `undefined`/`null`: Spotlight is disabled
-- `true`: Spotlight is enabled using the default URL (`http://localhost:8969/stream`)
-- `string`: Spotlight is enabled using the provided URL
+- `false` or `undefined`/`null`: `sentry local` is disabled
+- `true`: `sentry local` is enabled using the default URL (`http://localhost:8969/stream`)
+- `string`: `sentry local` is enabled using the provided URL
 
 **Example:**
 
@@ -38,8 +38,8 @@ spotlight: "http://localhost:3000/stream"
 
 The SDK MUST accept two separate configuration attributes:
 
-- `spotlight: Optional[boolean]`: Enable or disable Spotlight
-- `spotlightUrl: Optional[string]`: Specify the Spotlight backend URL
+- `spotlight: Optional[boolean]`: Enable or disable `sentry local`
+- `spotlightUrl: Optional[string]`: Specify the `sentry local` URL
 
 **Important:** If `spotlightUrl` is set to any truthy string value, it MUST imply `spotlight: true` unless `spotlight` is explicitly set to `false`.
 
@@ -63,20 +63,16 @@ spotlightUrl: "http://localhost:3000/stream"  # Ignored
 ## Environment Variable Handling
 
 SDKs **MUST** support the `SENTRY_SPOTLIGHT` environment variable, unless their apps can't read environment variables at runtime, as in
-browsers and on mobile. This is to enable `sentry local run` to be used as a development server,
+browsers and on mobile. For those, [build tooling](#browser-and-mobile-apps) can pass it on. This is to enable `sentry local run` to be used as a development server,
 which is the preferred way to use Sentry Local. `sentry local run` runs your development command for you and sets the `SENTRY_SPOTLIGHT`
 environment variable to the URL that the SDK sends envelopes to:
 
 - A plain `sentry local run` sets it to `http://localhost:<port>/stream`. The port is `8969`, or a free port when the Local daemon or a process
-  that isn't a Local or Spotlight server holds `8969`.
+  that isn't a `sentry local` or Spotlight server holds `8969`.
 - `sentry local run --session <name>` sets it to the session's URL on the Local daemon, such as
   `http://localhost:8969/stream/<id>`. Each app in the session can get its own longer URL below that one.
 
 So SDKs that read `SENTRY_SPOTLIGHT` keep working when the port or the path changes.
-
-`sentry local run` also sets the same URL under framework client prefixes, such as `NEXT_PUBLIC_SENTRY_SPOTLIGHT` and
-`VITE_SENTRY_SPOTLIGHT`. Browser SDKs don't read these variables. The app passes the value to the SDK, for example as the `sidecarUrl` of
-`spotlightBrowserIntegration`.
 
 The value MUST be parsed according to the following rules:
 
@@ -85,7 +81,7 @@ The value MUST be parsed according to the following rules:
 
 ### Truthy Values
 
-The following values MUST be treated as `spotlight: true` (enabling Spotlight with the default URL):
+The following values MUST be treated as `spotlight: true` (enabling `sentry local` with the default URL):
 
 - `"true"`
 - `"t"`
@@ -96,7 +92,7 @@ The following values MUST be treated as `spotlight: true` (enabling Spotlight wi
 
 ### Falsy Values
 
-The following values MUST be treated as `spotlight: false` (disabling Spotlight):
+The following values MUST be treated as `spotlight: false` (disabling `sentry local`):
 
 - `"false"`
 - `"f"`
@@ -107,7 +103,7 @@ The following values MUST be treated as `spotlight: false` (disabling Spotlight)
 
 ### URL String Values
 
-Any other string value MUST be treated as a Spotlight backend URL, enabling Spotlight with that URL. If it isn't a valid URL, SDKs **MUST**
+Any other string value MUST be treated as a `sentry local` URL, enabling `sentry local` with that URL. If it isn't a valid URL, SDKs **MUST**
 ignore it and log a warning. An invalid value **MUST NOT** make the SDK fail to start.
 
 SDKs **MUST** keep that URL's path when they send envelopes to it. They **MUST NOT** keep only its host and port or replace its path,
@@ -136,13 +132,26 @@ def parse_spotlight_env(env_value):
     return env_value
 ```
 
+### Browser and Mobile Apps
+
+These apps can't read `SENTRY_SPOTLIGHT` at runtime, but the tools that build or start them can:
+
+- Build tooling that Sentry provides, such as bundler plugins, framework SDKs, and Gradle or Xcode integrations, **SHOULD** read
+  `SENTRY_SPOTLIGHT` and pass its value on to the SDK, where that's technically possible.
+- The value **MUST** be parsed by the rules above, and the [precedence rules](#precedence-rules) apply.
+- Build tooling **MUST NOT** pass the value on in production builds.
+
+`sentry local run` also sets the same URL under framework client prefixes, such as `NEXT_PUBLIC_SENTRY_SPOTLIGHT` and
+`VITE_SENTRY_SPOTLIGHT`. Without support in the build tooling, the app has to pass the value to the SDK, for example as the `sidecarUrl` of
+`spotlightBrowserIntegration`.
+
 ## Precedence Rules
 
 The interaction between configuration options and environment variables MUST follow these precedence rules:
 
 1. **Config option MUST take precedence over env var**, except:
    - If `spotlight: true` (boolean, no URL specified) AND `SENTRY_SPOTLIGHT` is set to a URL string → MUST use the env var URL
-     This allows developers to enable Spotlight via config but override the URL via environment variable
+     This allows developers to enable `sentry local` via config but override the URL via environment variable
 
 2. **If `spotlight` is set to a string URL** → it MUST override the env var completely
    When this happens, the SDK **SHOULD** log a warning that the config URL takes precedence over the env var
@@ -150,7 +159,7 @@ The interaction between configuration options and environment variables MUST fol
 3. **If using two-attribute approach:**
    - If `spotlightUrl` config and env var are both set → MUST use config value (`spotlightUrl`)
    - If `spotlight: false` is explicitly set → MUST ignore `spotlightUrl` value, the env var, and any URL configuration
-   - In either case the SDK **SHOULD** log a warning that says why Spotlight is off, or that the config overrides the env var
+   - In either case the SDK **SHOULD** log a warning that says why `sentry local` is off, or that the config overrides the env var
 
 **Precedence Examples:**
 
@@ -178,34 +187,36 @@ The interaction between configuration options and environment variables MUST fol
 
 ## Data Collection Behavior
 
-When Spotlight is enabled, SDKs MUST implement the following data collection behavior:
+When `sentry local` is enabled, SDKs MUST implement the following data collection behavior:
 
 ### Independence From the DSN
 
-- SDKs **MUST** start and send to Spotlight without a DSN.
-- Spotlight **MUST NOT** change which items the DSN gets, the sampling decision in trace headers, or the client reports. Fields inside an
+- SDKs **MUST** start and send to `sentry local` without a DSN.
+- `sentry local` **MUST NOT** change which items the DSN gets, the sampling decision in trace headers, or the client reports. Fields inside an
   item or header **MAY** differ, such as the span ID of an error whose trace isn't sampled.
-- A failing, slow, or rate-limited DSN **MUST NOT** stop or delay sending to Spotlight. A failing, slow, or rate-limited Spotlight server
+- A failing, slow, or rate-limited DSN **MUST NOT** stop or delay sending to `sentry local`. A failing, slow, or rate-limited `sentry local` server
   **MUST NOT** stop or delay sending to the DSN.
-- SDKs **MUST NOT** record, consume, or change [client reports](/sdk/telemetry/client-reports/) because of what happens to a Spotlight
+- SDKs **MUST NOT** record, consume, or change [client reports](/sdk/telemetry/client-reports/) because of what happens to a `sentry local`
   request.
 - Options that limit which environments send data, such as `enabled_environments` in Ruby, apply to the DSN only.
 
 ### Sampling
 
-- SDKs **MUST** send 100% of errors, transactions, and spans to Spotlight, with and without a DSN, whatever sample rates the app sets.
-  This also applies when the app sets no traces sample rate, or continues a trace that isn't sampled.
+- SDKs **MUST** send 100% of errors, transactions, spans, logs, and metrics to `sentry local`, with and without a DSN, whatever sample rates
+  the app sets. This also applies when the app sets no traces sample rate, or continues a trace that isn't sampled.
+- Profiles and replays follow the app's own sample rates, because recording them slows the app down. SDKs **MUST** send all that they
+  record. See [Telemetry Types](#telemetry-types) for the other types.
 - SDKs **MUST** apply this rule before they build the envelope. Data that sampling drops never reaches an envelope, so a transport that only
-  copies the DSN's envelopes can't send it to Spotlight.
-- When sampling drops an item, SDKs **MUST** still record it and send it to Spotlight only. The sampling decision in trace headers
-  and the `sample_rate` client reports for the DSN stay as they are without Spotlight.
-- Without a traces sample rate, there's no sampling decision. SDKs **MUST** still record spans for Spotlight, but turning on Spotlight
+  copies the DSN's envelopes can't send it to `sentry local`.
+- When sampling drops an item, SDKs **MUST** still record it and send it to `sentry local` only. The sampling decision in trace headers
+  and the `sample_rate` client reports for the DSN stay as they are without `sentry local`.
+- Without a traces sample rate, there's no sampling decision. SDKs **MUST** still record spans for `sentry local`, but turning on `sentry local`
   **MUST NOT** add or change the sampled flag in outgoing `sentry-trace` headers, or the sampling values in outgoing `baggage`. Otherwise,
   the services that the app calls would sample differently.
 
 For example, with a DSN, one error, and one span:
 
-| `sample_rate` and `traces_sample_rate` | DSN gets | Spotlight gets |
+| `sample_rate` and `traces_sample_rate` | DSN gets | `sentry local` gets |
 |----------------------------------------|----------|----------------|
 | `1.0` | The error and the span | The error and the span |
 | `0.0` | Neither. The client report counts both as `sample_rate` | The error and the span |
@@ -213,17 +224,17 @@ For example, with a DSN, one error, and one span:
 
 ### Hooks
 
-- Spotlight gets data after event processors and hooks, such as `before_send`, `before_send_transaction`, and `before_send_log`, have run. So these
+- `sentry local` gets data after event processors and hooks, such as `before_send`, `before_send_transaction`, and `before_send_log`, have run. So these
   also run for items that sampling drops.
-- If a hook or a filter, such as `ignore_errors`, drops an item, SDKs **MUST NOT** send it to Spotlight.
+- If a hook or a filter, such as `ignore_errors`, drops an item, SDKs **MUST NOT** send it to `sentry local`.
 
 ### Telemetry Types
 
-- SDKs **MUST** send Spotlight every type that they collect: errors, transactions, spans, logs, metrics, profiles, replays, sessions,
+- SDKs **MUST** send `sentry local` every type that they collect: errors, transactions, spans, logs, metrics, profiles, replays, sessions,
   check-ins, and user feedback.
-- SDKs **MUST** send profiles, replays, and logs when the app has them turned on. Spotlight doesn't turn them on, because collecting them
+- SDKs **MUST** send profiles, replays, and logs when the app has them turned on. `sentry local` doesn't turn them on, because collecting them
   changes how the app runs.
-- SDKs **MAY** send Spotlight a copy of the client reports that go to the DSN.
+- SDKs **MAY** send `sentry local` a copy of the client reports that go to the DSN.
 
 ### PII Data Collection
 
@@ -232,35 +243,36 @@ For example, with a DSN, one error, and one span:
 
 ## Requests
 
-SDKs send envelopes to Spotlight the same way as to Sentry, with these rules:
+SDKs send envelopes to `sentry local` the same way as to Sentry, with these rules:
 
 ### Endpoint
 
-- SDKs **MUST** send each envelope as a `POST` request to the Spotlight URL.
+- SDKs **MUST** send each envelope as a `POST` request to the `sentry local` URL.
 - A plain `sentry local` server accepts envelopes at `POST /stream` and at the Sentry ingest path `POST /api/<project_id>/envelope/`
 - A `sentry local` session accepts envelopes at `POST /stream/<id>`, `POST /stream/<id>/stream`, and `POST /stream/<id>/api/<project_id>/envelope/`. The Local daemon doesn't accept envelopes at `/stream` or `/api/<project_id>/envelope/` on its root
 
 ### Headers and Compression
 
 - SDKs **MUST** set `Content-Type: application/x-sentry-envelope`.
-- SDKs **MAY** compress the body with `gzip`, `deflate`, or `br`, and set `Content-Encoding`. `sentry local` doesn't accept `zstd`.
+- SDKs **MAY** compress the body with `gzip`, `deflate`, `br`, or `zstd`, and set `Content-Encoding`. Older versions of `sentry local`, and
+  ones that run on Node.js before 22.15, answer `zstd` with `415`.
 
 ### Self-Instrumentation
 
-SDKs **MUST NOT** create breadcrumbs or spans for their own Spotlight requests, or add trace headers to them. Checking for the DSN's host isn't
-enough, because Spotlight has a different one.
+SDKs **MUST NOT** create breadcrumbs or spans for their own `sentry local` requests, or add trace headers to them. Checking for the DSN's host isn't
+enough, because `sentry local` has a different one.
 
 ### Flush and Close
 
-`flush` and `close` **MUST** also cover Spotlight, including data that the SDK still buffers, within the timeout that the caller gives.
+`flush` and `close` **MUST** also cover `sentry local`, including data that the SDK still buffers, within the timeout that the caller gives.
 
 ### Duplicates
 
-If the DSN and Spotlight point at the same server, that server gets two copies of what both receive. SDKs don't have to detect this, but the
+If the DSN and `sentry local` point at the same server, that server gets two copies of what both receive. SDKs don't have to detect this, but the
 server has to be able to match the copies:
 
 - When an item goes to both, SDKs **SHOULD** send it with the same content and grouped with the same items in both copies.
-- SDKs **SHOULD** send items that only Spotlight gets, such as unsampled spans, in separate envelopes.
+- SDKs **SHOULD** send items that only `sentry local` gets, such as unsampled spans, in separate envelopes.
 - Envelope headers, compression, and client reports **MAY** differ. The DSN's copy **MAY** also lack items that are rate-limited.
 
 Tools that start apps **MAY** set both to the same server, because some SDKs read only one of them. They **SHOULD** then keep one copy, and
@@ -268,9 +280,9 @@ ignore envelope headers and client reports when they compare.
 
 ## Default Values
 
-### Default Spotlight URL
+### Default URL
 
-The default Spotlight backend URL is:
+The default URL is:
 
 ```
 http://localhost:8969/stream
@@ -288,11 +300,11 @@ or the host of the React Native dev server.
 
 ### Default Behavior
 
-- Spotlight MUST be **disabled by default** and MUST only be enabled when explicitly configured or when the environment variable is set.
+- `sentry local` MUST be **disabled by default** and MUST only be enabled when explicitly configured or when the environment variable is set.
 
 ## Error Handling
 
-SDKs MUST handle Spotlight server connectivity issues gracefully:
+SDKs MUST handle `sentry local` server connectivity issues gracefully:
 
 ### Failed Requests
 
@@ -303,7 +315,7 @@ SDKs MUST handle Spotlight server connectivity issues gracefully:
 
 ### Recovery
 
-- SDKs **MUST** send to Spotlight again when the server comes back, for example when the developer starts it after the app.
+- SDKs **MUST** send to `sentry local` again when the server comes back, for example when the developer starts it after the app.
 - After a connection error or a timeout, SDKs **SHOULD** skip sends for a while. A fixed pause is enough. Exponential backoff is **OPTIONAL**.
 - SDKs **MUST NOT** sleep or queue envelopes during the pause.
 
@@ -345,10 +357,10 @@ class SpotlightTransport:
 
 ### Non-Blocking Behavior
 
-- Spotlight transmission MUST **never block** normal Sentry operation. SDKs **SHOULD** send from a background thread or task where the
+- `sentry local` transmission MUST **never block** normal Sentry operation. SDKs **SHOULD** send from a background thread or task where the
   platform has one
-- If Spotlight is unavailable, the SDK MUST continue sending data to Sentry normally
-- Spotlight failures MUST NOT affect event capture, transaction recording, or any other SDK functionality
+- If `sentry local` is unavailable, the SDK MUST continue sending data to Sentry normally
+- `sentry local` failures MUST NOT affect event capture, transaction recording, or any other SDK functionality
 
 ## Implementation Examples
 
@@ -359,7 +371,7 @@ The Python SDK implementation serves as a reference. Key implementation details:
 - Single attribute approach: `spotlight: Optional[Union[str, bool]]`
 - Environment variable: `SENTRY_SPOTLIGHT`
 - Default URL: `http://localhost:8969/stream`
-- Separate transport pipeline for Spotlight
+- Separate transport pipeline for `sentry local`
 
 **Configuration Example:**
 
@@ -466,5 +478,5 @@ public class SpotlightConfig {
 ## References
 
 - [`sentry local` Documentation](https://cli.sentry.dev/commands/local/)
-- [Spotlight GitHub Repository](https://github.com/getsentry/spotlight) (the standalone app and sidecar that Sentry Local replaces)
+- [`sentry local` Source Code](https://github.com/getsentry/toolkit/tree/main/packages/cli/src/commands/local)
 - [Python SDK Implementation Reference](https://github.com/getsentry/sentry-python/blob/master/sentry_sdk/spotlight.py)
