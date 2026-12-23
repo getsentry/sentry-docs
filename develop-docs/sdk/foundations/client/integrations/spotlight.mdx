@@ -193,7 +193,8 @@ When `sentry local` is enabled, SDKs MUST implement the following data collectio
 
 - SDKs **MUST** start and send to `sentry local` without a DSN.
 - `sentry local` **MUST NOT** change which items the DSN gets, the sampling decision in trace headers, or the client reports. Fields inside an
-  item or header **MAY** differ, such as the span ID of an error whose trace isn't sampled.
+  item or header **MAY** differ, such as the span ID of an error whose trace isn't sampled. The only exception is a DSN that points at the
+  `sentry local` server itself. See [Duplicates](#duplicates).
 - A failing, slow, or rate-limited DSN **MUST NOT** stop or delay sending to `sentry local`. A failing, slow, or rate-limited `sentry local` server
   **MUST NOT** stop or delay sending to the DSN.
 - SDKs **MUST NOT** record, consume, or change [client reports](/sdk/telemetry/client-reports/) because of what happens to a `sentry local`
@@ -275,17 +276,22 @@ enough, because `sentry local` has a different one.
 
 ### Duplicates
 
-If the DSN and `sentry local` point at the same server, that server gets two copies of what both receive. SDKs don't have to detect this, but the
-server has to be able to match the copies:
+If the DSN and the `sentry local` URL have the same host and port, that server would get two copies of what both receive:
 
-- When an item goes to both, SDKs **SHOULD** group it with the same items in both copies. The content **SHOULD** also be the same, except for
-  [data that the app turns off](#data-that-the-app-turns-off).
+- SDKs **SHOULD** then send only the `sentry local` copy, and nothing to the DSN. They **SHOULD** keep the DSN for everything else, such as
+  trace headers and `baggage`.
+- Loopback names, such as `localhost`, `127.0.0.1`, and `[::1]`, count as the same host. If a URL has no port, SDKs **SHOULD** compare the
+  default port of its scheme.
+
+An SDK that doesn't do this sends both copies, and the server has to be able to match them:
+
+- When an item goes to both, SDKs **SHOULD** group it with the same items in both copies, with the same content. The content can't be the same
+  if it includes [data that the app turns off](#data-that-the-app-turns-off), so the server may show such an item twice.
 - SDKs **SHOULD** send items that only `sentry local` gets, such as unsampled spans, in separate envelopes.
 - Envelope headers, compression, and client reports **MAY** differ. The DSN's copy **MAY** also lack items that are rate-limited.
 
 Tools that start apps **MAY** set both to the same server, because some SDKs read only one of them. They **SHOULD** then keep one copy, and
-ignore envelope headers and client reports when they compare. If the content differs because the app turns data off, they **SHOULD** keep the
-copy that was meant for `sentry local`.
+ignore envelope headers and client reports when they compare.
 
 ## Default Values
 
