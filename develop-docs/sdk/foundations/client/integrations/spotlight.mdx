@@ -251,8 +251,15 @@ enough, because Spotlight has a different one.
 
 ### Duplicates
 
-If the DSN and Spotlight point at the same server, that server gets everything twice. SDKs don't have to detect this. Tools that start apps
-**SHOULD** set only one of them.
+If the DSN and Spotlight point at the same server, that server gets two copies of what both receive. SDKs don't have to detect this, but the
+server has to be able to match the copies:
+
+- When an item goes to both, SDKs **SHOULD** send it with the same content and grouped with the same items in both copies.
+- SDKs **SHOULD** send items that only Spotlight gets, such as unsampled spans, in separate envelopes.
+- Envelope headers, compression, and client reports **MAY** differ. The DSN's copy **MAY** also lack items that are rate-limited.
+
+Tools that start apps **MAY** set both to the same server, because some SDKs read only one of them. They **SHOULD** then keep one copy, and
+ignore envelope headers and client reports when they compare.
 
 ## Default Values
 
