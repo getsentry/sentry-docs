@@ -31,7 +31,18 @@ As of `sentry/sentry` `5.0.0` and `sentry/sentry-symfony` `6.0.0`, scripts and c
 
 To turn this off, set `SENTRY_USE_ENVIRONMENT=false`.
 
-The SDK doesn't read these variables in contexts you start with `\Sentry\startContext()` or `\Sentry\withContext()`. Call `\Sentry\continueTrace()` there instead.
+In long-running processes, such as queue workers, you can use `\Sentry\withContext()` or `\Sentry\startContext()` to keep the data of each job separate. Each of these contexts starts a new trace and ignores the environment variables. To continue the trace from the environment in a job, call `\Sentry\continueTrace()` inside its context:
+
+```php
+\Sentry\withContext(function () {
+    \Sentry\continueTrace(
+        getenv('SENTRY_TRACE') ?: '',
+        getenv('SENTRY_BAGGAGE') ?: ''
+    );
+
+    // Run the job.
+});
+```
 
 </PlatformSection>
 
