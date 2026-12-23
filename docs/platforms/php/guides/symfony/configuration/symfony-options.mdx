@@ -26,12 +26,9 @@ sentry:
         profiles_sample_rate: 1
         profiler_factory: "App\\Sentry\\ProfilerFactory"
         attach_stacktrace: true
-        attach_metric_code_locations: true
-        context_lines: 5
         environment: "%kernel.environment%"
-        logger: "php"
-        spotlight: true
-        spotlight_url: "http://localhost:8969"
+        logger: "monolog.logger.sentry"
+        spotlight: "http://localhost:8969"
         release: "5.0.x-dev"
         server_name: "localhost"
         ignore_exceptions:
@@ -58,12 +55,11 @@ sentry:
             - '%kernel.cache_dir%'
         in_app_include:
             - '%kernel.project_dir%'
-        send_default_pii: true
         max_value_length: 1024
         max_breadth: 50
         send_client_reports: true
         transport: "sentry.transport"
-        transport: "sentry.http_client"
+        http_client: "sentry.http_client"
         http_proxy: "proxy.example.com:8080"
         http_proxy_authentication: "user:password"
         http_connect_timeout: 15
@@ -78,8 +74,7 @@ sentry:
     messenger:
         enabled: true
         capture_soft_fails: true
-        isolate_breadcrumbs_by_message: false
-        isolate_context_by_message: false
+        isolate_context_by_message: true
 
     tracing:
         enabled: true
@@ -117,7 +112,6 @@ sentry:
   messenger:
     enabled: true
     capture_soft_fails: true
-    isolate_breadcrumbs_by_message: false
     isolate_context_by_message: true
 ```
 
@@ -125,16 +119,21 @@ sentry:
 
 Use `capture_soft_fails` to capture exceptions for messages that fail but will be retried. Leave it enabled if you want visibility into retrying failures. Defaults to `true`.
 
-### Isolation Levels
+### Context Isolation
 
-If data from one handled message appears on another, you can choose between these isolation settings:
+`isolate_context_by_message` wraps each handled message in its own runtime context, so scope data such as tags, the user, and breadcrumbs set while handling one message doesn't appear on the events of the next one. Buffered logs and metrics are flushed when the context of the message ends. Defaults to `true`.
 
-- `isolate_breadcrumbs_by_message`: Push a fresh scope for each handled message so breadcrumbs from one message do not appear on the next one. Use this when breadcrumb leakage is the only problem. Defaults to `false`.
-- `isolate_context_by_message`: Wrap each handled message in its own runtime context to prevent scope data, logs, and metrics from leaking across messages in long-running workers. This also isolates breadcrumbs, so it generally supersedes `isolate_breadcrumbs_by_message`. Use it when tags, user context, logs, or metrics are also carrying over. Defaults to `false`.
+Set it to `false` to share a single context across all messages that the worker handles:
 
-If `isolate_context_by_message` is enabled, `isolate_breadcrumbs_by_message` usually adds little value, though enabling both flags is harmless.
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+  messenger:
+    isolate_context_by_message: false
+```
 
-`isolate_context_by_message` is available in `sentry/sentry-symfony` `5.10.0` and later.
+To set data on the events of every message, set it on the global scope with `\Sentry\getGlobalScope()`.
+
+Before `sentry/sentry-symfony` `6.0.0`, `isolate_context_by_message` defaulted to `false`, and the `isolate_breadcrumbs_by_message` option isolated only breadcrumbs. `isolate_breadcrumbs_by_message` was removed in `6.0.0`.
 
 ## Sample Rates from Environment Variables
 
