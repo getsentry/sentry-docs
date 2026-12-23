@@ -4,7 +4,7 @@ sidebar_order: 2
 description: " Stay in the terminal to fix issues, set up Sentry, and connect errors to your deploys, on your own or with a coding agent."
 ---
 
-You spend a lot of time in your terminal, and you might also work with an agent to help you build and ship your code. The Sentry CLI is a command line tool that helps you find an fix issue, set up Sentry, and use connected telemetry data to debug faster. Use the CLI on your own, or with a coding agent. 
+You spend a lot of time in your terminal, and you might also work with an agent to help you build and ship your code. The Sentry CLI is a command line tool that helps you find and fix issues, set up Sentry, and use connected telemetry data to debug faster. Use the CLI on your own, or with a coding agent. 
 
 In this guide, you'll learn about key use cases. 
 
@@ -12,7 +12,7 @@ In this guide, you'll learn about key use cases.
 
 **Install the Sentry CLI**
 <Include name="sentry-cli-install.mdx" />
-*Already using the CLI?* See that you're on the latest version, and check out our [migration guide](https://docs.sentry.io/product/cli/migration-guide/).
+*Already using the CLI?* See that you're on the latest version, and check out our [migration guide](https://cli.sentry.dev/migrating-from-v3/).
 
 ## Use Cases
 
@@ -20,11 +20,11 @@ In this guide, you'll learn about key use cases.
 
 Sentry collects errors from your application and groups them into issues. You can use the CLI to view issues, assign them to team members, and resolve them.
 
-- View issues: `sentry-cli issues list`(add filters like `--status` or `--query` to narrow down the list)
+- View issues: `sentry issue list` (narrow down the list with a filter, like `--query "is:unresolved"`)
 - Inspect an issue: `sentry issue view PROJECT-123`
 - Diagnose an issue: `sentry issue explain PROJECT-123`
 - Make a plan: `sentry issue plan PROJECT-123` (requires Seer and GitHub integration)
-- Close an issue and attach it to a release: `sentry issue resolve PROJECT-123 --in @next`
+- Resolve an issue in your next release: `sentry issue resolve PROJECT-123 --in @next`
 
 **With an Agent**
 
@@ -37,8 +37,8 @@ Sentry collects errors from your application and groups them into issues. You ca
 
 Create new projects, add telemetry like tracing, logs, and metrics. Set up session replay, create alerts, and add custom dashboards. 
 
-- Create a new project: `sentry-cli projects create PROJECT_NAME`
-- Set up and SDK with the wizard: `sentry-cli wizard`
+- Create a new project: `sentry project create my-app:javascript-nextjs`
+- Set up an SDK with the wizard: `sentry wizard`
 - Check that logs, traces, and metrics are being sent to Sentry: `sentry trace list`, `sentry log list`, `sentry explore --dataset metrics`
 - Test locally: `sentry local run -- npm run dev`
 - Ask docs: `sentry docs "your question"`
@@ -69,7 +69,7 @@ Being able to see what issues came with a release, and what deploys are associat
 Explore what's happening in real time in your production environment. 
 
 - Live logs: `sentry log tail -q 'severity:error'`
-- Slow requests: `sentry trace list --query 'duration:>1000'`, then `sentry trace view <trace-id>`
+- Slow requests: `sentry trace list --sort duration`, then `sentry trace view <trace-id>`
 
 **With an Agent**
 
@@ -106,3 +106,8 @@ When you work with an agent, it uses your Sentry login, which means it has the s
 - Use `@latest` or `@most_frequent` instead of an issue ID.
 - Add `-w` to `view` commands to open the browser.
 - Ask the agent for evidence, like the trace or event it relied on.
+- Use `--json` when a script runs the command, like a cron job or CI step. The script gets structured data instead of a formatted table. For example, list the unresolved issues first seen in the last 24 hours:
+
+  ```bash
+  sentry issue list --query "is:unresolved age:-24h" --json --fields shortId,title,permalink
+  ```
