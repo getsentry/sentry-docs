@@ -1,4 +1,3 @@
-import {Fragment} from 'react';
 import {serverContext} from 'sentry-docs/serverContext';
 import {sortPages} from 'sentry-docs/utils';
 import {getUnversionedPath, VERSION_INDICATOR} from 'sentry-docs/versioning';
@@ -102,6 +101,15 @@ export const toTree = (nodeList: Node[]): EntityTree[] => {
 
   return result.length > 0 ? result[0].children : [];
 };
+
+/** A separator between the items of a sidebar list, whose children must all be `<li>`s. */
+function SeparatorItem() {
+  return (
+    <li aria-hidden="true">
+      <SidebarSeparator />
+    </li>
+  );
+}
 
 /**
  * Returns the path of a section's landing page if it exists and is hidden from
@@ -215,7 +223,7 @@ export const renderChildren = (
 
       // Keep backwards compatibility with section_end_divider
       if (node.context.section_end_divider) {
-        result.push(<SidebarSeparator key={`separator-${node.path}`} />);
+        result.push(<SeparatorItem key={`separator-${node.path}`} />);
       }
     });
 
@@ -228,7 +236,7 @@ export const renderChildren = (
 
       // Add separator before section (add even before first section if there are unsectioned items)
       if (sectionIndex > 0 || unsectioned.length > 0) {
-        result.push(<SidebarSeparator key={`sep-${sectionKey}`} />);
+        result.push(<SeparatorItem key={`sep-${sectionKey}`} />);
       }
 
       result.push(
@@ -265,7 +273,7 @@ export const renderChildren = (
 
         // Keep backwards compatibility with section_end_divider
         if (node.context.section_end_divider) {
-          result.push(<SidebarSeparator key={`separator-${node.path}`} />);
+          result.push(<SeparatorItem key={`separator-${node.path}`} />);
         }
       });
     });
@@ -282,17 +290,6 @@ export const renderChildren = (
 
   return result;
 };
-
-type ChildrenProps = {
-  path: string;
-  tree: EntityTree[];
-  exclude?: string[];
-  showDepth?: number;
-};
-
-export function Children({tree, path, exclude = [], showDepth = 0}: ChildrenProps) {
-  return <Fragment>{renderChildren(tree, exclude, path, showDepth, 0)}</Fragment>;
-}
 
 type Props = {
   root: string;
@@ -352,6 +349,23 @@ export function DynamicNav({
   // instead of making the section header itself selectable
   const isPlatformSidebar = root.startsWith('platforms/');
 
+  const navTree: EntityTree[] = [
+    ...entity.children,
+    ...(extraLinks ?? []).map(link => ({
+      name: link.href,
+      node: {
+        path: link.href,
+        context: {
+          title: link.title,
+          sidebar_order: link.order,
+          draft: false,
+        },
+      },
+      children: [],
+    })),
+  ];
+  const links = renderChildren(navTree, exclude, linkPath);
+
   const header = (
     <SidebarLink
       href={`/${root}/`}
@@ -371,7 +385,7 @@ export function DynamicNav({
   return (
     <li className="mb-3" data-sidebar-branch>
       {header}
-      {entity.children && entity.children.length > 0 && (!collapsible || isActive) && (
+      {(isPlatformSidebar || links.length > 0) && (!collapsible || isActive) && (
         <ul data-sidebar-tree className="pl-3">
           {isPlatformSidebar && (
             <CollapsibleSidebarLink
@@ -384,30 +398,7 @@ export function DynamicNav({
               {[]}
             </CollapsibleSidebarLink>
           )}
-          <Children
-            tree={
-              extraLinks
-                ? [
-                    ...entity.children,
-                    ...extraLinks.map(link => ({
-                      name: link.href,
-                      node: {
-                        path: link.href,
-                        context: {
-                          title: link.title,
-                          sidebar_order: link.order,
-                          draft: false,
-                        },
-                      },
-                      children: [],
-                    })),
-                  ]
-                : entity.children
-            }
-            exclude={exclude}
-            showDepth={0}
-            path={linkPath}
-          />
+          {links}
         </ul>
       )}
     </li>

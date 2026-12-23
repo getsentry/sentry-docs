@@ -134,8 +134,8 @@ export async function SidebarNavigation({path}: {path: string[]}) {
         </ul>
       );
     }
-    // Return empty sidebar if no changelog node exists
-    return <ul data-sidebar-tree />;
+    // Render no sidebar if no changelog node exists
+    return null;
   }
 
   // Platform redirect page - show product sidebar

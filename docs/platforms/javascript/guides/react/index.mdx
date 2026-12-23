@@ -175,7 +175,7 @@ If you're using client-side routing, configure Sentry to capture navigation even
 - [Older versions](/platforms/javascript/guides/react/features/react-router/)
 - [TanStack Router](/platforms/javascript/guides/react/features/tanstack-router/)
 
-When using React Router, replace `browserTracingIntegration()` with the integration for your router version. For example:
+When using React Router, replace `browserTracingIntegration()` with the integration for your router version, and wrap your routes so Sentry can track navigations. For example:
 
 ```javascript {filename:instrument.js}
 import React from "react";
@@ -185,6 +185,7 @@ import {
   useNavigationType,
   createRoutesFromChildren,
   matchRoutes,
+  Routes,
 } from "react-router";
 
 Sentry.init({
@@ -210,7 +211,7 @@ Sentry.init({
   // Set to 1.0 to capture 100% of spans for tracing.
   // We recommend reducing this value in production.
   tracesSampleRate: 1.0,
-  tracePropagationTargets: [/^\\//, /^https:\\/\\/yourserver\\.io\\/api/],
+  tracePropagationTargets: [/^\//, /^https:\/\/yourserver\.io\/api/],
 
   // Capture replays for 10% of all sessions,
   // plus for 100% of sessions with an error
@@ -218,7 +219,12 @@ Sentry.init({
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
 });
+
+// Use <SentryRoutes> in place of <Routes> in your app
+export const SentryRoutes = Sentry.withSentryReactRouterV7Routing(Routes);
 ```
+
+If you use `createBrowserRouter` or the `useRoutes` hook, see the [React Router v7 page](/platforms/javascript/guides/react/features/react-router/v7/) for the matching wrapper.
 
 ### Capture Redux State Data
 
