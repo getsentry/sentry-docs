@@ -19,7 +19,8 @@ export function CliSetupMarkdown({platformName}: SetupProps) {
       <h2>Set up with Sentry CLI</h2>
       <p>
         Set up {setupTarget(platformName)} with the Sentry CLI. Install the CLI with one
-        of these commands, then follow the Sentry CLI docs to finish setup.
+        of these commands, then follow the Sentry CLI docs to finish setup. If the app
+        already uses Sentry, skip this section.
       </p>
       {CLI_INSTALL_METHODS.map(method => (
         <div key={method.id}>

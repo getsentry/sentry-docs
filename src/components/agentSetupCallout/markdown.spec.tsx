@@ -39,6 +39,7 @@ describe('CLI setup markdown export', () => {
     expect(markdown).not.toContain('interactive card');
     expect(markdown).toContain('## Set up with Sentry CLI');
     expect(markdown).toContain('the Sentry Next.js SDK');
+    expect(markdown).toContain('If the app already uses Sentry, skip this section.');
     expect(markdown).toContain(
       '```bash\ncurl https://cli.sentry.dev/install -fsS | bash'
     );
