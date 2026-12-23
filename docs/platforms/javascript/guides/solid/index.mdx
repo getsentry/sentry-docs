@@ -48,28 +48,46 @@ This guide also enables **Tracing**, **Session Replay**, and the **User Feedback
 
 ### Initialize the SDK
 
-Call `Sentry.init()` before rendering your app. Keep Sentry enabled during local verification so the test error reaches your project.
+Initialize Sentry as early as possible in your application, for example, in your `index.(jsx|tsx)` file.
 
-This example works without a router. If you use <PlatformLink to="/features/solid-router/">Solid Router</PlatformLink> or <PlatformLink to="/features/tanstack-router/">TanStack Router</PlatformLink>, follow the matching guide to replace `Sentry.browserTracingIntegration()` with the router integration.
+The snippet also turns on:
 
-```jsx {filename:index.jsx}
+- Tracing: via `Sentry.browserTracingIntegration()` and <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
+- Session Replay: via `replayIntegration()`, sampled with <PlatformLink to="/configuration/options/#replaysSessionSampleRate">`replaysSessionSampleRate`</PlatformLink> and <PlatformLink to="/configuration/options/#replaysOnErrorSampleRate">`replaysOnErrorSampleRate`</PlatformLink>
+- User Feedback Widget: via <PlatformLink to="/user-feedback/configuration/">`feedbackIntegration()`</PlatformLink>
+
+Don't need a feature? Remove its integration and options from the snippet.
+
+If you use <PlatformLink to="/features/solid-router/">Solid Router</PlatformLink>, replace `Sentry.browserTracingIntegration()` with the router integration and wrap your router.
+
+```javascript {filename:index.jsx}
 import * as Sentry from "@sentry/solid";
-import { DEV } from "solid-js";
 import { render } from "solid-js/web";
+import { DEV } from "solid-js";
 import App from "./app";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
   integrations: [
     Sentry.browserTracingIntegration(),
+    // enables Session Replay
     Sentry.replayIntegration(),
-    Sentry.feedbackIntegration({ colorScheme: "system" }),
+    // enables the User Feedback Widget
+    Sentry.feedbackIntegration({
+      // Additional integration configuration goes in here
+      colorScheme: "system",
+    }),
   ],
 
-  // Sample all traces in development and 10% in production.
+  // Sample all traces during local verification and 10% in production.
   tracesSampleRate: DEV ? 1.0 : 0.1,
 
-  // Capture 10% of sessions and all sessions with errors.
+  // Set trace propagation targets for your API requests
+  tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
+
+  // Capture replays for 10% of all sessions,
+  // plus for 100% of sessions with an error
+  // Requires Sentry.replayIntegration()
   replaysSessionSampleRate: 0.1,
   replaysOnErrorSampleRate: 1.0,
 });
@@ -81,11 +99,9 @@ if (!app) throw new Error("No #app element found in the DOM.");
 render(() => <App />, app);
 ```
 
-Adjust the <PlatformLink to="/configuration/options/#tracesSampleRate">trace sample rate</PlatformLink> and <PlatformLink to="/session-replay/#sampling">Replay sample rates</PlatformLink> for your traffic. If your API runs on another origin, configure <PlatformLink to="/configuration/options/#tracePropagationTargets">`tracePropagationTargets`</PlatformLink>.
-
 ### Capture Solid Errors
 
-Wrap Solid's `ErrorBoundary` with `Sentry.withSentryErrorBoundary` to report errors that the boundary handles while rendering its children.
+To automatically report exceptions from inside a component tree to Sentry, wrap Solid's `ErrorBoundary` with Sentry's helper function:
 
 <PlatformContent includePath="getting-started-capture-errors" />
 
@@ -109,17 +125,22 @@ If you're already logging with `console` or Consola, you can capture those logs 
 
 ## Verify Your Setup
 
-To test the error boundary, temporarily replace `<div>Some Component</div>` in [Capture Solid Errors](#capture-solid-errors) with `<BrokenComponent />`. Define this component in the same file and render `SomeComponent` in your app.
+Let's test your setup and confirm that Sentry is working correctly and sending data to your Sentry project.
 
-```jsx
-function BrokenComponent() {
-  throw new Error("Sentry Test Error");
-}
+Add a test button to one of your components. Clicking it will trigger an error for Sentry to capture.
+
+```javascript
+<button
+  type="button"
+  onClick={() => {
+    throw new Error("Sentry Test Error");
+  }}
+>
+  Break the world
+</button>
 ```
 
-Open the page locally. You should see the boundary's fallback and a `Sentry Test Error` event in **Issues**. Remove the test component after verification.
-
-Throwing in a click handler tests the browser's global error handler. Solid's error boundary doesn't catch event handler errors.
+The button tests global error capture. To test the [error boundary](#capture-solid-errors), temporarily throw an error while rendering one of its child components. Check that the fallback appears and Sentry receives the error.
 
 <PlatformContent includePath="getting-started-browser-sandbox-warning" />
 
@@ -134,8 +155,7 @@ Now, head over to your project on [Sentry.io](https://sentry.io/) to view the co
 At this point, you should have integrated Sentry into your Solid application. Here's what to explore next:
 
 - Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
-- <PlatformLink to="/configuration/tunneling/">Set up tunneling</PlatformLink>
-  to avoid ad blockers from blocking Sentry events
+- <PlatformLink to="/configuration/tunneling/">Set up tunneling</PlatformLink> to avoid ad blockers from blocking Sentry events
 - Explore <PlatformLink to="/features/">Solid-specific features</PlatformLink>
 
 <Expandable permalink={false} title="Are you having problems setting up the SDK?">
