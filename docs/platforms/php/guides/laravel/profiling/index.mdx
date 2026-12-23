@@ -60,6 +60,24 @@ phpenmod -s fpm excimer
 phpenmod -s apache2 excimer
 ```
 
+### Laravel Forge
+
+Forge doesn't automatically enable a PECL-installed extension for PHP-FPM. Install Excimer over SSH, then add it to the FPM configuration for the PHP version your site uses:
+
+```bash
+sudo pecl install excimer
+```
+
+If the server has multiple PHP versions, make sure `pecl` and `phpize` match the site's PHP version. Otherwise, build the extension from source with that version's `phpize`.
+
+In Forge, open your server's **PHP** settings. For the relevant PHP version, open the menu and choose the option to edit its PHP-FPM configuration. Add the following line alongside the other extensions:
+
+```ini
+extension=excimer.so
+```
+
+Save the configuration and let Forge reload PHP-FPM. The CLI and FPM SAPIs can use different configuration files, so `php -m` alone doesn't confirm that profiling is enabled for web requests. After reloading, send a request to your site and verify that profiles appear in Sentry.
+
 ## Enable Continuous Profiling
 
 <Alert>
