@@ -28,6 +28,9 @@ integration_grid:
   - to: "/configuration/integrations/google-genai/"
     title: "Google Gen AI SDK"
     icon: "google-genai"
+  - to: "/configuration/integrations/bedrock/"
+    title: "Amazon Bedrock"
+    icon: "aws"
   - to: "/configuration/integrations/langchain/"
     title: "LangChain"
     icon: "langchain"
@@ -43,6 +46,9 @@ integration_grid:
   - to: "/configuration/integrations/together-ai/"
     title: "Together AI"
     icon: "together-ai"
+  - to: "/configuration/integrations/tanstack-ai/"
+    title: "TanStack AI"
+    icon: "tanstack"
   - to: "/configuration/integrations/typesafe/"
     title: "TypeSafe"
     icon: "typesafe-ai"
@@ -125,6 +131,52 @@ As of SDK version `11.0.0`, Sentry auto-instruments the most popular AI SDKs and
 
 <IntegrationGrid />
 
+<PlatformSection supported={["javascript.nextjs"]}>
+
+### Agent Tracing Only
+
+If Sentry is already set up, keep your existing configuration and skip this section. To add Sentry only for agent tracing, you don't need the client config, Session Replay, or User Feedback from the <PlatformLink to="/manual-setup/">manual setup</PlatformLink>. AI calls are instrumented in the Node.js runtime only, so a server-only setup is enough:
+
+```typescript {filename:next.config.ts}
+import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
+
+const nextConfig: NextConfig = {
+  // Your existing Next.js configuration
+};
+
+export default withSentryConfig(nextConfig, {
+  org: "___ORG_SLUG___",
+  project: "___PROJECT_SLUG___",
+  silent: !process.env.CI,
+});
+```
+
+```typescript {filename:sentry.server.config.ts}
+import * as Sentry from "@sentry/nextjs";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  tracesSampleRate: 1.0,
+});
+```
+
+```typescript {filename:instrumentation.ts}
+import * as Sentry from "@sentry/nextjs";
+
+export async function register() {
+  if (process.env.NEXT_RUNTIME === "nodejs") {
+    await import("./sentry.server.config");
+  }
+}
+
+export const onRequestError = Sentry.captureRequestError;
+```
+
+Put `instrumentation.ts` next to your `app` directory (in your project root, or in `src` if you use `src/app`).
+
+</PlatformSection>
+
 <PlatformSection supported={["javascript.cloudflare"]}>
 
 ## Compose Cloudflare Instrumentation
@@ -147,9 +199,22 @@ Flue is the exception to this composition. Its blueprint owns the host and model
 
 ## Tracking Conversations
 
-[Conversations](/product/agents/conversations/) groups multi-turn AI activity into a single replay of messages and tool calls. Use `setConversationId()` so every AI span in a chat session shares the same `gen_ai.conversation.id`.
+[Conversations](/product/agents/conversations/) groups multi-turn AI activity into a single replay of messages and tool calls. Every AI span in a chat session needs the same `gen_ai.conversation.id`.
 
-Some integrations infer a conversation ID automatically. For everything else (including Workers AI), set it yourself at the start of **every request or operation that makes AI calls**, before those calls run. Reuse the same session ID across messages in the chat. The ID is applied to AI-related spans on the current isolation scope (which is typically request-scoped). Pass `null` to unset it.
+Some integrations set the conversation ID for you. They take it from a value your code passes to the AI library, or from the framework's own session:
+
+- **OpenAI:** the ID of an [OpenAI conversation](https://platform.openai.com/docs/guides/conversation-state), passed as the `conversation` parameter of `responses.create()`, or returned by `conversations.create()`. Chat Completions calls don't get one automatically.
+- **Vercel AI SDK** (SDK `11.5.0` and higher): `providerOptions.openai.conversation`.
+- **LangChain and LangGraph** (SDK `11.5.0` and higher): `thread_id`, `session_id`, or `sessionId` in the run's `metadata` or `configurable`.
+- **Anthropic** (SDK `11.12.0` and higher): the session ID of a Managed Agents session tool runner. Other Anthropic calls don't get one automatically.
+- **TanStack AI** (SDK `11.21.0` and higher): the `threadId` passed to `chat()`.
+- **Mastra:** the memory thread ID.
+- **Flue:** the Flue conversation ID.
+- **Eve:** the Eve session ID, when you use `eveInstrumentation()` or `eveConversationHook()`.
+- **Pi Durable:** the session ID that Pi Durable stores for the conversation. If there is none, the SDK creates an ID.
+- **Cloudflare Agents SDK:** an ID that the SDK creates for each agent.
+
+In all other cases (including Workers AI), call `setConversationId()` yourself at the start of **every request or operation that makes AI calls**, before those calls run. Reuse the same session ID across messages in the chat. If your app has no session ID, the conversation ID is optional: you can generate one, such as a UUID, and reuse it for every AI call that shares the same chat history. Without an ID, AI spans still show up in traces and the [Agents Dashboard](/product/agents/dashboards/), but not in Conversations. The ID is applied to AI-related spans on the current isolation scope (which is typically request-scoped). Pass `null` to unset it.
 
 ```javascript
 Sentry.setConversationId("conv_abc123");
@@ -169,7 +234,7 @@ Any of `id`, `email`, or `username` is sufficient — the Conversations tab disp
 
 ### Privacy Controls
 
-The SDK records generative AI inputs and outputs by default. To turn them off:
+The SDK records generative AI inputs and outputs by default. In SDK versions before `11.0.0`, it records them only if you set `sendDefaultPii: true` or pass a `dataCollection` option. To turn them off, specify your GenAI input and output settings:
 
 <PlatformSection notSupported={["javascript.cloudflare"]}>
 
@@ -182,7 +247,7 @@ Sentry.init({
 });
 ```
 
-You can also set `recordInputs` / `recordOutputs` on a specific AI integration. See each integration page for the API that applies on your platform.
+To control one integration separately, set its `recordInputs` and `recordOutputs` options, which take precedence over `dataCollection.genAI`. For example, see the <PlatformLink to="/configuration/integrations/openai/#options">OpenAI integration options</PlatformLink>. Each integration listed under [Supported Instrumentation](#supported-instrumentation) documents the same options on its page.
 
 </PlatformSection>
 
@@ -200,7 +265,7 @@ export default defineCloudflareOptions((env) => ({
 }));
 ```
 
-On Cloudflare, control Vercel AI I/O with integration-level `record*` options or with `experimental_telemetry` per call. See each integration page.
+On Cloudflare, control Vercel AI inputs and outputs with the integration's `recordInputs` and `recordOutputs` options, or with `experimental_telemetry` per call. See the <PlatformLink to="/configuration/integrations/vercelai/#options">Vercel AI integration options</PlatformLink>. Other integrations listed under [Supported Instrumentation](#supported-instrumentation) document the same options on their pages.
 
 </PlatformSection>
 

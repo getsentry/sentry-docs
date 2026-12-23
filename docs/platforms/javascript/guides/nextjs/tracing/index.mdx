@@ -1,14 +1,14 @@
 ---
 title: Set Up Tracing
 sidebar_title: Tracing
-description: "Follow requests across the client, server, and edge, and see where they fail or slow down. Agent runs are traced on the server."
+description: "Follow requests across the client and server, and see where they fail or slow down. Agent runs are traced on the server."
 sidebar_order: 5
 sidebar_section: features
 ---
 
 <AgentSetupCallout skill="sentry-nextjs-sdk" platformName="Next.js" />
 
-Tracing follows requests through your Next.js app, across the client, server, and edge, so you can see where they fail or slow down. Agent runs are traced on the server. Learn more about [tracing](/concepts/key-terms/tracing/).
+Tracing follows requests through your Next.js app, across the client and server, so you can see where they fail or slow down. Agent runs are traced on the server. Learn more about [tracing](/concepts/key-terms/tracing/).
 
 Sentry automatically instruments most operations, but Server Actions require manual setup.
 
@@ -16,13 +16,13 @@ Sentry automatically instruments most operations, but Server Actions require man
 
 Before enabling tracing, ensure you have:
 - [Installed the Sentry SDK](/platforms/javascript/guides/nextjs/) in your Next.js application
-- Initialized Sentry in all three config files (`instrumentation-client.ts`, `sentry.server.config.ts`, `sentry.edge.config.ts`)
+- Initialized Sentry in both config files (`instrumentation-client.ts` and `sentry.server.config.ts`)
 
 ## Enable Tracing
 
 ### Configure Sample Rate
 
-Add `tracesSampleRate` to your Sentry configuration in all three runtime files.
+Add `tracesSampleRate` to your Sentry configuration in both files. If your app uses the [Edge runtime](/platforms/javascript/guides/nextjs/environment-setup/edge-runtime/), add it to `sentry.edge.config.ts` too.
 
 **Start with 100% in development, and 10-20% in production.** Adjust based on traffic volume and budget.
 
@@ -44,15 +44,6 @@ Sentry.init({
 });
 ```
 
-```typescript {tabTitle:Edge} {filename:sentry.edge.config.ts}
-import * as Sentry from "@sentry/nextjs";
-
-Sentry.init({
-  dsn: "___PUBLIC_DSN___",
-  tracesSampleRate: process.env.NODE_ENV === "development" ? 1.0 : 0.1,
-});
-```
-
 ## What's Traced Automatically
 
 ### By Runtime
@@ -62,8 +53,36 @@ The SDK instruments different operations depending on where your code runs:
 | Runtime | Auto-Instrumented |
 |---------|-------------------|
 | **Client** | Page loads, navigations, fetch requests, Web Vitals |
-| **Server** | API routes, Server Components, `getServerSideProps`, `use cache` functions and components |
-| **Edge** | Middleware, edge API routes |
+| **Server** | `proxy.ts`, API routes, Server Components, `getServerSideProps`, `use cache` functions and components |
+| **[Edge](/platforms/javascript/guides/nextjs/environment-setup/edge-runtime/)** | `middleware.ts`, Edge routes |
+
+```tsx
+// All of these create spans automatically
+
+// Client: navigation creates a span
+<Link href="/dashboard">Dashboard</Link>
+
+// Server: API route creates a span
+export async function GET() {
+  return Response.json({ data });
+}
+
+// Server Component: creates a span
+export default async function Page() {
+  const data = await fetchData();
+  return <div>{data}</div>;
+}
+```
+
+For configuration options like timeouts, INP settings, and filtering spans, see <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/">Automatic Instrumentation</PlatformLink>.
+
+<Alert level="info" title="Go routes and Go proxy are not instrumented">
+
+Next.js 16.5 adds experimental Go route handlers and a Go proxy (`route.go` and `proxy.go`, enabled with `experimental.goRoutes`). This code doesn't run in a JavaScript runtime, so `@sentry/nextjs` can't capture its errors or create spans inside it. When you self-host, the SDK only records the request that Next.js forwards to the Go handler.
+
+To monitor the Go code, set up the [Sentry Go SDK](/platforms/go/guides/http/) and wrap your handlers with its `net/http` integration. Both SDKs continue the same trace when they receive the `sentry-trace` and `baggage` headers.
+
+</Alert>
 
 ### `use cache` Spans
 
@@ -88,34 +107,18 @@ A `cache.get` span that hits links to the `cache.put` span of the request that f
 
 ### Pageloads of Cached Pages
 
+<AvailableSince version="11.11.0" />
+
+This applies only to the App Router.
+
 When Next.js serves a document from its cache, such as an ISR page or a Cache Components shell, the pageload span gets a `page.server_rendering.type` attribute:
 
 - `static`: The whole page came from the cache. The pageload starts its own trace. If the request that rendered the page was sampled, the pageload links to it with `sentry.link.type: cache_origin`.
 - `partially_static`: Only the shell came from the cache, and the rest was rendered for this request. The pageload continues that request's trace and links to the shell's render the same way.
 
-If the attribute isn't set, the page was rendered for this request.
+The <PlatformLink to="/configuration/build/#deterministicPrerenders">`deterministicPrerenders`</PlatformLink> build option turns off these links.
 
-The attribute is set when the span starts, so you can search for it like any other span attribute.
-
-```tsx
-// All of these create spans automatically
-
-// Client: navigation creates a span
-<Link href="/dashboard">Dashboard</Link>
-
-// Server: API route creates a span
-export async function GET() {
-  return Response.json({ data });
-}
-
-// Server Component: creates a span
-export default async function Page() {
-  const data = await fetchData();
-  return <div>{data}</div>;
-}
-```
-
-For configuration options like timeouts, INP settings, and filtering spans, see <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/">Automatic Instrumentation</PlatformLink>.
+Pages and shells prerendered by `next build` don't get the attribute until Next.js revalidates them, because the SDK doesn't run during the build.
 
 ## Server Actions
 

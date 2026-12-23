@@ -28,7 +28,18 @@ uv add sentry-sdk
 
 If you have the `anthropic` package in your dependencies, the Anthropic integration will be enabled automatically when you initialize the Sentry SDK.
 
-<PlatformContent includePath="getting-started-config" />
+Agent tracing only needs tracing enabled. Add `traces_sample_rate` to your existing `sentry_sdk.init()` call:
+
+```python
+import sentry_sdk
+
+sentry_sdk.init(
+    dsn="___PUBLIC_DSN___",
+    # Set traces_sample_rate to 1.0 to capture 100%
+    # of service spans for tracing.
+    traces_sample_rate=1.0,
+)
+```
 
 ## Verify
 
@@ -47,13 +58,15 @@ def my_llm_stuff():
     with sentry_sdk.start_span(name="The result of the AI inference"):
         print(
             client.messages.create(
-                model="claude-3-5-sonnet-20240620",
+                model="claude-sonnet-5-5",
                 max_tokens=1024,
                 messages=[{"role": "user", "content": "say hello"}]
             )
-            .content[0]
+            .content[-1]
             .text
         )
+
+my_llm_stuff()
 ```
 
 After running this script, the resulting data should show up in the `AI Spans` tab on the `Explore > Traces > Trace` page on Sentry.io.

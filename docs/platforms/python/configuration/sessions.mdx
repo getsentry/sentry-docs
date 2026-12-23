@@ -8,6 +8,31 @@ A session represents the interaction between the user and the application. Sessi
 
 <PlatformContent includePath="configuration/auto-session-tracking" />
 
+## Manual Session Tracking
+
+<AvailableSince version="2.32.0" />
+
+To track sessions in code that doesn't get them automatically, like background workers or scripts, use these APIs:
+
+- `sentry_sdk.start_session(session_mode="application")`: Starts a session on the current isolation scope. If a session is already active, it's ended first. Use `session_mode="request"` for many short-lived sessions, which the SDK sends to Sentry as aggregates.
+- `sentry_sdk.end_session()`: Ends the active session and sends it to Sentry.
+
+Errors captured while a session is active mark it as errored, or as crashed if they're unhandled.
+
+```python
+import sentry_sdk
+
+def process_job(job):
+    with sentry_sdk.isolation_scope():
+        sentry_sdk.start_session()
+        try:
+            handle(job)
+        except Exception as exc:
+            sentry_sdk.capture_exception(exc)
+        finally:
+            sentry_sdk.end_session()
+```
+
 ## Tracking Release Health With Sessions
 
 Sessions are used to monitor the [health of releases](/product/releases/health/) by observing user adoption, usage of the application, percentage of [crashes](/product/releases/health/#crashes--unhandled), and [session data](/product/releases/health/#sessions). Release health will provide insight into the impact of crashes and bugs as it relates to user experience, and reveal trends with each new issue through the [Release Details](/product/releases/release-details/) graphs and filters.

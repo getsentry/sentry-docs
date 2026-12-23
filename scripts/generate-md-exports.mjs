@@ -67,6 +67,9 @@ const MD_KEYWORD_DEFAULTS = {
   // SDK package varies per platform (e.g. @sentry/react, @sentry/nextjs, sentry-sdk).
   // A generic placeholder is used since the generator has no reliable platform context.
   SDK_PACKAGE: '<sdk-package-name>',
+  // Session Replay sample rates: the defaults that signed-out readers see.
+  REPLAYS_SESSION_SAMPLE_RATE: '0.1',
+  REPLAYS_ON_ERROR_SAMPLE_RATE: '1.0',
 };
 
 /**

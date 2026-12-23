@@ -190,7 +190,7 @@ For more on what data Sentry collects and how to control it, see <PlatformLink t
 
 | Key                   | Type                         | Default       | Description                                                                                                                              |
 | --------------------- | ---------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `userInfo`            | `boolean`                    | `true`        | Populate `user.*` fields (`id`, `email`, `username`, `ip_address`) from instrumentation. For example, the SDK infers the IP address from an incoming HTTP request. Data you set with `Sentry.setUser()` is always sent. |
+| `userInfo`            | `boolean`                    | `true`        | Collect the identity data the SDK infers on its own, such as the user's IP address and, in the browser, the user agent. For example, the SDK infers the IP address from an incoming HTTP request. The SDK doesn't fill `user.id`, `user.email`, or `user.username` automatically. Data you set with `Sentry.setUser()` is always sent. |
 | `cookies`             | `CollectBehavior`            | `true`        | Collect cookies. Cookie names are always included. The SDK replaces the values of sensitive cookies with `[Filtered]`. |
 | `httpHeaders`         | `CollectBehavior \| { request?, response? }` | both `true` | Collect HTTP request and response headers. Pass one `CollectBehavior` for both directions, or use `{ request, response }` to control each direction. Header names are always included. |
 | `httpBodies`          | `HttpBodyCollectionTarget[]` | all types     | Body types to collect: `"incomingRequest"`, `"outgoingRequest"`, `"incomingResponse"`, `"outgoingResponse"`. Set to `[]` to disable. |
@@ -1201,6 +1201,16 @@ Do not set this option if you use your own OpenTelemetry setup. Instead, add `Se
 </PlatformSection>
 
 Controls whether the SDK installs runtime hooks that instrument supported dependencies as they load. Set this to `false` if all required instrumentation is handled at build time.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.bun"]}>
+
+<SdkOption name="enableRuntimeChannelInjection" type="boolean" defaultValue="true" availableSince="11.15.0">
+
+Controls whether `Sentry.init()` registers a `Bun.plugin()` that instruments supported dependencies as they load in `bun run`. This needs Bun `1.5.0` or later; on earlier versions, the SDK skips it. Set this to `false` if you build your app with `sentryBunPlugin` from `@sentry/bun/plugin` and don't need runtime instrumentation.
 
 </SdkOption>
 

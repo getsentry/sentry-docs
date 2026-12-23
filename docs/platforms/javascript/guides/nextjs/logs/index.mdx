@@ -18,7 +18,7 @@ Logs are on once <PlatformLink to="/">Sentry is set up</PlatformLink> with `@sen
 </QuickStartRow>
 <QuickStartRow name="send">
 
-Use `Sentry.logger` for new logs. If you already use Console, Pino, Consola, or Winston, choose a [logging integration](#integrations) to send those logs. With a coding agent, give it the prompt instead.
+Use `Sentry.logger` for new logs. To send logs your app already writes, add the [console integration](#console), or choose a [logging integration](#integrations) for Pino, Consola, or Winston. With a coding agent, give it the prompt instead.
 
 ```typescript {tabTitle:Sentry.logger} {mdExpandTabs}
 import * as Sentry from "@sentry/nextjs";
@@ -53,15 +53,9 @@ Sentry Logs let you send structured log data from your Next.js application. Unli
 
 ## Setup
 
-### Enable Logging
+### Console
 
-Initialize the SDK in each runtime you want to log from, then use `Sentry.logger` or a logging integration to send logs.
-
-Logs work across all Next.js runtimes:
-
-- **Client** — Browser-side logging
-- **Server** — Node.js server-side logging
-- **Edge** — Edge runtime logging
+To send the logs your app already writes with `console`, add `consoleLoggingIntegration` to your client and server configuration. If your app uses the [Edge runtime](/platforms/javascript/guides/nextjs/environment-setup/edge-runtime/), add it to `sentry.edge.config.ts` too.
 
 On `@sentry/nextjs` 9.41.0 to 10.70.x, enable logs in each runtime's `Sentry.init()`. Version 11 removes the `enableLogs` option, so leave it out there.
 
@@ -72,6 +66,11 @@ Sentry.init({
   dsn: "___PUBLIC_DSN___",
   // Only needed on 9.41.0 to 10.70.x
   enableLogs: true,
+  integrations: [
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "info", "warn", "error"],
+    }),
+  ],
 });
 ```
 
@@ -82,18 +81,25 @@ Sentry.init({
   dsn: "___PUBLIC_DSN___",
   // Only needed on 9.41.0 to 10.70.x
   enableLogs: true,
+  integrations: [
+    Sentry.consoleLoggingIntegration({
+      levels: ["log", "info", "warn", "error"],
+    }),
+  ],
 });
 ```
 
-```typescript {tabTitle:Edge} {filename:sentry.edge.config.ts}
-import * as Sentry from "@sentry/nextjs";
+Use `levels` to choose which calls are sent. Multiple arguments are parsed as searchable attributes:
 
-Sentry.init({
-  dsn: "___PUBLIC_DSN___",
-  // Only needed on 9.41.0 to 10.70.x
-  enableLogs: true,
-});
+```typescript
+console.log("User action:", userId, success);
+// -> message.parameter.0: userId
+// -> message.parameter.1: success
 ```
+
+The console integration only captures `console` calls. If your app uses Pino, Consola, or Winston, add its [integration](#integrations) instead.
+
+If you only want to send logs with `Sentry.logger`, you don't need an integration. See [Send Logs](#send-logs).
 
 ## Send Logs
 
@@ -176,28 +182,6 @@ Sentry.withScope((scope) => {
 <PlatformContent includePath="logs/best-practices" />
 
 ## Integrations
-
-### Console
-
-Capture `console.log`, `console.warn`, and `console.error` calls as structured logs.
-
-The integration parses multiple arguments as searchable attributes.
-
-```typescript
-Sentry.init({
-  dsn: "___PUBLIC_DSN___",
-  integrations: [
-    Sentry.consoleLoggingIntegration({
-      levels: ["log", "warn", "error"],
-    }),
-  ],
-});
-
-// Arguments become searchable attributes
-console.log("User action:", userId, success);
-// -> message.parameter.0: userId
-// -> message.parameter.1: success
-```
 
 ### Pino
 
@@ -342,7 +326,7 @@ Logs are captured as soon as you call a `Sentry.logger.*` method or add a loggin
 
 - `instrumentation-client.ts` (client)
 - `sentry.server.config.ts` (server)
-- `sentry.edge.config.ts` (edge)
+- `sentry.edge.config.ts` (only if you use the [Edge runtime](/platforms/javascript/guides/nextjs/environment-setup/edge-runtime/))
 
 ### Logs being dropped
 

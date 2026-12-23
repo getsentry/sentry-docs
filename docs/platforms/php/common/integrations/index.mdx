@@ -49,6 +49,8 @@ This integration catches all fatal errors and emits the corresponding events.
 
 To do so, it ensures that Sentry's `ErrorHandler` is registered, and adds a callback to it as a fatal error listener.
 
+On PHP 8.5 and later, fatal error events include a stack trace, as long as the [`fatal_error_backtraces`](https://www.php.net/manual/en/errorfunc.configuration.php#ini.fatal-error-backtraces) INI setting is enabled, which is the default. Earlier PHP versions don't provide the backtrace of a fatal error, so these events have no stack trace. Available in `sentry/sentry` `4.37.0` and later.
+
 ### RequestIntegration
 
 This integration adds to the event request data:
@@ -57,15 +59,41 @@ This integration adds to the event request data:
 - URL (including the query string)
 - Body (by default only if the body is 10Kb or less)
 
+<PlatformSection notSupported={["php.laravel"]}>
+
+The <PlatformLink to="/configuration/options/#data_collection">`data_collection` option</PlatformLink> controls the rest of the request data, which the SDK collects by default:
+
+- IP address (`user_info`)
+- Cookies (`cookies`)
+- Headers (`http_headers`)
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 If the [`send_default_pii` option](../configuration/options/#send-default-pii) is enabled, it will also send the following PII:
 
 - IP address
 - Cookies
 - Headers
 
+</PlatformSection>
+
 ### TransactionIntegration
 
+<PlatformSection notSupported={["php.laravel"]}>
+
+This integration sets the `transaction` attribute of events that don't have one yet. It uses the `transaction` passed in the event hint, otherwise the name of the active transaction, and otherwise the path of the request: the `PATH_INFO` server var, falling back to the path of `REQUEST_URI`.
+
+In versions prior to `5.0.0`, it only used the value passed in the event hint or the `PATH_INFO` server var.
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 This integration sets the `transaction` attribute of the event to the value found in the raw event payload or to the value of the `PATH_INFO` server var if present.
+
+</PlatformSection>
 
 ### FrameContextifierIntegration
 
@@ -78,6 +106,18 @@ This integration fills the event data with PHP runtime and server OS information
 ### ModulesIntegration
 
 This integration logs all the versions of the packages installed with Composer with the event details; the root project is also included.
+
+<PlatformSection notSupported={["php.laravel"]}>
+
+### DedupeIntegration
+
+<Alert level="info">Available in SDK version 5.0.0 and above.</Alert>
+
+This integration drops an error event when the same exception object was already captured in the current runtime context, for example in a request or a worker job. It prevents duplicate events when an exception is captured and then rethrown to the global exception handler.
+
+To capture the same exception object more than once, remove the integration with the [`integrations` option](#custom-integrations).
+
+</PlatformSection>
 
 ## Custom Integrations
 

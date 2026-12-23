@@ -28,7 +28,43 @@ If the cache you're using isn't supported by auto instrumentation mentioned abov
 
 (The steps described above are documented in the snippet.)
 
-```php
+<PlatformSection notSupported={["php.symfony"]}>
+
+```php {tabTitle:SDK 5.x}
+$key = 'cache_key';
+$value = 'cache_value';
+
+$parentSpan = \Sentry\SentrySdk::getIsolationScope()->getSpan();
+
+if ($parentSpan !== null) {
+    $context = \Sentry\Tracing\SpanContext::make()
+        ->setDescription($key)
+        ->setOp('cache.put');
+
+    $span = $parentSpan->startChild($context);
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($span);
+
+    // Perform you cache operation
+    Cache::put($key, $value);
+    
+    $span
+        ->setData([
+            // Describe the cache server you are accessing
+            'network.peer.address' => '127.0.0.1',
+            'network.peer.port' => 9000,
+            // Add the key you used
+            'cache.key' => $key,
+            // Optionally, add the size of the value you set
+            'cache.item_size' => strlen($value),
+        ])
+        ->finish();
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($parentSpan);
+}
+```
+
+```php {tabTitle:SDK 4.x}
 $key = 'cache_key';
 $value = 'cache_value';
 
@@ -62,6 +98,80 @@ if ($parentSpan !== null) {
 }
 ```
 
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+```php {tabTitle:sentry-symfony 6.x}
+$key = 'cache_key';
+$value = 'cache_value';
+
+$parentSpan = \Sentry\SentrySdk::getIsolationScope()->getSpan();
+
+if ($parentSpan !== null) {
+    $context = \Sentry\Tracing\SpanContext::make()
+        ->setDescription($key)
+        ->setOp('cache.put');
+
+    $span = $parentSpan->startChild($context);
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($span);
+
+    // Perform you cache operation
+    Cache::put($key, $value);
+
+    $span
+        ->setData([
+            // Describe the cache server you are accessing
+            'network.peer.address' => '127.0.0.1',
+            'network.peer.port' => 9000,
+            // Add the key you used
+            'cache.key' => $key,
+            // Optionally, add the size of the value you set
+            'cache.item_size' => strlen($value),
+        ])
+        ->finish();
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($parentSpan);
+}
+```
+
+```php {tabTitle:sentry-symfony 5.x}
+$key = 'cache_key';
+$value = 'cache_value';
+
+$parentSpan = \Sentry\SentrySdk::getCurrentHub()->getSpan();
+
+if ($parentSpan !== null) {
+    $context = \Sentry\Tracing\SpanContext::make()
+        ->setDescription($key)
+        ->setOp('cache.put');
+
+    $span = $parentSpan->startChild($context);
+
+    \Sentry\SentrySdk::getCurrentHub()->setSpan($span);
+
+    // Perform you cache operation
+    Cache::put($key, $value);
+
+    $span
+        ->setData([
+            // Describe the cache server you are accessing
+            'network.peer.address' => '127.0.0.1',
+            'network.peer.port' => 9000,
+            // Add the key you used
+            'cache.key' => $key,
+            // Optionally, add the size of the value you set
+            'cache.item_size' => strlen($value),
+        ])
+        ->finish();
+
+    \Sentry\SentrySdk::getCurrentHub()->setSpan($parentSpan);
+}
+```
+
+</PlatformSection>
+
 
 ### Add Span When Retrieving Data From the Cache
 
@@ -75,7 +185,54 @@ If the cache you're using isn't supported by auto instrumentation mentioned abov
 
 (The steps described above are documented in the snippet.)
 
-```php
+<PlatformSection notSupported={["php.symfony"]}>
+
+```php {tabTitle:SDK 5.x}
+$key = 'cache_key';
+$value = null;
+
+$parentSpan = \Sentry\SentrySdk::getIsolationScope()->getSpan();
+
+if ($parentSpan !== null) {
+    $context = \Sentry\Tracing\SpanContext::make()
+        ->setOp('cache.get');
+
+    $span = $parentSpan->startChild($context);
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($span);
+
+    // Perform you cache operation
+    $value = Cache::get($key);
+    
+    $span->setData([
+        // Describe the cache server you are accessing
+        'network.peer.address' => '127.0.0.1',
+        'network.peer.port' => 9000,
+        // Add the key you just retrieved from the cache
+        'cache.key' => $key
+    ]);
+
+    if ($value !== null) {
+        $span->setData([
+            // If you retrieved a value, the cache was hit
+            'cache.hit' => true,
+            // Optionally, add the size of the value you retrieved
+            'cache.item_size' => strlen($value),
+        ]);
+    } else {
+        $span->setData([
+            // If you could not retrieve a value, it was a miss
+            'cache.hit' => false,
+        ]);
+    }
+
+    $span->finish();
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($parentSpan);
+}
+```
+
+```php {tabTitle:SDK 4.x}
 $key = 'cache_key';
 $value = null;
 
@@ -119,5 +276,101 @@ if ($parentSpan !== null) {
     \Sentry\SentrySdk::getCurrentHub()->setSpan($parentSpan);
 }
 ```
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+```php {tabTitle:sentry-symfony 6.x}
+$key = 'cache_key';
+$value = null;
+
+$parentSpan = \Sentry\SentrySdk::getIsolationScope()->getSpan();
+
+if ($parentSpan !== null) {
+    $context = \Sentry\Tracing\SpanContext::make()
+        ->setOp('cache.get');
+
+    $span = $parentSpan->startChild($context);
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($span);
+
+    // Perform you cache operation
+    $value = Cache::get($key);
+
+    $span->setData([
+        // Describe the cache server you are accessing
+        'network.peer.address' => '127.0.0.1',
+        'network.peer.port' => 9000,
+        // Add the key you just retrieved from the cache
+        'cache.key' => $key
+    ]);
+
+    if ($value !== null) {
+        $span->setData([
+            // If you retrieved a value, the cache was hit
+            'cache.hit' => true,
+            // Optionally, add the size of the value you retrieved
+            'cache.item_size' => strlen($value),
+        ]);
+    } else {
+        $span->setData([
+            // If you could not retrieve a value, it was a miss
+            'cache.hit' => false,
+        ]);
+    }
+
+    $span->finish();
+
+    \Sentry\SentrySdk::getIsolationScope()->setSpan($parentSpan);
+}
+```
+
+```php {tabTitle:sentry-symfony 5.x}
+$key = 'cache_key';
+$value = null;
+
+$parentSpan = \Sentry\SentrySdk::getCurrentHub()->getSpan();
+
+if ($parentSpan !== null) {
+    $context = \Sentry\Tracing\SpanContext::make()
+        ->setOp('cache.get');
+
+    $span = $parentSpan->startChild($context);
+
+    \Sentry\SentrySdk::getCurrentHub()->setSpan($span);
+
+    // Perform you cache operation
+    $value = Cache::get($key);
+
+    $span->setData([
+        // Describe the cache server you are accessing
+        'network.peer.address' => '127.0.0.1',
+        'network.peer.port' => 9000,
+        // Add the key you just retrieved from the cache
+        'cache.key' => $key
+    ]);
+
+    if ($value !== null) {
+        $span->setData([
+            // If you retrieved a value, the cache was hit
+            'cache.hit' => true,
+            // Optionally, add the size of the value you retrieved
+            'cache.item_size' => strlen($value),
+        ]);
+    } else {
+        $span->setData([
+            // If you could not retrieve a value, it was a miss
+            'cache.hit' => false,
+        ]);
+    }
+
+    $span->finish();
+
+    \Sentry\SentrySdk::getCurrentHub()->setSpan($parentSpan);
+}
+```
+
+</PlatformSection>
 
 You should now have the right spans in place. Head over to the [Cache dashboard](https://sentry.io/orgredirect/organizations/:orgslug/dashboards/) to see how your cache is performing.

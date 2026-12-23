@@ -35,7 +35,18 @@ uv add "sentry-sdk"
 
 If you have the `agents` package in your dependencies, the OpenAI Agents integration will be enabled automatically when you initialize the Sentry SDK.
 
-<PlatformContent includePath="getting-started-config" />
+Agent tracing only needs tracing enabled. Add `traces_sample_rate` to your existing `sentry_sdk.init()` call:
+
+```python
+import sentry_sdk
+
+sentry_sdk.init(
+    dsn="___PUBLIC_DSN___",
+    # Set traces_sample_rate to 1.0 to capture 100%
+    # of service spans for tracing.
+    traces_sample_rate=1.0,
+)
+```
 
 ## Verify
 
@@ -106,44 +117,7 @@ sentry_sdk.init(
 )
 ```
 
-In SDK versions prior to `3.0`, Sentry considers LLM and tool inputs and outputs as PII and doesn't include prompts, messages, or responses unless you pass a `data_collection` dictionary or set `send_default_pii=True`. With `send_default_pii=True`, you can exclude them with the integration's `include_prompts=False` option, as shown in the [Options section](#options) below.
-
-## Options
-
-<Alert>
-
-Only available in SDK versions prior to `3.0`. In SDK `3.x`, `OpenAIAgentsIntegration` doesn't accept any options. Use the `gen_ai` key of the <PlatformLink to="/configuration/options/#data_collection">`data_collection` option</PlatformLink> instead.
-
-</Alert>
-
-By adding `OpenAIAgentsIntegration` to your `sentry_sdk.init()` call explicitly, you can set options for `OpenAIAgentsIntegration` to change its behavior:
-
-```python
-import sentry_sdk
-from sentry_sdk.integrations.openai_agents import OpenAIAgentsIntegration
-
-sentry_sdk.init(
-    # ...
-    # Add data like inputs and responses;
-    # see https://docs.sentry.io/platforms/python/data-management/data-collected/ for more info
-    send_default_pii=True,
-    integrations=[
-        OpenAIAgentsIntegration(
-            include_prompts=False,  # LLM and tool inputs/outputs will be not sent to Sentry, despite send_default_pii=True
-        ),
-    ],
-)
-```
-
-You can pass the following keyword arguments to `OpenAIAgentsIntegration()`:
-
-- `include_prompts`:
-
-  Whether LLM and tool inputs and outputs should be sent to Sentry. If you use the <PlatformLink to="/configuration/options/#data_collection">`data_collection` option</PlatformLink>, this option is ignored. Use the `gen_ai` key instead.
-
-  Sentry considers this data personal identifiable data (PII) by default. If you want to include the data, set `send_default_pii=True` in the `sentry_sdk.init()` call. To explicitly exclude prompts and outputs despite `send_default_pii=True`, configure the integration with `include_prompts=False`.
-
-  The default is `True`.
+In SDK versions prior to `3.0`, Sentry considers LLM and tool inputs and outputs as PII and doesn't include prompts, messages, or responses unless you pass a `data_collection` dictionary or set `send_default_pii=True`.
 
 ## Supported Versions
 

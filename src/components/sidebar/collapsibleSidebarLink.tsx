@@ -89,7 +89,7 @@ export function CollapsibleSidebarLink({
           }
         }}
       />
-      {showSubtree && <ul data-sidebar-tree>{children}</ul>}
+      {showSubtree && hasSubtree && <ul data-sidebar-tree>{children}</ul>}
     </li>
   );
 }

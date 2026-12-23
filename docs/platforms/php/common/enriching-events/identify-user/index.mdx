@@ -30,7 +30,7 @@ An alternative, or addition, to the username. Sentry is aware of email addresses
 ### `ip_address`
 
 The user's IP address. If the user is unauthenticated, Sentry uses the IP address as a unique identifier for the user.
-The SDK will attempt to pull the IP address from the HTTP request data on incoming requests (`request.env.REMOTE_ADDR` field in JSON), if available. That requires <PlatformIdentifier name="send-default-pii" /> set to `true` in the SDK options.
+The SDK will attempt to pull the IP address from the HTTP request data on incoming requests (`request.env.REMOTE_ADDR` field in JSON), if available. To turn this off, set `user_info` to `false` in the <PlatformLink to="/configuration/options/#data_collection">`data_collection` option</PlatformLink>.
 
 If the field is omitted, the default value is `null`.
 
@@ -46,7 +46,26 @@ Additionally, you can provide arbitrary key/value pairs beyond the reserved name
 
 If getting the user eagerly has side effects, for example because it starts a session, you can set a user resolver instead of setting the user up front. A user resolver is a callback that returns a `\Sentry\UserDataBag`, or `null` when no user is available yet:
 
-```php
+<PlatformSection notSupported={["php.symfony"]}>
+
+```php {tabTitle:SDK 5.x}
+\Sentry\configureIsolationScope(function (\Sentry\State\IsolationScope $scope): void {
+    $scope->setUserResolver(function (): ?\Sentry\UserDataBag {
+        $user = getAuthenticatedUser(); // Your application's user lookup
+
+        if ($user === null) {
+            return null;
+        }
+
+        return \Sentry\UserDataBag::createFromArray([
+            'id' => $user->id,
+            'email' => $user->email,
+        ]);
+    });
+});
+```
+
+```php {tabTitle:SDK 4.x}
 \Sentry\configureScope(function (\Sentry\State\Scope $scope): void {
     $scope->setUserResolver(function (): ?\Sentry\UserDataBag {
         $user = getAuthenticatedUser(); // Your application's user lookup
@@ -62,5 +81,45 @@ If getting the user eagerly has side effects, for example because it starts a se
     });
 });
 ```
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+```php {tabTitle:sentry-symfony 6.x}
+\Sentry\configureIsolationScope(function (\Sentry\State\IsolationScope $scope): void {
+    $scope->setUserResolver(function (): ?\Sentry\UserDataBag {
+        $user = getAuthenticatedUser(); // Your application's user lookup
+
+        if ($user === null) {
+            return null;
+        }
+
+        return \Sentry\UserDataBag::createFromArray([
+            'id' => $user->id,
+            'email' => $user->email,
+        ]);
+    });
+});
+```
+
+```php {tabTitle:sentry-symfony 5.x}
+\Sentry\configureScope(function (\Sentry\State\Scope $scope): void {
+    $scope->setUserResolver(function (): ?\Sentry\UserDataBag {
+        $user = getAuthenticatedUser(); // Your application's user lookup
+
+        if ($user === null) {
+            return null;
+        }
+
+        return \Sentry\UserDataBag::createFromArray([
+            'id' => $user->id,
+            'email' => $user->email,
+        ]);
+    });
+});
+```
+
+</PlatformSection>
 
 The SDK calls the resolver every time it reads the user from the scope, which happens for every event, log, and metric, so keep it fast. Data set with `setUser()` takes precedence over the data the resolver returns, and the resolver only fills in the fields that aren't set. If the resolver throws an exception, the SDK ignores it and uses only the data set with `setUser()`. Calling `removeUser()` also removes the resolver.

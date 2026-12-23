@@ -24,6 +24,13 @@ import {
 } from './styles';
 import {dropdownPopperOptions} from './utils';
 
+// Values that follow the org's plan rather than a picked project, so they
+// render as plain text instead of a project picker.
+const PLAIN_TEXT_KEYWORDS = new Set([
+  'REPLAYS_SESSION_SAMPLE_RATE',
+  'REPLAYS_ON_ERROR_SAMPLE_RATE',
+]);
+
 type KeywordSelectorProps = {
   group: string;
   index: number;
@@ -74,6 +81,10 @@ export function KeywordSelector({
 
   if (!currentSelection) {
     return <Fragment>keyword</Fragment>;
+  }
+
+  if (PLAIN_TEXT_KEYWORDS.has(keyword)) {
+    return <Fragment>{currentSelection[keyword]}</Fragment>;
   }
 
   const selector = isOpen && (

@@ -173,6 +173,53 @@ These filters only apply to breadcrumbs and events. They don't control which log
 options.TagFilters.Add("PROC_");
 ```
 
+## Add Data to Events
+
+Two things you pass to `ILogger` add data to events: the properties in a message template, and the state you pass to `BeginScope`.
+
+### Message Template Properties
+
+When a log entry becomes an event, each property in its message template is added to the event as a tag:
+
+```csharp
+logger.LogError("Payment failed for order {OrderId} in {Region}", orderId, region);
+```
+
+Only `string`, `enum`, non-empty `Guid` and primitive values such as `int` or `bool` become tags. Other values, such as `decimal` or `DateTime`, only appear in the formatted message. Tag values are limited to 200 characters, so attach a complex object as [context](enriching-events/context/) instead.
+
+### Logger Scopes
+
+State you pass to `ILogger.BeginScope` is added to the Sentry [scope](enriching-events/scopes/). Every event captured before the returned object is disposed includes it:
+
+```csharp
+using (logger.BeginScope(new Dictionary<string, string>
+{
+    ["TenantId"] = tenantId,
+    ["Feature"] = "checkout",
+}))
+{
+    logger.LogError("Checkout failed");
+}
+```
+
+How the state is added depends on its type:
+
+| State                                              | Added as                                                |
+| -------------------------------------------------- | ------------------------------------------------------- |
+| `string`                                           | A tag named `scope`                                     |
+| `IEnumerable<KeyValuePair<string, string>>`        | A tag for each pair with a non-empty value              |
+| `IEnumerable<KeyValuePair<string, object>>`        | A tag for each pair whose value is a non-empty `string` |
+| `(string, string)` tuple, except on .NET Framework | A tag, if the second value isn't empty                  |
+| Any other type                                     | Extra data named `state`                                |
+
+To change this mapping, set `SentryScopeStateProcessor` in `SentrySdk.Init` to your own `ISentryScopeStateProcessor`.
+
+<Alert>
+
+When `IsGlobalModeEnabled` is `true`, the default in MAUI, Blazor WebAssembly and mobile apps, `BeginScope` doesn't add anything to the scope.
+
+</Alert>
+
 ## Control the Data You Send to Sentry (Optional)
 
 <PlatformContent includePath="getting-started-data-collection" />

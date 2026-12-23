@@ -61,6 +61,32 @@ Grouping in Sentry is different for events with stack traces and without. As a r
 
 </SdkOption>
 
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+<SdkOption name="send_default_pii" type='bool' defaultValue='false'>
+
+Removed in version `5.0.0`. The SDK ignores this option. Use [`data_collection`](#data_collection) instead.
+
+In versions prior to `5.0.0`, this flag makes active integrations add certain personally identifiable information (PII). It is ignored if `data_collection` is set.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+<SdkOption name="send_default_pii" type='bool' defaultValue='false'>
+
+Removed in version `6.0.0`. A configuration that still sets this option is rejected. Use [`data_collection`](#data_collection) instead.
+
+In versions prior to `6.0.0`, this flag makes active integrations add certain personally identifiable information (PII). It is ignored if `data_collection` is set.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 <SdkOption name="send_default_pii" type='bool' defaultValue='false'>
 
 If this flag is enabled, certain personally identifiable information (PII) is added by active integrations.
@@ -79,11 +105,13 @@ If you set both, `send_default_pii` is ignored.
 
 </SdkOption>
 
+</PlatformSection>
+
 <PlatformSection notSupported={["php.laravel", "php.symfony"]}>
 
-<SdkOption name="data_collection" type='array|\Sentry\DataCollection\DataCollectionOptions|null' defaultValue='null' availableSince="4.33.0">
+<SdkOption name="data_collection" type='array|\Sentry\DataCollection\DataCollectionOptions' defaultValue='[]' availableSince="4.33.0">
 
-Controls which categories of data the SDK collects automatically, replacing the single `send_default_pii` boolean with a per-category configuration. All keys are optional.
+Controls which categories of data the SDK collects automatically. All keys are optional.
 
 ```php
 \Sentry\init([
@@ -95,9 +123,9 @@ Controls which categories of data the SDK collects automatically, replacing the 
 ]);
 ```
 
-Passing a `data_collection` array opts you into its defaults, which are more permissive than `send_default_pii` set to `false`. Any key you don't set falls back to its default, so the SDK collects rich debugging context (the user's IP address, cookies, and request and response bodies) and scrubs values whose keys match the built-in sensitive denylist (`auth`, `token`, `password`, and similar).
+Any key you don't set falls back to its default, so the SDK collects rich debugging context (the user's IP address, cookies, and request and response bodies) and scrubs values whose keys match the built-in sensitive denylist (`auth`, `token`, `password`, and similar).
 
-If you set both `data_collection` and `send_default_pii`, `send_default_pii` is ignored. The `context_lines` option is ignored as well, in favor of `frame_context_lines`.
+In versions prior to `5.0.0`, the default is `null`, which keeps the legacy `send_default_pii` and `context_lines` options. Passing an array opts you into the defaults above, and the two legacy options are then ignored.
 
 For the full reference of available keys and their defaults, see <PlatformLink to="/data-management/data-collection/">Data Collection</PlatformLink>.
 
@@ -107,9 +135,9 @@ For the full reference of available keys and their defaults, see <PlatformLink t
 
 <PlatformSection supported={["php.symfony"]}>
 
-<SdkOption name="data_collection" type='array|null' defaultValue='null' availableSince="5.14.0">
+<SdkOption name="data_collection" type='array|null' defaultValue='{}' availableSince="5.14.0">
 
-Controls which categories of data the SDK collects automatically, replacing the single `send_default_pii` boolean with a per-category configuration. All keys are optional.
+Controls which categories of data the SDK collects automatically. All keys are optional.
 
 {/* prettier-ignore */}
 ```yaml {filename:config/packages/sentry.yaml}
@@ -120,9 +148,9 @@ sentry:
             http_bodies: ['incomingRequest']
 ```
 
-Setting `data_collection` opts you into its defaults, which are more permissive than `send_default_pii` set to `false`. Any key you don't set falls back to its default, so the SDK collects rich debugging context (the logged-in user, cookies, request and response bodies, and database query parameters) and scrubs values whose keys match the built-in sensitive denylist (`auth`, `token`, `password`, and similar). Set it to `{}` to apply the defaults of every key.
+Any key you don't set falls back to its default, so the SDK collects rich debugging context (the logged-in user, cookies, request and response bodies, and database query parameters) and scrubs values whose keys match the built-in sensitive denylist (`auth`, `token`, `password`, and similar). Omitting the option, `~` (`null`), and `{}` all apply the defaults of every key.
 
-If you set both `data_collection` and `send_default_pii`, `send_default_pii` is ignored. The `context_lines` option is ignored as well, in favor of `frame_context_lines`.
+In versions prior to `6.0.0`, omitting the option or setting it to `~` keeps the legacy `send_default_pii` and `context_lines` options. Setting it opts you into the defaults above, and the two legacy options are then ignored.
 
 For the full reference of available keys and their defaults, see <PlatformLink to="/data-management/data-collection/">Data Collection</PlatformLink>.
 
@@ -175,9 +203,11 @@ This option can be overridden using `in_app_include`.
 
 </SdkOption>
 
-<SdkOption name="prefixes" type='string[]' defaultValue='[]'>
+<SdkOption name="prefixes" type='string[]'>
 
 A list of prefixes that should be stripped from the filenames of captured stacktraces to make them relative. This helps in normalizing file paths across different environments.
+
+By default, the SDK strips the paths in PHP's `include_path` setting. The Laravel SDK uses your application's base path instead, and the Symfony SDK adds the project directory (`%kernel.project_dir%`) in front of the `include_path` entries. Setting this option replaces these defaults.
 
 For example, if your code is deployed in different locations across environments (e.g., `/var/www/app` in production and `/home/user/projects/app` in development), you can use this option to strip these prefixes and make the paths consistent.
 
@@ -200,9 +230,32 @@ This parameter controls whether integrations should capture HTTP request bodies.
 - `never`: Request bodies are never sent.
 - `small`: Only small request bodies (up to 1,000 bytes) will be captured.
 - `medium`: Medium and small request bodies (up to 10,000 bytes) will be captured.
-- `always`: The SDK will always capture the request body as long as Sentry can make sense of it.
+- `always`: Request bodies up to 100,000 bytes will be captured.
+
+Request bodies over the limit aren't sent.
+
+For SDKs using `sentry/sentry` `4.x`, `always` has no size limit unless [`data_collection`](#data_collection) is set.
 
 </SdkOption>
+
+<PlatformSection notSupported={["php.laravel"]}>
+
+<SdkOption name="max_value_length" type='int|null' defaultValue='null'>
+
+The number of characters after which the values containing text in the event payload will be truncated. When `null`, values aren't truncated.
+
+In versions prior to `sentry/sentry` `5.0.0` and `sentry/sentry-symfony` `6.0.0`, the default is `1024`. Set it to `1024` to keep that limit.
+
+<Alert>
+  If the value you set for this is exceptionally large, the event may exceed 1
+  MiB and will be dropped by Sentry.
+</Alert>
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
 
 <SdkOption name="max_value_length" type='int' defaultValue='1024'>
 
@@ -214,6 +267,8 @@ The number of characters after which the values containing text in the event pay
 </Alert>
 
 </SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="max_breadth" type='int|null' defaultValue='null'>
 
@@ -268,7 +323,23 @@ By default, the error types reported are determined by the value returned by the
 
 The number of context lines for each frame in the stack trace when loading a file.
 
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+Removed in version `5.0.0`. Use the <PlatformLink to="/data-management/data-collection/#source-context">`frame_context_lines`</PlatformLink> key of [`data_collection`](#data_collection) instead. In versions prior to `5.0.0`, this option is ignored when `data_collection` is set.
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+Removed in version `6.0.0`. Use the <PlatformLink to="/data-management/data-collection/#source-context">`frame_context_lines`</PlatformLink> key of [`data_collection`](#data_collection) instead. In versions prior to `6.0.0`, this option is ignored when `data_collection` is set.
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
+
 This option is ignored when [`data_collection`](#data_collection) is set. Use its <PlatformLink to="/data-management/data-collection/#source-context">`frame_context_lines`</PlatformLink> key instead.
+
+</PlatformSection>
 
 </SdkOption>
 
@@ -292,11 +363,39 @@ Either this or `traces_sample_rate` must be defined to enable tracing.
 
 <SdkOption name="ignore_transactions" type='string[]'>
 
-A list of strings that match transaction names that shouldn't be sent to Sentry.
+A list of strings that match transaction names that shouldn't be sent to Sentry. Entries wrapped in `/` delimiters are treated as regular expressions. All other entries must match the transaction name exactly.
+
+<PlatformSection supported={["php.laravel"]}>
+
+The `config/sentry.php` file published by the SDK ignores transactions for Laravel's default health check URL (`/up`) and for the Laravel Horizon, Laravel Telescope, and Laravel Debugbar routes:
+
+```php {filename:config/sentry.php}
+'ignore_transactions' => [
+    // Ignore Laravel's default health URL
+    '/up',
+
+    // Ignore the Laravel Horizon, Laravel Telescope and Laravel Debugbar routes
+    '/^\/(horizon|telescope|_debugbar)(\/|$)/',
+],
+```
+
+</PlatformSection>
 
 </SdkOption>
 
-<PlatformSection notSupported={["php.symfony"]}>
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+<SdkOption name="trace_ignore_status_codes" type='array' defaultValue='[301, [305, 399], [401, 404]]'>
+
+A list of HTTP status codes. The SDK drops the transaction of an incoming request when the response has one of these status codes. Each entry is either a single status code or an inclusive `[min, max]` range, for example `[[400, 404], 429]`. A list you set replaces the default. Set it to `[]` to keep transactions for all status codes. Available in `sentry/sentry` `4.35.0` and later.
+
+In versions prior to `5.0.0`, the default is `[]`.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.laravel"]}>
 
 <SdkOption name="trace_ignore_status_codes" type='array' defaultValue='[]'>
 
@@ -308,9 +407,11 @@ A list of HTTP status codes. The SDK drops the transaction of an incoming reques
 
 <PlatformSection supported={["php.symfony"]}>
 
-<SdkOption name="trace_ignore_status_codes" type='array' defaultValue='[]' availableSince="5.16.0">
+<SdkOption name="trace_ignore_status_codes" type='array' defaultValue='[301, [305, 399], [401, 404]]' availableSince="5.16.0">
 
-A list of HTTP status codes. The SDK drops the transaction of an incoming request when the response has one of these status codes. Each entry is either a single status code or an inclusive `[min, max]` range.
+A list of HTTP status codes. The SDK drops the transaction of an incoming request when the response has one of these status codes. Each entry is either a single status code or an inclusive `[min, max]` range. A list you set replaces the default. Set it to `[]` to keep transactions for all status codes.
+
+In versions prior to `6.0.0`, the default is `[]`.
 
 {/* prettier-ignore */}
 ```yaml {filename:config/packages/sentry.yaml}
@@ -353,11 +454,15 @@ This function is called with a check-in event object, and can return a modified 
 
 ## Logs Options
 
+<PlatformSection supported={["php.laravel"]}>
+
 <SdkOption name="enable_logs" type='bool' defaultValue='false'>
 
 **Deprecated:** This option has no effect and will be removed in Sentry PHP SDK 5.0. To disable logs, configure [`before_send_log`](#before_send_log) to return `null`.
 
 </SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="log_flush_threshold" type='int|null' defaultValue='null'>
 
@@ -379,11 +484,15 @@ This function is called with a log object, and can return a modified log event o
 
 ## Metrics Options
 
+<PlatformSection supported={["php.laravel"]}>
+
 <SdkOption name="enable_metrics" type='bool' defaultValue='true'>
 
 **Deprecated:** This option has no effect and will be removed in Sentry PHP SDK 5.0. To disable metrics, configure [`before_send_metric`](#before_send_metric) to return `null`.
 
 </SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="before_send_metric" type='function (\Sentry\Metrics\Types\Metric $metric): ?\Sentry\Metrics\Types\Metric'>
 
@@ -419,13 +528,13 @@ Sets proxy authentication when using `http_proxy`.
 
 </SdkOption>
 
-<SdkOption name="http_connect_timeout" type='int' defaultValue='2'>
+<SdkOption name="http_connect_timeout" type='int|float' defaultValue='2'>
 
 The maximum number of seconds to wait while trying to connect to a server.
 
 </SdkOption>
 
-<SdkOption name="http_timeout" type='int' defaultValue='5'>
+<SdkOption name="http_timeout" type='int|float' defaultValue='5'>
 
 The maximum execution time, in seconds, for the request+response as a whole. The value should also include the time for the connect phase, so it should be greater than the value set for the `http_connect_timeout` option.
 
@@ -465,6 +574,44 @@ A number between `0` and `1`, controlling the percentage chance a given profile 
 
 </SdkOption>
 
+<PlatformSection supported={["php.symfony"]}>
+
+<SdkOption name="profiler_factory" type="string" defaultValue="null" availableSince="5.18.0">
+
+The ID of a service that creates a custom profiler for each transaction selected for profiling. When this option is `null`, the SDK uses its default Excimer profiler.
+
+The service must be a callable that receives the client's `\Sentry\Options` and returns a new `\Sentry\Profiling\ProfilerInterface` instance each time it's called.
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    options:
+        profiles_sample_rate: 1.0
+        profiler_factory: 'App\Sentry\ProfilerFactory'
+```
+
+```php {filename:src/Sentry/ProfilerFactory.php}
+<?php
+
+namespace App\Sentry;
+
+use Sentry\Options;
+use Sentry\Profiling\ProfilerInterface;
+
+class ProfilerFactory
+{
+    public function __invoke(Options $options): ProfilerInterface
+    {
+        // Your own implementation of ProfilerInterface
+        return new RequestProfiler($options);
+    }
+}
+```
+
+</SdkOption>
+
+</PlatformSection>
+
 <PlatformSection notSupported={["php.symfony"]}>
 
 <SdkOption name="profile_session_sample_rate" type="float" defaultValue="null">
@@ -474,6 +621,22 @@ A number between `0` and `1`, controlling the percentage chance a profiling sess
 </SdkOption>
 
 <SdkOption name="profile_lifecycle" type="string" defaultValue="manual">
+
+Controls when the continuous profiler runs. With `manual`, you start and stop it with `\Sentry\profiler()`. With `trace`, it runs while a sampled transaction is active.
+
+</SdkOption>
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+<SdkOption name="profile_session_sample_rate" type="float" defaultValue="null" availableSince="5.17.0">
+
+A number between `0` and `1`, controlling the percentage chance a profiling session is sampled for continuous profiling. It has no effect if `profiles_sample_rate` is set.
+
+</SdkOption>
+
+<SdkOption name="profile_lifecycle" type="string" defaultValue="manual" availableSince="5.17.0">
 
 Controls when the continuous profiler runs. With `manual`, you start and stop it with `\Sentry\profiler()`. With `trace`, it runs while a sampled transaction is active.
 

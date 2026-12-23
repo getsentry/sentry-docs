@@ -203,11 +203,15 @@ If set to `true`, the Sentry SDK will attempt to tree-shake any debugging code w
 
 </SdkOption>
 
-<SdkOption name="bundleSizeOptimizations.excludeTracing" type="boolean">
+<SdkOption name="bundleSizeOptimizations.excludeTracing" type="boolean | object">
 
 If set to `true`, the Sentry SDK will attempt to tree-shake code related to tracing and performance monitoring.
 
-**Notice:** Do not enable this when using any performance monitoring-related SDK features.
+To exclude it from only one side, pass `{ client: true }` (browser) or `{ server: true }` (Node.js and edge). Works with webpack and Turbopack.
+
+<AvailableSince version="11.29.0" />
+
+**Notice:** Do not exclude tracing from a build that uses performance monitoring features. With `client: true`, the browser SDK also ignores `tracesSampleRate` and `tracesSampler`, so it sends no spans, including manual ones.
 
 </SdkOption>
 
@@ -261,13 +265,9 @@ Enables the use of the [`runAfterProductionCompile` hook from Next.js](https://n
 
 <AvailableSince version="10.34.0" />
 
-<Alert level="info" title="App Router only">
-  `routeManifestInjection` option is only supported in the App Router.
-</Alert>
+Controls injection and filtering of the route manifest in the client and server bundles.
 
-Controls injection and filtering of the route manifest in the client bundle.
-
-The route manifest is a build-time generated mapping of your Next.js App Router routes that enables Sentry to group transactions by parameterized route names (for example, `/users/:id` instead of `/users/123` or `/users/456`).
+The route manifest is a build-time generated mapping of your Next.js routes that enables Sentry to group transactions by parameterized route names (for example, `/users/:id` instead of `/users/123` or `/users/456`).
 
 You can set this option to `false` to disable the route manifest injection.
 
@@ -297,7 +297,7 @@ withSentryConfig(nextConfig, {
 });
 ```
 
-Excluded routes will appear as raw URLs in transaction names instead of parameterized routes.
+Excluded routes will appear as raw URLs in transaction names instead of parameterized routes. An excluded route is left out of both the client and the server bundle.
 
 **Use `exclude` if:**
 

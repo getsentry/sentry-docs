@@ -144,6 +144,7 @@ describe('Next.js setup redirects', () => {
     [`${nextjs}/manual-setup/`, `${nextjs}/environment-setup/`],
     [`${nextjs}/manual-setup.md`, `${nextjs}/environment-setup.md`],
     [`${nextjs}/manual-setup/pages-router/`, `${nextjs}/environment-setup/pages-router/`],
+    [`${nextjs}/manual-setup/edge-runtime/`, `${nextjs}/environment-setup/edge-runtime/`],
     [`${nextjs}/manual-setup/deno.md`, `${nextjs}/environment-setup/deno.md`],
   ])('redirects %s directly to %s', async (from, to) => {
     expect(await redirectLocation(userDocsRedirects, from)).toBe(

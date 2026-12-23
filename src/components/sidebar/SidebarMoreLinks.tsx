@@ -14,44 +14,60 @@ export function SidebarMoreLinks() {
       <li className="mb-3" data-sidebar-branch>
         <ul data-sidebar-tree>
           {/* Always visible links */}
-          <SidebarLink
-            href="https://sentry.io/changelog/"
-            title="Product Changelog"
-            className="font-bold"
-          />
-          <SidebarLink
-            href="https://sandbox.sentry.io/"
-            title="Sandbox"
-            className="font-bold"
-          />
+          <li className="toc-item">
+            <SidebarLink
+              href="https://sentry.io/changelog/"
+              title="Product Changelog"
+              className="font-bold"
+            />
+          </li>
+          <li className="toc-item">
+            <SidebarLink
+              href="https://sandbox.sentry.io/"
+              title="Sandbox"
+              className="font-bold"
+            />
+          </li>
 
           {/* Collapsible "Manage" section - styled to match SidebarLink */}
-          <button
-            onClick={() => setIsExpanded(!isExpanded)}
-            className={`${styles['sidebar-link']} font-bold`}
-            data-sidebar-link
-          >
-            <div className={styles['sidebar-link-content']}>
-              <span>More</span>
-            </div>
-            {isExpanded ? (
-              <ChevronDownIcon className="w-4 h-4" />
-            ) : (
-              <ChevronRightIcon className="w-4 h-4" />
-            )}
-          </button>
+          <li className="toc-item">
+            <button
+              type="button"
+              onClick={() => setIsExpanded(!isExpanded)}
+              className={`${styles['sidebar-link']} font-bold`}
+              aria-expanded={isExpanded}
+              data-sidebar-link
+            >
+              <div className={styles['sidebar-link-content']}>
+                <span>More</span>
+              </div>
+              {isExpanded ? (
+                <ChevronDownIcon className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <ChevronRightIcon className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
+          </li>
           {isExpanded && (
             <Fragment>
-              <SidebarLink href="https://discord.gg/sentry" title="Discord" />
-              <SidebarLink href="https://www.sentry.help/en/" title="Support" />
-              <SidebarLink
-                href="https://develop.sentry.dev/self-hosted/"
-                title="Self-Hosting Sentry"
-              />
-              <SidebarLink
-                href="https://develop.sentry.dev"
-                title="Developer Documentation"
-              />
+              <li className="toc-item">
+                <SidebarLink href="https://discord.gg/sentry" title="Discord" />
+              </li>
+              <li className="toc-item">
+                <SidebarLink href="https://www.sentry.help/en/" title="Support" />
+              </li>
+              <li className="toc-item">
+                <SidebarLink
+                  href="https://develop.sentry.dev/self-hosted/"
+                  title="Self-Hosting Sentry"
+                />
+              </li>
+              <li className="toc-item">
+                <SidebarLink
+                  href="https://develop.sentry.dev"
+                  title="Developer Documentation"
+                />
+              </li>
             </Fragment>
           )}
         </ul>

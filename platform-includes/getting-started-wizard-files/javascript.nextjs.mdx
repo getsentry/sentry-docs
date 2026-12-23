@@ -4,13 +4,14 @@ Next.js runs code in different environments, so the wizard creates a separate in
 
 - `instrumentation-client.ts`: runs in the browser
 - `sentry.server.config.ts`: runs in the Node.js runtime
-- `sentry.edge.config.ts`: runs in the Edge runtime
+
+If your app uses the Edge runtime, or Next.js 15 or older, the wizard also creates `sentry.edge.config.ts`. See [Edge Runtime Setup](/platforms/javascript/guides/nextjs/environment-setup/edge-runtime/).
 
 Use the tabs in the code box below to view each file.
 
 The snippets also turn on:
 
-- Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink> in all three files
+- Tracing: via <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink> in both files
 - Session Replay: via `replayIntegration()`, sampled with <PlatformLink to="/configuration/options/#replaysSessionSampleRate">`replaysSessionSampleRate`</PlatformLink> and <PlatformLink to="/configuration/options/#replaysOnErrorSampleRate">`replaysOnErrorSampleRate`</PlatformLink>
 - User Feedback Widget: via <PlatformLink to="/user-feedback/configuration/">`feedbackIntegration()`</PlatformLink>. The wizard doesn't add this integration, so add it to `instrumentation-client.ts` yourself.
 
@@ -60,22 +61,9 @@ Sentry.init({
 });
 ```
 
-```typescript {tabTitle:Edge} {filename:sentry.edge.config.ts}
-import * as Sentry from "@sentry/nextjs";
-
-Sentry.init({
-  dsn: "___PUBLIC_DSN___",
-
-  // Enables Tracing.
-  // Set to 1.0 to capture 100% of spans for tracing.
-  // We recommend reducing this value in production.
-  tracesSampleRate: 1.0,
-});
-```
-
 ### Register the Server-Side Configuration
 
-The wizard creates a [Next.js instrumentation file](https://nextjs.org/docs/app/guides/instrumentation) named `instrumentation.ts`. It loads your server and edge configurations, and exports `onRequestError` to capture errors from Server Components, route handlers, and middleware.
+The wizard creates a [Next.js instrumentation file](https://nextjs.org/docs/app/guides/instrumentation) named `instrumentation.ts`. It loads your server configuration, and exports `onRequestError` to capture errors from Server Components, route handlers, and middleware.
 
 ```typescript {filename:instrumentation.ts}
 import * as Sentry from "@sentry/nextjs";
@@ -83,10 +71,6 @@ import * as Sentry from "@sentry/nextjs";
 export async function register() {
   if (process.env.NEXT_RUNTIME === "nodejs") {
     await import("./sentry.server.config");
-  }
-
-  if (process.env.NEXT_RUNTIME === "edge") {
-    await import("./sentry.edge.config");
   }
 }
 

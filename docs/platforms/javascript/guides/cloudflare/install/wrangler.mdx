@@ -5,13 +5,13 @@ description: "Learn how to instrument a Cloudflare Worker built with Wrangler, u
 
 <Alert>
 
-We recommend building your Worker with Vite and the <PlatformLink to="/install/vite-plugin/">Sentry Vite plugin</PlatformLink>. It wraps your entry for you and is the only way to trace bundled dependencies in the Workers runtime. To move an existing Wrangler project over, see <PlatformLink to="/install/vite-plugin/#migrating-from-wrangler">Migrating From Wrangler</PlatformLink>.
+We recommend building your Worker with Vite and the <PlatformLink to="/install/vite-plugin/">Sentry Vite plugin</PlatformLink>. It wraps your entry for you and is the only way to trace bundled dependencies in the Workers runtime. With the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`), `cf dev` and `cf deploy` run that Vite build for you. To move an existing Wrangler project over, see <PlatformLink to="/install/vite-plugin/#migrating-from-wrangler">Migrating From Wrangler</PlatformLink>.
 
 </Alert>
 
 If you deploy with `wrangler` directly rather than building with Vite, wrap your Worker entry manually with `Sentry.withSentry()`.
 
-Everything else is the same: install, Wrangler configuration, source maps, and the options reference all carry over from the quick start.
+Everything else is the same: install and the options reference carry over from the quick start.
 
 ## What You Give Up
 
@@ -20,6 +20,13 @@ Everything else is the same: install, Wrangler configuration, source maps, and t
 The Workers runtime doesn't let the SDK patch modules at runtime, so packages like database and AI clients are only traced when something rewrites them during the build. That's what the Vite plugin's `buildTimeInstrumentation` does. Without it, spans from those packages are missing, and you only get the spans the SDK creates itself.
 
 You also have to keep the wrapper in your code, and list your RPC trace propagation bindings by hand, because a plain build can't derive them. See <PlatformLink to="/tracing/distributed-tracing/#rpc-trace-propagation">RPC Trace Propagation</PlatformLink>.
+
+## Wrangler Configuration
+
+<PlatformContent
+  includePath="getting-started-config"
+  platform="javascript.cloudflare"
+/>
 
 ## Configure
 
@@ -94,9 +101,19 @@ export const MyAgent = Sentry.instrumentAgentWithSentry(
 
 `instrumentAgentWithSentry` works with `Agent` from `agents`, `AIChatAgent` from `@cloudflare/ai-chat`, and `McpAgent` from `agents/mcp`, and requires SDK version 10.69.0 or higher. For what each wrapper captures, see <PlatformLink to="/features/durableobject/">Durable Objects</PlatformLink>, <PlatformLink to="/features/workflows/">Workflows</PlatformLink>, and <PlatformLink to="/agent-tracing/agents-sdk/">Agents SDK</PlatformLink>. To connect traces across RPC calls, list your bindings as shown in <PlatformLink to="/tracing/distributed-tracing/#rpc-trace-propagation">RPC Trace Propagation</PlatformLink>.
 
+## Add Readable Stack Traces With Source Maps
+
+To see your original code in the stack traces of your Sentry errors, upload your <PlatformLink to="/sourcemaps/">source maps</PlatformLink> to Sentry. Run the Sentry Wizard and select Cloudflare Wrangler:
+
+```bash
+npx @sentry/wizard@latest -i sourcemaps
+```
+
+The wizard changes your deploy command so that `wrangler deploy` writes the bundle and its source maps to an output folder with `--outdir`, and adds a script that uploads them to Sentry after the deploy.
+
 ## Control the Data You Send to Sentry (Optional)
 
-By default, the SDK sends user identity data (IP address, ID, and similar) and other data like HTTP bodies and URL query parameters. The SDK always filters sensitive values whose keys match a built-in denylist, such as `auth` or `password`, and sends `[Filtered]` instead.
+By default, the SDK sends the user's IP address and other data like HTTP bodies and URL query parameters. The SDK always filters sensitive values whose keys match a built-in denylist, such as `auth` or `password`, and sends `[Filtered]` instead.
 
 To send less data, turn off the categories you don't need in the `dataCollection` option:
 

@@ -101,7 +101,7 @@ For app models that don't have a console to print to, you can <PlatformLink to="
 
 </SdkOption>
 
-<SdkOption name="Dist" type="string">
+<SdkOption name="Distribution" type="string">
 
 Sets the distribution of the application. Distributions are used to disambiguate build or deployment variants of the same release of an application. For example, the dist can be the build number of an Xcode build or the version code of an Android build. The dist has a max length of 64 characters.
 
@@ -342,6 +342,12 @@ This parameter controls whether integrations should capture HTTP request bodies.
 - `medium`: Medium and small requests will be captured (typically 10KB).
 - `always`: The SDK will always capture the request body as long as Sentry can make sense of it.
 
+<PlatformSection supported={["dotnet.aspnet"]}>
+
+In ASP.NET, `MaxRequestBodySize` isn't a property. Pass the size to `AddAspNet` instead, for example `options.AddAspNet(RequestSize.Always)`.
+
+</PlatformSection>
+
 </SdkOption>
 
 </PlatformSection>
@@ -468,6 +474,10 @@ When set, a proxy can be configured that should be used for outbound requests. T
 Specifies a local directory used for caching payloads. When this option is enabled (that is, when the directory is set), the Sentry SDK will persist envelopes locally before sending to Sentry. This configuration option is particularly useful if you expect your application to run in environments where internet connectivity is limited.
 
 Default: not set (caching is disabled).
+
+In Native AOT apps on Windows, Linux, and macOS, the SDK stores native crashes on disk and sends them the next time the app starts, whether or not this option is set. It stores them in a `SentryNative` subdirectory of this path. If this option isn't set, it uses `.sentry-native` under the current working directory.
+
+If the SDK can't create that directory, it doesn't capture native crashes. For example, a macOS app launched from Finder runs with `/` as its working directory, which apps can't write to. On macOS, the default location can also trigger a permission prompt if the working directory is in a protected folder, such as Documents. Setting this option to a writable directory avoids both and also turns on the payload caching described above.
 
 </SdkOption>
 
