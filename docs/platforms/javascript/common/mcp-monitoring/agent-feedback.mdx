@@ -171,11 +171,16 @@ The `errorHints` option of `mcpFeedbackIntegration` and `addFeedbackTool` lets y
 
 - To build on the defaults and narrow them down further, pass a callback that combines `shouldHintFeedback` with your own logic.
 - To replace the defaults, pass a callback with your own logic.
-- To say when the agent should report it, return the condition as a string, as you would pass it to [`feedbackHint`](#other-result-hints).
+- To say when the agent should report it, return [`feedbackHint`](#other-result-hints) with your condition.
+- To write the whole hint yourself, return it as a string. Name the feedback tool in it, since nothing is added to your text.
 - To turn the error hints off for all tools, pass `false`.
 
 ```javascript
-import { mcpFeedbackIntegration, shouldHintFeedback } from "@sentry/mcp";
+import {
+  feedbackHint,
+  mcpFeedbackIntegration,
+  shouldHintFeedback,
+} from "@sentry/mcp";
 
 // Keep the defaults, and also skip errors of your own type
 mcpFeedbackIntegration({
@@ -191,7 +196,14 @@ mcpFeedbackIntegration({
 // Keep the defaults, and say when to report it
 mcpFeedbackIntegration({
   errorHints: (context) =>
-    shouldHintFeedback(context) && "If the order ID is right",
+    shouldHintFeedback(context) && feedbackHint("If the order ID is right"),
+});
+
+// Keep the defaults, and write the whole hint yourself
+mcpFeedbackIntegration({
+  errorHints: (context) =>
+    shouldHintFeedback(context) &&
+    "Orders sync hourly. If this still fails after that, call `submit_feedback`.",
 });
 
 // Turn the error hints off for all tools
@@ -237,7 +249,7 @@ If you don't say when to report it, the hint starts with "If this keeps failing 
 | `serverName`  | Your server's `title` or `name`, none for `createFeedbackTool` | Names your server in the tool description and the error hints                                           |
 | `description` | built-in                                                       | Replaces the tool description                                                                           |
 | `scrub`       | none                                                           | Removes more sensitive data from each report, after the built-in scrubbing                              |
-| `errorHints`  | `shouldHintFeedback`                                           | `false`, or a function that returns `true`, `false`, or the hint's condition                            |
+| `errorHints`  | `shouldHintFeedback`                                           | `false`, or a function that returns `true`, `false`, or the whole hint as a string                      |
 
 The report's display name includes the user ID only when <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.userInfo`</PlatformLink> is enabled.
 
