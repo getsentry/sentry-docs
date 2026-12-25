@@ -51,6 +51,11 @@ Future<void> main() async {
     (options) {
       options.navigatorKey = navigatorKey; // Needed so the widget can be presented.
       options.beforeSend = (event, hint) async {
+        // Submitted feedback also goes through beforeSend. Send it without showing the form again.
+        if (event.type == 'feedback') {
+          return event;
+        }
+
         // Filter here what kind of events you want users to give you feedback.
 
         final screenshot = await SentryFlutter.captureScreenshot();
@@ -63,6 +68,8 @@ Future<void> main() async {
             screenshot: screenshot,
           );
         }
+
+        return event;
       };
     },
     appRunner: () => runApp(
