@@ -14,18 +14,18 @@ Sentry uses the `gen_ai.agent.name` span attribute to identify agents in the [Ag
 
 ## Quick Reference
 
-| Framework               | Platform | How to Name                                                                          |
-| ----------------------- | -------- | ------------------------------------------------------------------------------------ |
-| OpenAI Agents SDK       | Python   | `Agent(name="...")`                                                                  |
-| Pydantic AI             | Python   | `Agent(..., name="...")`                                                             |
-| LangChain               | Python   | `create_agent(model, tools, name="...")`                                             |
-| LangGraph               | Python   | `.compile(name="...")` or `create_react_agent(..., name="...")`                      |
-| Vercel AI SDK           | JS       | `experimental_telemetry: { functionId: "..." }` on `generateText` or `ToolLoopAgent` |
-| LangGraph               | JS       | `.compile({ name: "..." })` or `createReactAgent({ name: "..." })`                   |
-| LangChain               | JS       | `createAgent({ name: "..." })`                                                       |
-| Mastra                  | JS       | `Agent({ id: "...", name: "..." })`                                                  |
-| .NET (M.E.AI)           | .NET     | `options.Experimental.AgentName = "..."`                                             |
-| Other / raw LLM clients | Any      | [Manual instrumentation](#manual-instrumentation)                                    |
+| Framework               | Platform | How to Name                                                             |
+| ----------------------- | -------- | ----------------------------------------------------------------------- |
+| OpenAI Agents SDK       | Python   | `Agent(name="...")`                                                     |
+| Pydantic AI             | Python   | `Agent(..., name="...")`                                                |
+| LangChain               | Python   | `create_agent(model, tools, name="...")`                                |
+| LangGraph               | Python   | `.compile(name="...")` or `create_react_agent(..., name="...")`         |
+| Vercel AI SDK           | JS       | `telemetry: { functionId: "..." }` on `generateText` or `ToolLoopAgent` |
+| LangGraph               | JS       | `.compile({ name: "..." })` or `createReactAgent({ name: "..." })`      |
+| LangChain               | JS       | `createAgent({ name: "..." })`                                          |
+| Mastra                  | JS       | `Agent({ id: "...", name: "..." })`                                     |
+| .NET (M.E.AI)           | .NET     | `options.Experimental.AgentName = "..."`                                |
+| Other / raw LLM clients | Any      | [Manual instrumentation](#manual-instrumentation)                       |
 
 ## Framework Integrations
 
@@ -113,7 +113,7 @@ agent = create_react_agent(model, tools, name="dice_agent")
 
 #### Vercel AI SDK
 
-Set `functionId` in `experimental_telemetry` — Sentry uses this as the agent identifier. This works for both `generateText` and `ToolLoopAgent`:
+Set `functionId` in the `telemetry` option — Sentry uses this as the agent identifier. This works for both `generateText` and `ToolLoopAgent`:
 
 ```javascript
 import { generateText } from "ai";
@@ -122,8 +122,7 @@ import { openai } from "@ai-sdk/openai";
 const result = await generateText({
   model: openai("gpt-4o"),
   prompt: "Tell me a joke",
-  experimental_telemetry: {
-    isEnabled: true,
+  telemetry: {
     functionId: "joke_agent",
   },
 });
@@ -140,12 +139,13 @@ const agent = new ToolLoopAgent({
   tools: {
     /* ... */
   },
-  experimental_telemetry: {
-    isEnabled: true,
+  telemetry: {
     functionId: "weather_agent",
   },
 });
 ```
+
+On AI SDK 6 and below, set `functionId` in `experimental_telemetry` instead. The `telemetry` option has no effect on those versions.
 
 <PlatformLink
   platform="javascript.node"
