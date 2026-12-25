@@ -3574,6 +3574,10 @@ const userDocsRedirects = [
     destination: '/concepts/key-terms/tracing/trace-view/',
   },
   {
+    source: '/concepts/key-terms/dsn-explaining/',
+    destination: '/concepts/key-terms/dsn-explainer/',
+  },
+  {
     source: '/organization/integrations/shortcut/',
     destination: '/integrations/issue-tracking/shortcut/',
   },
