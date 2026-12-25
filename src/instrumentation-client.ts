@@ -1,5 +1,7 @@
 import * as Sentry from '@sentry/nextjs';
 
+import {addFailedAssetContext} from './failedAsset';
+
 Sentry.init({
   dsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 
@@ -36,6 +38,8 @@ Sentry.init({
     Sentry.consoleLoggingIntegration(),
     Sentry.experimentalReportSdkConfigIntegration(),
   ],
+
+  beforeSend: addFailedAssetContext,
 
   // Filter sensitive metric attributes (no PII in metrics)
   beforeSendMetric: metric => {
