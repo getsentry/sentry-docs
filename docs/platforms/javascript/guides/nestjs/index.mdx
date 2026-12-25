@@ -31,7 +31,7 @@ This guide also enables **Tracing** and **Profiling**.
 
 ### Initialize the Sentry SDK
 
-To import and initialize Sentry, create a file named `instrument.ts` in the root directory of your project and add the code snippet shown below.
+To import and initialize Sentry, create a file named `instrument.ts` next to your `main.ts` file and add the code snippet shown below.
 
 The snippet also turns on:
 
@@ -81,6 +81,20 @@ async function bootstrap() {
 bootstrap();
 ```
 
+**If your app is ESM** (`"type": "module"` in `package.json`), also load the file with [`--import`](https://nodejs.org/api/cli.html#--importmodule). Otherwise, Node.js loads ESM packages like Nest.js 12 before Sentry, and Sentry can't instrument them.
+
+```bash
+node --import ./dist/instrument.js dist/main.js
+```
+
+For `nest start`, add `exec` to your `nest-cli.json`:
+
+```json {filename: nest-cli.json}
+{
+  "exec": "node --import ./dist/instrument.js"
+}
+```
+
 Afterward, add the `SentryModule` as a root module to your main module:
 
 ```typescript {filename: app.module.ts} {2, 8}
@@ -99,6 +113,7 @@ import { AppService } from "./app.service";
 })
 export class AppModule {}
 ```
+
 ### Control the Data You Send to Sentry
 
 <PlatformContent includePath="getting-started-data-collection" />
