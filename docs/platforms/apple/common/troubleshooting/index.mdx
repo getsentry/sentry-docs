@@ -281,6 +281,12 @@ The `iOSPackagesShouldBuildARM64e` setting only affects iOS, macOS, and visionOS
 
 The workaround is to remove `arm64e` from the target's **Architectures** build setting in Xcode so the IDE build succeeds. When building with `xcodebuild`, override this by passing `ARCHS="arm64 arm64e"` on the command line so that arm64e is still included in CI and release builds. For more details, see [sentry-cocoa #8426](https://github.com/getsentry/sentry-cocoa/pull/8426).
 
+## `GUARD_EXC_MTE_SYNC_FAULT` at Launch With Enhanced Security
+
+Apps that enable Apple's enhanced security capability with Memory Integrity Enforcement (MIE), such as the `checked-allocations` and `hardened-heap` entitlements, may get an `EXC_GUARD` report with the flavor `GUARD_EXC_MTE_SYNC_FAULT` shortly after launch on devices that support Memory Tagging Extension (MTE). The faulting thread points to `SentryBinaryImageCache.binaryImageAdded`. In soft mode, the app keeps running; otherwise, it terminates at launch.
+
+This happens with the pre-built binary products (`Sentry`, `Sentry-Dynamic`, and others). To fix it, use the <PlatformLink to="/install/swift-package-manager/#compile-from-source-recommended">`SentrySPM` product to compile the SDK from source</PlatformLink> with a current Xcode version. For more details, see [sentry-cocoa #9821](https://github.com/getsentry/sentry-cocoa/issues/9821).
+
 ## Troubleshooting Session Replay
 
 See [Session Replay - Troubleshooting](/platforms/apple/guides/ios/session-replay/troubleshooting/) for more information.
