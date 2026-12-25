@@ -248,6 +248,112 @@ The Sentry Dart Plugin uploads debug symbols and source maps to make your Flutte
 | Source Context           | ✓             |
 | Symbolicated Issue Title | Not Supported |
 
+## Using With fastlane
+
+If you release your app with [fastlane](https://fastlane.tools/), run the Sentry Dart Plugin from your lanes. fastlane doesn't have an action that uploads Dart debug symbols or obfuscation maps, so the plugin is the way to upload them.
+
+The examples below follow [Flutter's fastlane setup](https://docs.flutter.dev/deployment/cd#fastlane), where each platform has its own `Fastfile` in `android/fastlane/` and `ios/fastlane/`.
+
+### Run the Plugin From the Project Root
+
+fastlane runs the code in your `Fastfile`, including `sh` commands, from the `fastlane` folder, no matter where you start fastlane. The plugin has to run from your Flutter project root, where `pubspec.yaml` is, so change to that directory in the same `sh` command:
+
+```ruby
+# From android/fastlane/ or ios/fastlane/, the project root is two levels up
+sh("cd ../.. && dart run sentry_dart_plugin")
+```
+
+If your `Fastfile` is in a `fastlane` folder at the project root, use `cd ..` instead.
+
+Built-in fastlane actions such as `build_app` and `upload_to_play_store` run from the folder that contains the `fastlane` folder (`android/` or `ios/`), which is why their paths in the examples below start with `../build`.
+
+### Pass Your Credentials
+
+Set `SENTRY_AUTH_TOKEN` as a secret in your CI system, along with `SENTRY_ORG` and `SENTRY_PROJECT` if they aren't in your plugin configuration. Commands that fastlane runs with `sh` inherit these environment variables, so your `Fastfile` doesn't need to mention them.
+
+<Alert level="warning">
+  Don't put your auth token in your `Fastfile`. The `Fastfile` is usually
+  checked into source control.
+</Alert>
+
+To run a lane locally, export the variables before you start fastlane:
+
+```bash
+export SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___
+export SENTRY_ORG=___ORG_SLUG___
+export SENTRY_PROJECT=___PROJECT_SLUG___
+```
+
+### Android
+
+Build the app, run the plugin, then upload the build to Google Play:
+
+```ruby {filename:android/fastlane/Fastfile}
+platform :android do
+  lane :release do
+    sh("cd ../.. && flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json")
+    sh("cd ../.. && dart run sentry_dart_plugin")
+    upload_to_play_store(aab: "../build/app/outputs/bundle/release/app-release.aab")
+  end
+end
+```
+
+The plugin finds the debug symbols in `build/app/outputs` without extra configuration.
+
+### iOS
+
+Build the archive with `flutter build ipa`, run the plugin, then let fastlane export and upload the archive that Flutter built:
+
+```ruby {filename:ios/fastlane/Fastfile}
+platform :ios do
+  lane :release do
+    sh("cd ../.. && flutter build ipa --release --obfuscate --split-debug-info=build/ios/symbols --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json")
+    sh("cd ../.. && dart run sentry_dart_plugin")
+    build_app(
+      skip_build_archive: true,
+      archive_path: "../build/ios/archive/Runner.xcarchive"
+    )
+    upload_to_testflight
+  end
+end
+```
+
+The plugin finds the dSYMs in `build/ios/archive`, where `flutter build ipa` writes the archive.
+
+#### If `build_app` Builds the Archive
+
+If `build_app` (or `gym`) builds the archive itself, fastlane saves the archive in Xcode's archives folder and writes a zipped copy of the dSYMs next to the IPA. The plugin doesn't search either location, so it won't upload those dSYMs. Set `archive_path` so the archive ends up in `build/ios/archive`, and run the plugin after `build_app`:
+
+```ruby {filename:ios/fastlane/Fastfile}
+platform :ios do
+  lane :release do
+    # Writes the build settings, including obfuscation, that Xcode uses when build_app builds the archive
+    sh("cd ../.. && flutter build ios --release --config-only --obfuscate --split-debug-info=build/ios/symbols --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json")
+    build_app(
+      workspace: "Runner.xcworkspace",
+      scheme: "Runner",
+      archive_path: "../build/ios/archive/Runner.xcarchive"
+    )
+    sh("cd ../.. && dart run sentry_dart_plugin")
+    upload_to_testflight
+  end
+end
+```
+
+### Lane Order
+
+Run the plugin after the step that builds your app, because it uploads the files that the build creates. Run it before the step that uploads the build to the store, so that symbols are in Sentry by the time users get the release.
+
+By default, the plugin also finalizes the release in Sentry. If your lane uploads to a testing track and you ship later, see how to keep a release open in [Troubleshooting](#troubleshooting).
+
+### Don't Upload dSYMs Twice
+
+The Sentry Dart Plugin already uploads your iOS dSYMs. If your lane also calls `sentry_debug_files_upload` from the [Sentry fastlane plugin](/platforms/apple/guides/ios/dsym/#sentry-fastlane-plugin) for the same build, the dSYMs get uploaded twice. Use one or the other for dSYMs. The fastlane plugin doesn't upload Dart obfuscation maps, so keep the Sentry Dart Plugin if you build with `--obfuscate`.
+
+### Obfuscation Map
+
+The lanes above save the obfuscation map to `build/app/obfuscation.map.json`. To set up `dart_symbol_map_path` so the plugin uploads the map, see [Configure the Plugin](#configure-the-plugin) and [Building Your Application](#building-your-application).
+
 ## Troubleshooting
 
 <Expandable title="Why does the plugin say a release is missing?">
