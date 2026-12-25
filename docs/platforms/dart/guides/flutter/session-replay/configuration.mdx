@@ -22,11 +22,26 @@ Set both `sessionSampleRate` and `onErrorSampleRate` to `0.0` to prevent automat
 
 ## Configure Network Details
 
-In order to capture basic information about network requests, you need to use our Sentry integrations for the HTTP client you are using.
-This allows the Sentry instrumented HTTP client to capture network details during your replay.
+To see basic network request information in a replay, use the [Dio integration](/platforms/dart/integrations/dio/) or the [HTTP integration](/platforms/dart/integrations/http-integration/).
 
-- [Dio](/platforms/dart/integrations/dio/)
-- [HTTP](/platforms/dart/integrations/http-integration/)
+### Capture Request and Response Headers and Bodies
+
+On Android, `sentry_flutter` 9.27.0 and later can include headers and bodies for requests made with `SentryHttpClient`. Enable Session Replay and leave `recordHttpBreadcrumbs` enabled (the default).
+
+Add the URLs you want to inspect to `options.replay.networkDetailAllowUrls`. The list is empty by default. For matching URLs, the SDK captures the `Content-Type`, `Content-Length`, and `Accept` headers when present. To include bodies or additional headers, enable `sendDefaultPii`, which applies across the SDK. Review the endpoints and headers you select for sensitive data.
+
+This example captures bodies and two additional headers for a catalog endpoint. Add it to your existing `SentryFlutter.init` options callback.
+
+```dart {filename:lib/main.dart}
+options.replay.networkDetailAllowUrls.add(r'^https://api\.example\.com/catalog$');
+options.sendDefaultPii = true;
+options.replay.networkRequestHeaders.add('X-Client-Version');
+options.replay.networkResponseHeaders.add('X-Request-Id');
+```
+
+Entries in `networkDetailDenyUrls` take precedence over the allowlist. To capture headers only, set `options.replay.networkCaptureBodies = false`.
+
+The SDK captures JSON, text, and URL-encoded form bodies. It skips request bodies larger than 150 KiB and response bodies with a declared length above that limit. When the response length is unknown, it captures up to the first 150 KiB and forwards the full response to your app.
 
 ## Configure Screen Names and Navigation Details
 
