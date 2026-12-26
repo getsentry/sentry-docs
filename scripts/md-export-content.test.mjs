@@ -72,3 +72,68 @@ describe('Markdown export headings', () => {
     expect(markdown.match(/^# /gm)).toHaveLength(1);
   });
 });
+
+describe('Markdown export table of contents', () => {
+  it('lists H2 and nested H3 headings before the main content', () => {
+    const markdown = htmlToMarkdown(`
+      <html><head><title>Options | Sentry Docs</title></head><body>
+        <div class="tw-app has-toc">
+          <div id="main">
+            <p>Intro.</p>
+            <h2 id="core-options"><a href="#core-options">Core Options</a></h2>
+            <h3 id="dsn">dsn</h3>
+            <h3 id="debug">debug</h3>
+            <h2 id="hooks">Hooks</h2>
+            <h4 id="deep">Too deep</h4>
+          </div>
+        </div>
+      </body></html>
+    `);
+
+    expect(markdown).toContain(
+      [
+        '**On this page**',
+        '',
+        '* [Core Options](#core-options)',
+        '',
+        '  * [dsn](#dsn)',
+        '  * [debug](#debug)',
+        '',
+        '* [Hooks](#hooks)',
+        '',
+        'Intro.',
+      ].join('\n')
+    );
+    expect(markdown).not.toContain('[Too deep]');
+  });
+
+  it('skips headings without ids and hidden headings', () => {
+    const markdown = htmlToMarkdown(`
+      <html><head><title>Page | Sentry Docs</title></head><body>
+        <div class="tw-app has-toc">
+          <div id="main">
+            <h2 id="shown">Shown</h2>
+            <h2>No id</h2>
+            <div hidden><h2 id="hidden">Hidden</h2></div>
+          </div>
+        </div>
+      </body></html>
+    `);
+
+    expect(markdown).toContain('* [Shown](#shown)');
+    expect(markdown).not.toContain('[No id]');
+    expect(markdown).not.toContain('[Hidden]');
+  });
+
+  it('leaves out the table of contents on pages without one', () => {
+    const markdown = htmlToMarkdown(`
+      <html><head><title>Platforms | Sentry Docs</title></head><body>
+        <div class="tw-app">
+          <div id="main"><h2 id="sdks">SDKs</h2></div>
+        </div>
+      </body></html>
+    `);
+
+    expect(markdown).not.toContain('On this page');
+  });
+});
