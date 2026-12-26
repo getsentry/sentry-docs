@@ -197,6 +197,49 @@ Keep the following in mind when you write patterns:
 - There's no list form like `key:[value1, value2]`. Use `|` inside the pattern instead.
 - To search for a literal value that starts with `//`, wrap it in quotes, like `url:"//cdn.example.com/"`.
 
+#### Searching All Attributes (logs only)
+
+When you don't know which attribute holds a value, you can search all of a log's string attributes at once, including its `message`.
+
+In the search bar in [Explore → Logs](/product/logs/), type your text and press Enter. Sentry finds logs where any string attribute contains that text. The logs search bars in the trace view and in replay details work the same way.
+
+<Alert>
+
+Raw text in these search bars used to search only `message`. It now searches every string attribute. To search only the message, filter on it directly, like `message:*timeout*`.
+
+</Alert>
+
+In query syntax, use `*` as the key. This matches logs where any string attribute is exactly `timeout`:
+
+```
+*:timeout
+```
+
+Add wildcards to match logs where any string attribute contains `timeout`, like the search bar does with raw text:
+
+```
+*:*timeout*
+```
+
+The `*` key also works with [lists](#multiple-values-on-the-same-key), [exclusion](#exclusion), and [regular expressions](#regular-expressions-logs-only), and you can combine it with other filters:
+
+```
+*:[timeout, refused]
+!*:*timeout*
+*://^Timeout after \d+ms//
+*:*timeout* severity:error
+```
+
+An exclusion like `!*:*timeout*` returns only logs where no string attribute contains `timeout`.
+
+Keep the following in mind when you search all attributes:
+
+- Only string attributes are searched. Number and boolean attributes aren't, and neither are the project, trace ID, and log ID. Use `project:`, `trace:`, or `id:` for those.
+- Comparison operators don't apply. `*:>5s` matches a string attribute whose value is `>5s`.
+- Attributes Sentry sets are searched too. For example, `*:production` also matches logs from the `production` environment.
+- The **Ignore case** toggle applies, the same as for other filters.
+- Raw text elsewhere, like in dashboards, monitors, and the [API](/api/), still searches only `message`. In the API, use `*:*text*` to search every string attribute.
+
 ## Page Filters
 
 Page filters allow you to narrow down the results shown on a page by selecting specific projects, environments, and date ranges. After you've set your filters, they'll persist as you navigate across pages in Sentry.
