@@ -328,18 +328,52 @@ Note that `before_send_span` can only modify span data, meaning you cannot use i
 
 In SDK versions prior to `3.0`, this option is only available in <PlatformLink to="/tracing/streamed-spans/">stream mode</PlatformLink>.
 
+The function is called once for each span, when the span ends, so it sees every attribute set while the span was active. Keep in mind:
+
+- Spans are passed in the order they end, so a child span is usually passed before its parent. You can use this to add data from child spans to their parent, as shown in the second example.
+- Only changes to the span's `name` and `attributes` are kept. Changes to other fields, such as `status`, are ignored.
+- If the function raises an exception, the span is sent as it was before the function was called.
+- Attribute values must be strings, integers, floats, booleans, or lists of values of one of these types. Other values are converted to strings, and so are infinite and NaN floats. For example, `None` becomes `"None"`. To remove an attribute, delete its key instead of setting it to `None`.
+- If the function starts and ends a span itself, it's called again for that span, synchronously and on the same thread. Guard against recursion if your function creates spans.
+
 <Expandable title="Examples">
 
 ```python
 import sentry_sdk
 
 def before_send_span(span, hint):
-    # Runs once per span, as it's flushed.
-    # Only attributes set at span-creation time are available here.
+    # Runs once per span, when the span ends.
     span["attributes"].update({
         "component_version": "2.0.0",
         "deployment_stage": "production",
     })
+    return span
+
+sentry_sdk.init(
+    # ...
+    before_send_span=before_send_span,
+)
+```
+
+Add the tokens used by a span's children to the span itself:
+
+```python
+import threading
+import sentry_sdk
+
+child_tokens = {}  # parent span ID -> tokens used by its children so far
+lock = threading.Lock()
+
+def before_send_span(span, hint):
+    attributes = span["attributes"]
+    tokens = attributes.get("gen_ai.usage.total_tokens")
+    with lock:
+        if isinstance(tokens, int) and span.get("parent_span_id"):
+            parent = span["parent_span_id"]
+            child_tokens[parent] = child_tokens.get(parent, 0) + tokens
+        total = child_tokens.pop(span["span_id"], None)
+    if total is not None:
+        attributes["app.child_tokens"] = total
     return span
 
 sentry_sdk.init(
