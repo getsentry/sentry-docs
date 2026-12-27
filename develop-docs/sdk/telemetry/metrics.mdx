@@ -2,7 +2,7 @@
 title: Metrics
 description: Counter, gauge, and distribution metrics sent as batched trace_metric envelope items.
 spec_id: sdk/telemetry/metrics
-spec_version: 3.2.0
+spec_version: 3.3.0
 spec_status: stable
 spec_depends_on:
   - id: sdk/foundations/transport/envelopes
@@ -10,6 +10,9 @@ spec_depends_on:
   - id: sdk/foundations/state-management/scopes/attributes
     version: ">=1.0.0"
 spec_changelog:
+  - version: 3.3.0
+    date: 2026-12-27
+    summary: SDKs MUST stop sending metrics while a `trace_metric_byte` rate limit is active, same as for `trace_metric`
   - version: 3.2.0
     date: 2026-10-12
     summary: Guard user attributes with `dataCollection.userInfo` instead of `sendDefaultPii`
@@ -238,11 +241,13 @@ The sequence provides deterministic ordering within a single SDK instance. It do
 
 ### Data Category and Rate Limiting
 
-<SpecSection id="data-category-rate-limiting" status="stable" since="2.0.0">
+<SpecSection id="data-category-rate-limiting" status="stable" since="3.3.0">
 
 ### Data Category and Rate Limiting
 
-The data category for metrics is `trace_metric`. Rate limiting applies as usual. SDKs **SHOULD** track client outcomes to monitor how often metrics are dropped. If the SDK receives a rate limit, it **MUST NOT** send any trace metrics until the limit expires (based on the communicated end timestamp).
+Metrics use the `trace_metric` (count) and `trace_metric_byte` (size) data categories for rate limiting in Relay. SDKs **MUST** implement both. If either category is [rate limited](/sdk/foundations/transport/rate-limiting/), SDKs **MUST NOT** send any metrics until that limit expires.
+
+SDKs **SHOULD** track client outcomes to monitor how often metrics are dropped.
 
 </SpecSection>
 
@@ -278,7 +283,7 @@ SDKs **MUST** record a [client report](/sdk/telemetry/client-reports/) in at lea
 
 - `before_send`: `beforeSendMetric`/`before_send_metric` returned `null`.
 - `buffer_overflow`: the metric was dropped because the [buffer](#buffering) reached its size limit.
-- `ratelimit_backoff`: the metric was dropped because the `trace_metric` data category is [rate limited](#data-category-and-rate-limiting).
+- `ratelimit_backoff`: the metric was dropped because the `trace_metric` or `trace_metric_byte` data category is [rate limited](#data-category-and-rate-limiting).
 - `send_error`, `internal_sdk_error`, `network_error`: the envelope containing the metric was discarded because sending it failed, as specified in [Network Failure Recording](/sdk/telemetry/client-reports/#network-failure-recording).
 
 The `trace_metric` quantity **MUST** be the number of discarded metrics, not the number of discarded envelopes or envelope items. For example, if a `trace_metric` envelope with 100 metrics fails to send, the SDK records a `trace_metric` quantity of 100 (see [Quantity of Discarded Envelopes](/sdk/telemetry/client-reports/#quantity-of-discarded-envelopes)).
