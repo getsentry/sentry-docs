@@ -1,0 +1,107 @@
+---
+title: Self-Hosted Redis Separation
+sidebar_title: Redis Separation
+sidebar_order: 4
+---
+
+The self-hosted stack use a single Redis host for all of the service. On high throughput scenario, this may result in stuck RDB snapshotting due to no memory left to spare for Redis. In order to tackle this issue, you can spawn additional Redis hosts and route specific product to the new host.
+
+<Alert title="Note">
+    After changing configuration files, re-run the <code>./install.sh</code> script, to rebuild and restart the containers. See the <Link to="/self-hosted/#configuration">configuration section</Link> for more information.
+</Alert>
+
+On `sentry/sentry.conf.py`, modify your Redis section as such:
+
+```python
+#########
+# Redis #
+#########
+
+# Generic Redis configuration used as defaults for various things including:
+# Buffers, Quotas, TSDB
+
+SENTRY_OPTIONS["redis.clusters"] = {
+    "default": {
+        "hosts": {0: {"host": "redis", "password": "", "port": "6379", "db": "0"}}
+    },
+   "buffers":    {"hosts": {0: {"host": "redis-buffers",    "port": 6379}}},
+   "cache":      {"hosts": {0: {"host": "redis-cache",      "port": 6379}}},
+   "ratelimits": {"hosts": {0: {"host": "redis-ratelimits", "port": 6379}}},
+}
+
+SENTRY_BUFFER_OPTIONS = {"cluster": "buffers"}
+SENTRY_CACHE_OPTIONS = {"cluster_id": "cache", "is_default_cache": True}
+SENTRY_RATELIMITER_OPTIONS = {"cluster": "ratelimits"}
+SENTRY_DIGESTS_OPTIONS = {"cluster": "ratelimits"}
+SENTRY_QUOTA_OPTIONS = {"cluster": "ratelimits"}
+SENTRY_RELAY_PROJECTCONFIG_CACHE_OPTIONS = {"cluster": "cache", "read_cluster": "cache"}
+SENTRY_DEFAULT_LOCKS_BACKEND_OPTIONS["options"]["cluster"] = "buffers"
+SENTRY_POST_PROCESS_LOCKS_BACKEND_OPTIONS["options"]["cluster"] = "buffers"
+```
+
+Then add new containers on your `docker-compose.override.yml` file. Notice the Docker image tag might be different with your current version, make sure to match it before continuing.
+
+```yaml
+# Copy the YAML anchors from the top of `docker-compose.yml` on the
+# topmost section of your compose overrides.
+
+services:
+  redis-buffers:
+    <<: *restart_policy
+    image: "valkey/valkey:8.1.13-alpine"
+    healthcheck:
+      <<: *healthcheck_defaults
+      test: valkey-cli ping | grep PONG
+    volumes:
+      - "sentry-redis-buffers:/data"
+      - type: bind
+        read_only: true
+        source: ./redis.conf
+        target: /usr/local/etc/redis/redis.conf
+    ulimits:
+      nofile:
+        soft: 10032
+        hard: 10032
+    command: ["valkey-server", "/usr/local/etc/redis/redis.conf"]
+  redis-cache:
+    <<: *restart_policy
+    image: "valkey/valkey:8.1.13-alpine"
+    healthcheck:
+      <<: *healthcheck_defaults
+      test: valkey-cli ping | grep PONG
+    volumes:
+      - "sentry-redis-cache:/data"
+      - type: bind
+        read_only: true
+        source: ./redis.conf
+        target: /usr/local/etc/redis/redis.conf
+    ulimits:
+      nofile:
+        soft: 10032
+        hard: 10032
+    command: ["valkey-server", "/usr/local/etc/redis/redis.conf"]
+  redis-ratelimits:
+    <<: *restart_policy
+    image: "valkey/valkey:8.1.13-alpine"
+    healthcheck:
+      <<: *healthcheck_defaults
+      test: valkey-cli ping | grep PONG
+    volumes:
+      - "sentry-redis-ratelimits:/data"
+      - type: bind
+        read_only: true
+        source: ./redis.conf
+        target: /usr/local/etc/redis/redis.conf
+    ulimits:
+      nofile:
+        soft: 10032
+        hard: 10032
+    command: ["valkey-server", "/usr/local/etc/redis/redis.conf"]
+
+volumes:
+  sentry-redis-buffers:
+  sentry-redis-cache:
+  sentry-redis-ratelimits:
+```
+
+During executing the `./install.sh` script, make sure to have all of the newly created Redis containers to be up and running, otherwise the `sentry upgrade` script might not work as intended.
