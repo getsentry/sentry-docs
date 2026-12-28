@@ -86,49 +86,16 @@ Guidelines for how SDKs should determine the current rate limits:
 
 ### Stage 3: Drop Rate-Limited Items
 
-Before sending an envelope, SDKs **MUST** drop every item that has at least one rate-limited category. Most items have a single category. These items have more than one, or a category that depends on the platform:
+SDKs **MUST** drop an item while any of its [categories](#definitions) is rate limited. These items have more than one category:
 
-| Item                                 | Drop if any of these is rate limited |
-| ------------------------------------ | ------------------------------------ |
-| Logs                                 | `log_item`, `log_byte`               |
-| Metrics                              | `trace_metric`, `trace_metric_byte`  |
-| Transaction profiles, backend        | `profile`, `profile_backend`         |
-| Transaction profiles, UI             | `profile`, `profile_ui`              |
-| Continuous profiling chunks, backend | `profile_chunk`                      |
-| Continuous profiling chunks, UI      | `profile_chunk_ui`                   |
-| Attachments                          | `attachment`, `attachment_item`      |
+- Logs: `log_item` and `log_byte`.
+- Metrics: `trace_metric` and `trace_metric_byte`.
+- Attachments: `attachment` and `attachment_item`.
+- Transaction profiles: `profile`, and either `profile_backend` or `profile_ui`.
 
-For profiles, Relay treats the platforms `android`, `cocoa`, and `javascript` as UI, and all others as backend.
+SDKs **MUST NOT** drop `event.minidump` and `event.applecrashreport` attachments because of an `attachment` or `attachment_item` limit. Relay creates error events from them, so the `error` limit applies instead.
 
-**Crash attachments:** Relay creates error events from some attachments, such as minidumps (`event.minidump`) and Apple crash reports (`event.applecrashreport`). SDKs **MUST NOT** drop these because of an `attachment` or `attachment_item` limit. The `error` limit applies to them instead.
-
-**Dependent items:** When SDKs drop an item because of a rate limit, they **SHOULD** also drop the items that depend on it, as Relay does:
-
-- With an error or transaction, drop its profile and its attachments, except attachments that belong to a span.
-- With a span, drop the attachments that belong to it.
-
-**Client reports:** SDKs **MUST** count a dropped item only once per [client report](/sdk/telemetry/client-reports/) category, even if several of its categories are rate limited.
-
-The following scenarios, written in the [Gherkin syntax](https://cucumber.io/docs/gherkin/reference/), cover the cases that are easy to get wrong:
-
-```Gherkin
-Scenario: Two limits with different end times
-    Given log_item is rate limited for 10 seconds
-    And log_byte is rate limited for 60 seconds
-    When the SDK is about to send a log after 30 seconds
-    Then the SDK drops the log
-
-Scenario: Dropped item is counted once
-    Given log_item and log_byte are rate limited
-    When the SDK drops 1 log
-    Then the client report contains log_item with quantity 1
-
-Scenario: Crash attachment is kept
-    Given attachment is rate limited
-    And error is not rate limited
-    When the SDK is about to send a minidump
-    Then the SDK sends the minidump
-```
+When SDKs drop an error, transaction, or feedback because of a rate limit, they **MUST** also drop the attachments and profile that belong to it.
 
 ## Definitions
 
@@ -160,6 +127,8 @@ While these [data categories](https://github.com/getsentry/relay/blob/master/rel
   - `profile_chunk_ui`: Continuous Profiling chunks for UI platforms.
   - `profile_backend`: Transaction profiles for backend platforms.
   - `profile_ui`: Transaction profiles for UI platforms.
+
+  Relay treats `android`, `cocoa`, and `javascript` as UI platforms, and all others as backend platforms.
 
 - **Scope**: The unit / model in Sentry that quotas are enforced for.
   - `organization`
