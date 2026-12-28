@@ -1,0 +1,31 @@
+Add the integration to your SDK options:
+
+```typescript {filename:instrument.server.ts}
+import * as Sentry from "@sentry/nextjs/cloudflare";
+
+export default Sentry.defineCloudflareOptions((env) => ({
+  dsn: "___PUBLIC_DSN___",
+  integrations: [Sentry.featureFlagsIntegration()],
+}));
+```
+
+Then record flag evaluations in your server code, for example in a route handler:
+
+```typescript {filename:app/api/example/route.ts}
+import * as Sentry from "@sentry/nextjs";
+
+export async function GET() {
+  const flagsIntegration =
+    Sentry.getClient()?.getIntegrationByName<Sentry.FeatureFlagsIntegration>(
+      "FeatureFlags"
+    );
+  if (flagsIntegration) {
+    flagsIntegration.addFeatureFlag("test-flag", false);
+  } else {
+    // Something went wrong, check your DSN and/or integrations
+  }
+  Sentry.captureException(new Error("Something went wrong!"));
+
+  return new Response("OK");
+}
+```

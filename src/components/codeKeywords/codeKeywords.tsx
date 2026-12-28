@@ -1,6 +1,6 @@
 'use client';
 
-import {Children, cloneElement, ReactElement} from 'react';
+import {Children, cloneElement, isValidElement, ReactElement} from 'react';
 
 import {KeywordSelector} from './keywordSelector';
 import {OrgAuthTokenCreator} from './orgAuthTokenCreator';
@@ -9,6 +9,7 @@ export const KEYWORDS_REGEX = /\b___(?:([A-Z_][A-Z0-9_]*)\.)?([A-Z_][A-Z0-9_]*)_
 export const ORG_AUTH_TOKEN_REGEX = /___ORG_AUTH_TOKEN___/g;
 export const SDK_PACKAGE_REGEX = /___SDK_PACKAGE___/g;
 const CURRENT_URL_TOKEN = '___CURRENT_URL___';
+const CLOUDFLARE_SDK_PACKAGE_TOKEN = '___CLOUDFLARE_SDK_PACKAGE___';
 
 type ChildrenItem = ReturnType<typeof Children.toArray>[number] | React.ReactNode;
 
@@ -57,6 +58,39 @@ export function makeKeywordsClickable(
 
     return arr;
   }, [] as ChildrenItem[]);
+}
+
+/**
+ * Replaces `___CLOUDFLARE_SDK_PACKAGE___` with the module that exports the Cloudflare SDK for
+ * `sdkPackage`: `@sentry/nextjs/cloudflare` for `@sentry/nextjs`, or else `@sentry/cloudflare`.
+ * The value is the same on the server and the client, so this is safe before hydration.
+ */
+export function replaceCloudflareSdkPackage(
+  children: React.ReactNode,
+  sdkPackage?: string | null
+): React.ReactNode {
+  if (typeof children === 'string') {
+    return children.replaceAll(
+      CLOUDFLARE_SDK_PACKAGE_TOKEN,
+      sdkPackage === '@sentry/nextjs' ? '@sentry/nextjs/cloudflare' : '@sentry/cloudflare'
+    );
+  }
+  if (Array.isArray(children)) {
+    const replaced = children.map(child =>
+      replaceCloudflareSdkPackage(child, sdkPackage)
+    );
+    return replaced.some((child, i) => child !== children[i]) ? replaced : children;
+  }
+  if (isValidElement<{children?: React.ReactNode}>(children)) {
+    const replaced = replaceCloudflareSdkPackage(children.props.children, sdkPackage);
+    if (replaced === children.props.children) {
+      return children;
+    }
+    return Array.isArray(replaced)
+      ? cloneElement(children, {}, ...replaced)
+      : cloneElement(children, {}, replaced);
+  }
+  return children;
 }
 
 export function replaceCurrentUrlTokens(value: string, currentUrl: string) {

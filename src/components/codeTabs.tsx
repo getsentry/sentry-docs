@@ -36,6 +36,13 @@ const HUMAN_LANGUAGE_NAMES = {
   yml: 'YAML',
 };
 
+// Keywords that do not depend on the project of a signed-in user.
+const NON_PROJECT_KEYWORDS = [
+  'CLOUDFLARE_SDK_PACKAGE',
+  'PRODUCT_OPTION_START',
+  'PRODUCT_OPTION_END',
+];
+
 interface CodeTabProps {
   children: React.ReactElement<CodeBlockProps> | React.ReactElement<CodeBlockProps>[];
 }
@@ -47,9 +54,8 @@ export const showSigninNote = (children: ReactNode) => {
       KEYWORDS_REGEX.lastIndex = 0;
       ORG_AUTH_TOKEN_REGEX.lastIndex = 0;
 
-      // it has a project keyword that is not a PRODUCT_OPTION_*
       const hasProjectKeyword = [...node.matchAll(KEYWORDS_REGEX)].some(
-        match => match[2] !== 'PRODUCT_OPTION_START' && match[2] !== 'PRODUCT_OPTION_END'
+        match => !NON_PROJECT_KEYWORDS.includes(match[2])
       );
 
       return hasProjectKeyword || ORG_AUTH_TOKEN_REGEX.test(node);

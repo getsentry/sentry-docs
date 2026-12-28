@@ -11,6 +11,10 @@ describe('showSigninNote', () => {
     expect(showSigninNote('SENTRY_AUTH_TOKEN=___ORG_AUTH_TOKEN___')).toBe(true);
   });
 
+  it('does not show the sign-in note for the Cloudflare SDK package', () => {
+    expect(showSigninNote('from "___CLOUDFLARE_SDK_PACKAGE___"')).toBe(false);
+  });
+
   it('does not show the sign-in note for onboarding option markers', () => {
     expect(
       showSigninNote(`

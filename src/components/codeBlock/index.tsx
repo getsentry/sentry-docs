@@ -7,7 +7,7 @@ import {DocMetrics} from 'sentry-docs/metrics';
 
 import {CodeContext} from '../codeContext';
 import {makeHighlightBlocks} from '../codeHighlights';
-import {makeKeywordsClickable} from '../codeKeywords';
+import {makeKeywordsClickable, replaceCloudflareSdkPackage} from '../codeKeywords';
 import {updateElementsVisibilityForOptions} from '../onboarding';
 import styles from './code-blocks.module.scss';
 
@@ -130,7 +130,10 @@ export function CodeBlock({filename, language, children, externalLink}: CodeBloc
   }
 
   // Process children to add highlighting
-  const highlightedChildren = makeHighlightBlocks(children, language);
+  const highlightedChildren = makeHighlightBlocks(
+    replaceCloudflareSdkPackage(children, codeContext?.sdkPackage),
+    language
+  );
 
   // Only apply keyword interpolation after component mounts to prevent hydration mismatch
   // Server and client both render raw text initially, then client upgrades after mount

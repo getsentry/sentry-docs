@@ -31,7 +31,10 @@ import {DOCS_ORIGIN, DOCTREE_FILENAME, isDeveloperDocs} from '../src/docsSite.mj
 import {frameworkNodes} from './platform-frameworks.mjs';
 import {rehypeExpandCodeTabs} from './rehype-expand-code-tabs.mjs';
 import {selectMarkdownContent} from './md-export-content.mjs';
-import {replaceCurrentUrlTokens} from './markdown-keywords.mjs';
+import {
+  replaceCloudflareSdkPackage,
+  replaceCurrentUrlTokens,
+} from './markdown-keywords.mjs';
 
 // Default values for code keyword placeholders (e.g. ___PUBLIC_DSN___) that are
 // normally replaced client-side by codeKeywords.tsx. These must stay in sync with
@@ -1228,7 +1231,7 @@ async function processTaskList({id, tasks, cacheDir, noCache, usedCacheFiles}) {
       //   - applyKeywordDefaults: replaces ___KEYWORD___ placeholders with defaults
       //   - formatYamlFrontmatter: prepends YAML metadata
       const resolved = replaceCurrentUrlTokens(
-        applyKeywordDefaults(data),
+        replaceCloudflareSdkPackage(applyKeywordDefaults(data), relativePath),
         frontmatter?.url
       );
       const output =
