@@ -3588,7 +3588,19 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/platforms/javascript/guides/nextjs/manual/',
-    to: '/platforms/javascript/guides/nextjs/',
+    to: '/platforms/javascript/guides/nextjs/set-up-tutorial/',
+  },
+  {
+    from: '/platforms/javascript/guides/cloudflare/frameworks/nextjs/',
+    to: '/platforms/javascript/guides/nextjs/environment-setup/cloudflare/',
+  },
+  {
+    from: '/platforms/javascript/guides/nextjs/cloudflare/',
+    to: '/platforms/javascript/guides/nextjs/environment-setup/cloudflare/',
+  },
+  {
+    from: '/platforms/javascript/guides/nextjs/best-practices/deploying-on-cloudflare/',
+    to: '/platforms/javascript/guides/nextjs/environment-setup/cloudflare/',
   },
   {
     from: '/platforms/javascript/guides/react/components/errorboundary/',

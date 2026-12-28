@@ -113,7 +113,7 @@ export const RUNTIMES: Record<string, Runtime> = {
     frameworks: [EXPRESS, FASTIFY, KOA, HAPI, HONO],
     frameworkGuides: [
       guide('Elysia', 'elysia'),
-      guide('Next.js', 'nextjs/manual-setup/bun'),
+      guide('Next.js', 'nextjs/environment-setup/bun'),
       guide('React Router', 'react-router/manual-setup/bun'),
     ],
     agentGuides: [guide('Pi Durable', 'pi-durable/manual-setup/bun')],
@@ -123,7 +123,7 @@ export const RUNTIMES: Record<string, Runtime> = {
     title: 'Deno',
     frameworks: [EXPRESS, FASTIFY, KOA, HAPI, HONO],
     frameworkGuides: [
-      guide('Next.js', 'nextjs/manual-setup/deno'),
+      guide('Next.js', 'nextjs/environment-setup/deno'),
       guide('React Router', 'react-router/manual-setup/deno'),
     ],
     agentGuides: [guide('Pi Durable', 'pi-durable/manual-setup/deno')],
@@ -135,7 +135,7 @@ export const RUNTIMES: Record<string, Runtime> = {
     frameworkGuides: [
       guide('Astro', 'astro/manual-setup/cloudflare'),
       guide('Hydrogen', 'react-router/hydrogen', 'javascript-hydrogen'),
-      guide('Next.js', 'nextjs/manual-setup/cloudflare'),
+      guide('Next.js', 'nextjs/environment-setup/cloudflare'),
       guide('Nuxt', 'nuxt/manual-setup/cloudflare'),
       guide('React Router', 'react-router/manual-setup/cloudflare'),
       guide('Remix', 'remix/manual-setup/cloudflare'),

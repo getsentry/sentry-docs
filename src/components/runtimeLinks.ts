@@ -13,7 +13,7 @@ export type RuntimeLink = {
 };
 
 type QuickStartNode = {
-  frontmatter: {runtime?: string};
+  frontmatter: {runtime?: string; sidebar_title?: string};
   path: string;
   children?: QuickStartNode[];
   parent?: QuickStartNode;
@@ -67,13 +67,13 @@ export function getRuntimeLinks(
 }
 
 /**
- * Returns the sidebar title of the guide page of `guide`: "Quick Start", or
- * "Quick Start (<runtime>)", for example "Quick Start (Node.js)", if the guide has quick
- * starts for more than one runtime.
+ * Returns the guide's sidebar title, defaulting to "Quick Start". If the guide has
+ * quick starts for more than one runtime, add the runtime name in parentheses.
  */
 export function getQuickStartTitle(guide: QuickStartNode | undefined): string {
+  const title = guide?.frontmatter.sidebar_title ?? 'Quick Start';
   const runtime = getRuntimeLinks(guide, [])?.find(
     link => link.url === `/${guide?.path}/`
   )?.title;
-  return runtime ? `Quick Start (${runtime})` : 'Quick Start';
+  return runtime ? `${title} (${runtime})` : title;
 }
