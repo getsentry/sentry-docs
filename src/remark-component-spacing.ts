@@ -3,7 +3,7 @@ import type {Plugin} from 'unified';
 import type {Node} from 'unist';
 import {visit} from 'unist-util-visit';
 
-const affectedComponents = ['PlatformIdentifier'];
+const affectedComponents = ['IncludedReplays', 'PlatformIdentifier'];
 
 const remarkComponentSpacing: Plugin<void[], Root> = function () {
   return (tree, _file) => {

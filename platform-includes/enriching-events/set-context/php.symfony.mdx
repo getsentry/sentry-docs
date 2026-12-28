@@ -1,0 +1,49 @@
+The `configureIsolationScope` helper (`configureScope` in `sentry/sentry-symfony` 5.x) will setup the scope for all events being captured by the Sentry SDK.
+
+```php {tabTitle:sentry-symfony 6.x}
+\Sentry\configureIsolationScope(function (\Sentry\State\IsolationScope $scope): void {
+    $scope->setContext('character', [
+        'name' => 'Mighty Fighter',
+        'age' => 19,
+        'attack_type' => 'melee'
+    ]);
+});
+```
+
+```php {tabTitle:sentry-symfony 5.x}
+\Sentry\configureScope(function (\Sentry\State\Scope $scope): void {
+    $scope->setContext('character', [
+        'name' => 'Mighty Fighter',
+        'age' => 19,
+        'attack_type' => 'melee'
+    ]);
+});
+```
+
+If you need to modify the scope for a single event, you can use the `withIsolationScope` helper (`withScope` in `sentry/sentry-symfony` 5.x) instead, which does not keep the scope changes made.
+
+```php {tabTitle:sentry-symfony 6.x}
+\Sentry\withIsolationScope(function (\Sentry\State\IsolationScope $scope) use ($e): void {
+    $scope->setContext('character', [
+        'name' => 'Mighty Fighter',
+        'age' => 19,
+        'attack_type' => 'melee'
+    ]);
+
+    \Sentry\captureMessage('The fighter is out of energy!');
+    // or: \Sentry\captureException($e);
+});
+```
+
+```php {tabTitle:sentry-symfony 5.x}
+\Sentry\withScope(function (\Sentry\State\Scope $scope) use ($e): void {
+    $scope->setContext('character', [
+        'name' => 'Mighty Fighter',
+        'age' => 19,
+        'attack_type' => 'melee'
+    ]);
+
+    \Sentry\captureMessage('The fighter is out of energy!');
+    // or: \Sentry\captureException($e);
+});
+```

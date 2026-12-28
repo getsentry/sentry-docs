@@ -21,6 +21,8 @@ type ProjectCodeKeywords = {
   PROJECT_SLUG: string;
   PUBLIC_DSN: string;
   PUBLIC_KEY: string;
+  REPLAYS_ON_ERROR_SAMPLE_RATE: string;
+  REPLAYS_SESSION_SAMPLE_RATE: string;
   SECRET_KEY: string;
   UNREAL_URL: string;
   VERCEL_LOG_DRAIN_URL: string;
@@ -57,6 +59,9 @@ type ProjectApiResult = {
   projectSlug: string;
   publicKey: string;
   secretKey: string;
+  // Session Replay sample rates for the org's plan, from getsentry.
+  replaysOnErrorSampleRate?: number;
+  replaysSessionSampleRate?: number;
 };
 
 type UserApiResult = {
@@ -74,12 +79,29 @@ type Region = {
 // only fetch them once
 let cachedCodeKeywords: CodeKeywords | null = null;
 
+// Session Replay sample rates for signed-out readers and orgs without a plan.
+const DEFAULT_REPLAYS_SESSION_SAMPLE_RATE = '0.1';
+const DEFAULT_REPLAYS_ON_ERROR_SAMPLE_RATE = '1.0';
+
+/**
+ * Write a sample rate as a float literal (`0.0`, `0.1`, `1.0`), which Kotlin,
+ * Swift and Dart snippets need too.
+ */
+function formatSampleRate(rate: number | undefined, fallback: string): string {
+  if (typeof rate !== 'number') {
+    return fallback;
+  }
+  return Number.isInteger(rate) ? rate.toFixed(1) : String(rate);
+}
+
 export const DEFAULTS: CodeKeywords = {
   PROJECT: [
     {
       DSN: 'https://examplePublicKey@o0.ingest.sentry.io/0',
       PUBLIC_DSN: 'https://examplePublicKey@o0.ingest.sentry.io/0',
       PUBLIC_KEY: 'examplePublicKey',
+      REPLAYS_ON_ERROR_SAMPLE_RATE: DEFAULT_REPLAYS_ON_ERROR_SAMPLE_RATE,
+      REPLAYS_SESSION_SAMPLE_RATE: DEFAULT_REPLAYS_SESSION_SAMPLE_RATE,
       SECRET_KEY: 'exampleSecretKey',
       API_URL: 'https://sentry.io/api',
       PROJECT_ID: 0,
@@ -252,6 +274,14 @@ export async function fetchCodeKeywords(): Promise<CodeKeywords> {
         DSN: project.dsn,
         PUBLIC_DSN: project.dsnPublic,
         PUBLIC_KEY: parsedDsn.publicKey,
+        REPLAYS_ON_ERROR_SAMPLE_RATE: formatSampleRate(
+          project.replaysOnErrorSampleRate,
+          DEFAULT_REPLAYS_ON_ERROR_SAMPLE_RATE
+        ),
+        REPLAYS_SESSION_SAMPLE_RATE: formatSampleRate(
+          project.replaysSessionSampleRate,
+          DEFAULT_REPLAYS_SESSION_SAMPLE_RATE
+        ),
         SECRET_KEY: parsedDsn.secretKey ?? 'exampleSecretKey',
         API_URL: formatApiUrl(parsedDsn),
         PROJECT_ID: project.id,

@@ -62,7 +62,7 @@ If you're using the `<Routes />` component to define your routes, update your `S
 
 ```javascript {3-11, 18-24, 29, 33-35}
 import React from "react";
-import ReactDOM from "react-dom";
+import ReactDOM from "react-dom/client";
 import {
   Routes,
   Route,
@@ -91,7 +91,7 @@ Sentry.init({
 
 const SentryRoutes = Sentry.withSentryReactRouterV6Routing(Routes);
 
-ReactDOM.render(
+ReactDOM.createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <SentryRoutes>
       <Route path="/" element={<div>Home</div>} />
@@ -113,9 +113,11 @@ Call `wrapUseRoutesV6` outside of a React component, as in the example below. We
 
 </Alert>
 
-```javascript {2-10, 15-21, 26, 29-31}
+```javascript {4-12, 17-23, 28, 31-33}
 import React from "react";
+import ReactDOM from "react-dom/client";
 import {
+  BrowserRouter,
   createRoutesFromChildren,
   matchRoutes,
   useLocation,
@@ -123,7 +125,7 @@ import {
   useRoutes,
 } from "react-router-dom";
 
-import { wrapUseRoutes } from "@sentry/react";
+import * as Sentry from "@sentry/react";
 
 Sentry.init({
   dsn: "___PUBLIC_DSN___",
@@ -139,7 +141,7 @@ Sentry.init({
   tracesSampleRate: 1.0,
 });
 
-const useSentryRoutes = wrapUseRoutesV6(useRoutes);
+const useSentryRoutes = Sentry.wrapUseRoutesV6(useRoutes);
 
 function App() {
   return useSentryRoutes([
@@ -147,11 +149,10 @@ function App() {
   ]);
 }
 
-ReactDOM.render(
+ReactDOM.createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <App />
-  </BrowserRouter>,
-  document.getElementById("root")
+  </BrowserRouter>
 );
 ```
 

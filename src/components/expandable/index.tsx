@@ -199,9 +199,9 @@ export function Expandable({
       <summary className={`${styles['expandable-header']} callout-header`}>
         <div className={styles['expandable-title-container']}>
           {isExpanded ? (
-            <ChevronDownIcon className="callout-icon" />
+            <ChevronDownIcon className="callout-icon" aria-hidden="true" />
           ) : (
-            <ChevronRightIcon className="callout-icon" />
+            <ChevronRightIcon className="callout-icon" aria-hidden="true" />
           )}
           <div>{title}</div>
         </div>

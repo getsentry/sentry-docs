@@ -84,11 +84,11 @@ function Params({params, depth = 0}: {params: APIParameter[]; depth?: number}) {
                 <Fragment>
                   <b>choices</b>:
                   <ul>
-                    <code>
-                      {param.schema?.enum.map(e => {
-                        return <li key={e}>{e}</li>;
-                      })}
-                    </code>
+                    {param.schema?.enum.map(e => (
+                      <li key={e}>
+                        <code>{e}</code>
+                      </li>
+                    ))}
                   </ul>
                 </Fragment>
               )}
@@ -96,11 +96,11 @@ function Params({params, depth = 0}: {params: APIParameter[]; depth?: number}) {
                 <Fragment>
                   <b>choices</b>:
                   <ul>
-                    <code>
-                      {param.schema?.items?.enum.map(e => {
-                        return <li key={e}>{e}</li>;
-                      })}
-                    </code>
+                    {param.schema?.items?.enum.map(e => (
+                      <li key={e}>
+                        <code>{e}</code>
+                      </li>
+                    ))}
                   </ul>
                 </Fragment>
               )}
@@ -183,6 +183,7 @@ export function ApiPage({api}: Props) {
   const frontMatter = {
     title: api.name,
   };
+  const authTokenScopes = api.security?.length ? getScopes(api, 'auth_token') : [];
   return (
     <DocPage frontMatter={frontMatter} notoc fullWidth>
       {api.experimental && (
@@ -243,16 +244,22 @@ export function ApiPage({api}: Props) {
                     authenticate via bearer auth token.
                   </SmartLink>
                 </div>
-                <code>{'<auth_token>'}</code> requires one of the following scopes:
+                {authTokenScopes.length > 0 && (
+                  <Fragment>
+                    <code>{'<auth_token>'}</code> requires one of the following scopes:
+                  </Fragment>
+                )}
               </div>
 
-              <ul>
-                {getScopes(api, 'auth_token').map(scope => (
-                  <li key={scope} style={{fontWeight: 'bold'}}>
-                    <code>{scope}</code>
-                  </li>
-                ))}
-              </ul>
+              {authTokenScopes.length > 0 && (
+                <ul>
+                  {authTokenScopes.map(scope => (
+                    <li key={scope} style={{fontWeight: 'bold'}}>
+                      <code>{scope}</code>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>
