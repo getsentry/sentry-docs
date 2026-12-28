@@ -2,12 +2,15 @@
 title: Data Collection
 description: Configuration for what data SDKs collect by default, including technical context, PII, and sensitive data.
 spec_id: sdk/foundations/client/data-collection
-spec_version: 0.21.0
+spec_version: 0.22.0
 spec_status: candidate
 spec_depends_on:
   - id: sdk/foundations/client
     version: ">=1.0.0"
 spec_changelog:
+  - version: 0.22.0
+    date: 2026-12-23
+    summary: Replace write-time gating with labels and redaction. SDKs label every field that they collect, treat fields without a label as private, and redact before app code runs.
   - version: 0.21.0
     date: 2026-12-17
     summary: Add `hostName` to control sending the host name as the server name. It defaults to `true`. SDKs that only support apps on a user's device don't send the host name as the server name.
@@ -393,17 +396,22 @@ SDKs **SHOULD** only replace sensitive values with `"[Filtered]"` when the data 
 
 Users can register callbacks (e.g., `beforeSend`, event processors) to remove or redact any data (including keys) before events are sent. This spec does not replace those hooks; they remain the primary mechanism for custom filtering and key removal.
 
-#### Scope Data: Write-Time Gating, Not Read-Time Gating
+#### Labels and Redaction
 
-`dataCollection` (and its predecessor `sendDefaultPii`) guards **writing** data to the scope through auto-instrumentation. It does **not** guard **reading** data from the scope when attaching it to outgoing telemetry (events, logs, metrics, etc.).
+`dataCollection` (and its predecessor `sendDefaultPii`) controls which automatically collected data the SDK sends, not which data it may hold in memory. SDKs label data when they collect it, and remove what the app turned off before they send it:
 
-Concretely:
+- **Label every field:** SDKs **MUST** label each field that they collect automatically, either with the option that controls it (e.g., `userInfo` for `user.ip_address`) or as technical data that no option controls. If an integration overrides the option, its value applies.
+- **Private by default:** A field without a label is private. SDKs **MUST NOT** send it to Sentry, whatever the options are. A forgotten label then causes missing data and not a leak. SDKs **SHOULD** make their own tests fail when a field has no label.
+- **User-set data:** Data that the user explicitly sets (e.g., via `Sentry.setUser()`, `scope.setTag()`, or direct attribute assignment) is **never** gated by `dataCollection`. SDKs **MUST** label it as user-set and **MUST NOT** remove it. The same applies to data that the app passes through an integration, such as the extra fields of a log record.
+- **SDK code and public setters:** Public setters label data as user-set, so SDK code **MUST NOT** use them for data that it collects automatically. The private default can't catch this mistake, so SDKs **SHOULD** check for it, for example with a lint rule.
+- **Labels belong to single fields:** An object can hold both kinds of data, such as a user that the app set and an IP address that the SDK adds to it. If the SDK overwrites a user-set value, the new value **MUST NOT** keep the user-set label.
+- **Redact before app code runs:** SDKs **MUST** remove data that the app turned off, and private data, before app code can read it. This includes event processors, `beforeSend`, `beforeBreadcrumb`, samplers, and public getters. Otherwise, app code can copy a value into a field that is user-set. SDKs therefore run their own event processors before those of the app. The app's own objects that the SDK passes on, such as the request in a sampler's context, aren't covered.
+- **Cover everything that leaves the app:** The same rules apply to values that the SDK derives from the data, and to sessions, trace headers, and `baggage`. If a value mixes several kinds of data, such as a URL with query params, SDKs **MUST** redact each part by its own option.
+- **Don't collect what nobody gets:** [`sentry local`](/sdk/foundations/client/integrations/spotlight/#data-that-the-app-turns-off) is the only destination that gets data that the app turned off. While it's off, SDKs **SHOULD NOT** collect that data. To keep the cost low in production, they **SHOULD** then check the label once, when they write a field, instead of storing it and redacting later. What Sentry gets **MUST** be the same either way. Data that the app turned off **MUST NOT** replace a value that Sentry gets, or change which items Sentry gets.
 
-- **Auto-instrumentation writes to scope** — When SDK instrumentation automatically populates scope data (e.g., inferring `user.ip_address` from an HTTP request), the write **MUST** be gated by the relevant `dataCollection` option (e.g., `userInfo`). If the option is disabled, the SDK **MUST NOT** write that data to the scope.
-- **Reading from scope to attach to telemetry** — When the SDK reads data already present on the scope to attach it as attributes on logs, metrics, or other telemetry, it **MUST NOT** re-apply `dataCollection` gating. The data was already accepted at write time.
-- **User-set data** — Data the user explicitly sets (e.g., via `Sentry.setUser()`, `scope.setTag()`, or direct attribute assignment) is **never** gated by `dataCollection`. The user has made a deliberate choice to include that data.
+This means if a user calls `Sentry.setUser({ email: "jane@example.com" })`, that email **MUST** appear on logs, metrics, and events regardless of `dataCollection.userInfo` or `sendDefaultPii`. The option only applies to user fields that auto-instrumentation populates without the user's explicit action.
 
-This means if a user calls `Sentry.setUser({ email: "jane@example.com" })`, that email **MUST** appear on logs, metrics, and events regardless of `dataCollection.userInfo` or `sendDefaultPii`. The gate only applies to auto-instrumentation that would populate user fields without the user's explicit action.
+SDKs still replace [sensitive values](#sensitive-denylist) with `"[Filtered]"` when they collect them.
 
 </SpecSection>
 
