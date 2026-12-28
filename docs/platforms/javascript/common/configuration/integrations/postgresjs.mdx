@@ -13,7 +13,7 @@ The `instrumentPostgresJsSql` helper adds instrumentation for the [`postgres`](h
 
 ## Usage
 
-<PlatformSection supported={["javascript.cloudflare", "javascript.vinext"]}>
+<PlatformSection supported={["javascript.cloudflare"]}>
 
 If you build your Worker with the [Sentry Cloudflare Vite plugin](/platforms/javascript/guides/cloudflare/install/vite-plugin/), you don't need this helper. The plugin traces postgres.js automatically, as long as `postgres` is bundled and not marked as external. If you deploy with `wrangler` directly, wrap your `sql` instance with the helper:
 
@@ -50,6 +50,26 @@ export default Sentry.withSentry(
     },
   }
 );
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.vinext"]}>
+
+You don't need this helper. The [Sentry Cloudflare Vite plugin](/platforms/javascript/guides/cloudflare/install/vite-plugin/) traces postgres.js automatically, as long as `postgres` is bundled and not marked as external:
+
+```javascript
+import postgres from "postgres";
+
+export default {
+  async fetch(request, env, ctx) {
+    const sql = postgres(env.DATABASE_URL);
+
+    // All queries create Sentry spans, no helper needed
+    const users = await sql`SELECT * FROM users WHERE id = ${userId}`;
+    return Response.json(users);
+  },
+};
 ```
 
 </PlatformSection>
