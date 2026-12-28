@@ -67,15 +67,10 @@ import * as Sentry from "@sentry/browser";
 function happyIntegration() {
   return {
     name: "Happy",
-    setupOnce() {
-      Sentry.addEventProcessor((event) => {
-        const self = Sentry.getClient().getIntegration(HappyIntegration);
-        // Run the integration ONLY if it was installed on the current client
-        if (self) {
-          event.message = `\\o/ ${event.message} \\o/`;
-        }
-        return event;
-      });
+    // Runs only for events of a client that has this integration installed
+    processEvent(event) {
+      event.message = `\\o/ ${event.message} \\o/`;
+      return event;
     },
   };
 }
@@ -101,6 +96,7 @@ const client1 = new Sentry.BrowserClient({
 });
 const scope1 = new Sentry.Scope();
 scope1.setClient(client1);
+client1.init();
 
 const client2 = new Sentry.BrowserClient({
   dsn: "___PUBLIC_DSN___", // Can be a different DSN
@@ -114,6 +110,7 @@ const client2 = new Sentry.BrowserClient({
 });
 const scope2 = new Sentry.Scope();
 scope2.setClient(client2);
+client2.init();
 
 scope1.captureMessage("a");
 scope1.setTag("a", "b");
