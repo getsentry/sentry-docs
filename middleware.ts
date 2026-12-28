@@ -1766,11 +1766,11 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/learn/security-policy-reporting/',
-    to: '/platform-redirect/?next=/security-policy-reporting/',
+    to: '/product/browser-reports/',
   },
   {
     from: '/error-reporting/security-policy-reporting/',
-    to: '/platform-redirect/?next=/security-policy-reporting/',
+    to: '/product/browser-reports/',
   },
   {
     from: '/platforms/javascript/troubleshooting/session-replay/',
@@ -3933,7 +3933,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/product/security-policy-reporting/',
-    to: '/platform-redirect/?next=/security-policy-reporting/',
+    to: '/product/browser-reports/',
   },
   {
     from: '/product/data-management-settings/restrict-display/',
@@ -4153,7 +4153,7 @@ const USER_DOCS_REDIRECTS: Redirect[] = [
   },
   {
     from: '/security-legal-pii/security/security-policy-reporting/',
-    to: '/platform-redirect/?next=/security-policy-reporting/',
+    to: '/product/browser-reports/',
   },
   /* Uptime Monitoring (legacy paths under /product/alerts/) */
   {
