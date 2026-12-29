@@ -196,6 +196,8 @@ Starting with version 8, the defaults always apply.
 
 **Note:** For Electron, the `userInfo` value set in the `main` process controls IP address inference for events from all processes. The other categories apply to the process where they are set.
 
+The Electron SDK never sends the hostname of the machine, so `hostName` has no effect.
+
 </PlatformSection>
 
 For more on what data Sentry collects and how to control it, see <PlatformLink to="/data-management/">Data Management</PlatformLink>.
@@ -212,6 +214,7 @@ For more on what data Sentry collects and how to control it, see <PlatformLink t
 | `mcp`                 | `{ inputs?, outputs? }`      | both `true`   | Available in SDK version `11.9.0` and above. <br /><br /> `inputs`: Collect the content of incoming MCP requests, such as tool call arguments, prompt arguments, and the payload of MCP logging notifications. <br /><br /> `outputs`: Collect the content of MCP responses, such as tool results and prompt result messages. <br /><br /> Metadata, such as the method name, the tool or prompt name, and error status, is always collected. A field you don't set falls back to the matching `genAI` field. The `recordInputs` and `recordOutputs` options of [`wrapMcpServerWithSentry`](/platform-redirect/?next=%2Fmcp-monitoring%2F) take precedence over these values. |
 | `databaseQueryData`   | `boolean`                    | `true`        | Collect the data associated with database queries: bound query parameters, data payloads for write operations, and returned result data. <br /><br /> The sanitized or parameterized query text (`db.query.text`) is **not** controlled by this option. Structural metadata, such as the database system, query summary, operation name, and table, is also **always** collected. |
 | `queues`              | `boolean`                    | `true`        | Collect the arguments passed to tasks within queues. For Kafka, this is the message key. Structural metadata, such as the messaging system, the destination name, and the operation, is always collected. |
+| `hostName`            | `boolean`                    | `true`        | Available in SDK version `11.30.0` and above. <br /><br /> Send the hostname of the machine as the server name. This applies to SDKs that run on Node.js, Bun, or Deno. A [`serverName`](#serverName) that you set is always sent. |
 | `stackFrameVariables` | `CollectBehavior`            | `true`        | Capture local variable values in stack frames. Allow/deny lists match variable names. |
 | `frameContextLines`   | `number`                     | `5`           | Number of source code lines captured above and below each stack frame. |
 
@@ -349,7 +352,7 @@ Most SDKs will attempt to auto-discover this value.
 
 <PlatformSection notSupported={["javascript.cloudflare", "javascript.vinext", "javascript.deno"]}>
 
-If you don't set it, the SDK reads the `SENTRY_NAME` environment variable and falls back to the hostname of the machine.
+If you don't set it, the SDK reads the `SENTRY_NAME` environment variable and falls back to the hostname of the machine. To stop the SDK from sending the hostname, set [`dataCollection.hostName`](#dataCollection) to `false`.
 
 </PlatformSection>
 
@@ -361,7 +364,7 @@ If you don't set it, the SDK uses the `SENTRY_NAME` variable of `env`. When you 
 
 <PlatformSection supported={["javascript.deno"]}>
 
-If you don't set it, the SDK uses the hostname of the machine.
+If you don't set it, the SDK uses the hostname of the machine. To stop the SDK from sending the hostname, set [`dataCollection.hostName`](#dataCollection) to `false`.
 
 </PlatformSection>
 
@@ -369,11 +372,19 @@ If you don't set it, the SDK uses the hostname of the machine.
 
 <PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.vinext", "javascript.deno", "javascript.elysia"]}>
 
+<PlatformSection notSupported={["javascript.electron"]}>
+
 <SdkOption name="includeServerName" type='boolean' defaultValue='true' categorySupported={['server', 'serverless']}>
 
-Set this option to `false` to stop the SDK from detecting the [`serverName`](#serverName) automatically. This is useful in CLI apps, where the hostname might be considered personal data. A `serverName` you set explicitly is also dropped.
+**Deprecated:** Use [`dataCollection.hostName`](#dataCollection) instead. This option will be removed in the next major version (v12).
+
+Set this option to `false` to stop the SDK from sending the hostname of the machine as the [`serverName`](#serverName). This is useful in CLI apps, where the hostname might be considered personal data. If you set both options, `dataCollection.hostName` takes precedence.
+
+In SDK version `11.30.0` and above, a `serverName` that you set is still sent. In earlier versions, it is also dropped.
 
 </SdkOption>
+
+</PlatformSection>
 
 <SdkOption name="clientReportFlushInterval" type='number' defaultValue='60000' categorySupported={['server', 'serverless']}>
 
