@@ -28,7 +28,7 @@ Regardless of these options, you can always scrub any data before it's sent to S
 
 ## HTTP Headers
 
-By default, the Sentry SDK sends HTTP request headers to Sentry but filters out any headers that contain sensitive data. (See the [list of headers](https://github.com/getsentry/sentry-python/blob/master/sentry_sdk/integrations/_wsgi_common.py#L28-L35) that are filtered). The Python SDK doesn't capture response headers.
+By default, the Sentry SDK sends HTTP request headers to Sentry but filters out any headers that contain sensitive data. (See the [list of headers](https://github.com/getsentry/sentry-python/blob/2.78.0/sentry_sdk/integrations/_wsgi_common.py#L26-L42) that are filtered). The Python SDK doesn't capture response headers.
 
 When using `data_collection`, request headers are collected with sensitive values scrubbed. Use `http_headers` to control this:
 
@@ -52,7 +52,7 @@ Values whose keys match Sentry's built-in sensitive denylist (such as `auth`, `t
 
 If you use `send_default_pii` instead, set it to `True` in the `sentry_sdk.init()` call to send all HTTP headers.
 
-Additionally a [data scrubber](/platforms/python/data-management/sensitive-data/) removes sensitive data from headers (and a lot of other fields) right before sending data to Sentry.
+Additionally, unless you use `data_collection`, a [data scrubber](/platforms/python/data-management/sensitive-data/) removes sensitive data from headers (and a lot of other fields) right before sending data to Sentry.
 
 ## Cookies
 
@@ -73,7 +73,7 @@ sentry_sdk.init(
 
 If you use `send_default_pii` instead, set it to `True` in the `sentry_sdk.init()` call to send cookies.
 
-Additionally a [data scrubber](/platforms/python/data-management/sensitive-data/) removes sensitive data from cookies (and a lot of other fields) right before sending data to Sentry.
+Additionally, unless you use `data_collection`, a [data scrubber](/platforms/python/data-management/sensitive-data/) removes sensitive data from cookies (and a lot of other fields) right before sending data to Sentry.
 
 ## Information About Logged-in User
 
@@ -163,7 +163,7 @@ The request body of incoming HTTP requests can be sent to Sentry. Whether it's s
 
 If you want to prevent bodies from being sent to Sentry altogether, set `max_request_body_size` to `"never"`.
 
-When using `data_collection`, incoming and outgoing request bodies, as well as outgoing response bodies, are collected by default. To disable body collection, set `http_bodies` to an empty list, or provide only the body types you want:
+When using `data_collection`, incoming request bodies and outgoing response bodies are collected by default. To disable body collection, set `http_bodies` to an empty list, or provide only the body types you want:
 
 ```python
 import sentry_sdk
@@ -177,7 +177,7 @@ sentry_sdk.init(
 )
 ```
 
-The valid body types are `"incoming_request"`, `"outgoing_request"`, and `"outgoing_response"`. Currently, only the <PlatformLink to="/integrations/ariadne/">Ariadne</PlatformLink> and <PlatformLink to="/integrations/strawberry/">Strawberry</PlatformLink> integrations use `"outgoing_response"`, to attach the GraphQL response to error events. The Python SDK doesn't capture incoming response bodies.
+The valid body types are `"incoming_request"`, `"outgoing_request"`, and `"outgoing_response"`. Currently, only the <PlatformLink to="/integrations/ariadne/">Ariadne</PlatformLink> and <PlatformLink to="/integrations/strawberry/">Strawberry</PlatformLink> integrations use `"outgoing_response"`, to attach the GraphQL response to error events. No integration uses `"outgoing_request"` yet. The Python SDK doesn't capture incoming response bodies.
 
 `max_request_body_size` still applies on top of `http_bodies`.
 
@@ -206,7 +206,7 @@ When unhandled errors and exceptions are sent to Sentry, the names and values of
 
 You can stop sending local variables to Sentry by setting `include_local_variables=False` in the `sentry_sdk.init()` call.
 
-When using `data_collection`, `stack_frame_variables` controls this and defaults to `True`.
+When using `data_collection`, `stack_frame_variables` controls this and defaults to `True`. The data scrubber doesn't run then, so local variable values aren't scrubbed. Use `{"mode": "denylist"}` to filter variables with sensitive names.
 
 To opt out explicitly, set `stack_frame_variables` to `False`:
 
@@ -342,7 +342,8 @@ sentry_sdk.init(
         "graphql": {"document": False, "variables": False},
         "database_query_data": False,
         "queues": False,
-        "http_bodies": [],
+        "http_bodies": ["incoming_request"],
+        "stack_frame_variables": {"mode": "denylist"},
         "cookies": {
             "mode": "denylist",
             "terms": ["forwarded", "-ip", "remote-", "via", "-user"],
