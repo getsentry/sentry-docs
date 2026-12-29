@@ -84,6 +84,8 @@ export const sanitizeNext = (next: string): SanitizedNext => {
 const ALTERNATIVE_PATHS: Record<string, string> = {
   // JavaScript has this page under "Enriching Events"
   '/usage/sdk-fingerprinting/': '/enriching-events/fingerprinting/',
+  // JavaScript and Python have this page at the top level
+  '/configuration/sampling/': '/sampling/',
 };
 
 /**

@@ -160,8 +160,6 @@ This bidirectional linking helps you understand not just *how long* something to
 
 To turn off tracing, remove `tracesSampleRate` and `tracesSampler` from your SDK config.
 
-Setting `tracesSampleRate` to `0` doesn't fully turn off tracing. The SDK stops starting new traces, but still continues sampled traces from other services and sends their spans.
-
 <PlatformSection
   supported={[
     "javascript.nextjs",
@@ -178,6 +176,18 @@ Setting `tracesSampleRate` to `0` doesn't fully turn off tracing. The SDK stops 
   <PlatformLink to="/configuration/tree-shaking/">Tree Shaking</PlatformLink>{" "}
   for more information.
 </PlatformSection>
+
+### Disable Trace Continuation
+
+Removing these options stops the SDK from sending spans for any trace. Setting `tracesSampleRate` to `0` doesn't: it stops the SDK from starting new traces, but not from continuing a trace that was already sampled upstream, for example by the client calling your server. To send no spans while keeping tracing configured, set a sampler that always returns `0`:
+
+```javascript
+Sentry.init({
+  // ...
+  // Don't capture spans for any traces, even those already sampled upstream.
+  tracesSampler: () => 0,
+});
+```
 
 ## Related Features
 

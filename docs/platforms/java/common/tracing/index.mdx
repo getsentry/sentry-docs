@@ -83,7 +83,53 @@ To turn off tracing, remove `setTracesSampleRate` and `setTracesSampler` from yo
 
 </PlatformSection>
 
-Setting the sample rate to `0` doesn't fully turn off tracing. The SDK stops starting new traces, but still continues sampled traces from other services and sends their spans.
+### Disable Trace Continuation
+
+Removing these options stops this service from sending spans for any trace. Setting the sample rate to `0` doesn't: it stops this service from starting new traces, but not from continuing a trace that was sampled by the client calling it. To send no spans while keeping tracing configured, set a sampler that always returns `0`:
+
+<PlatformSection supported={["java.spring", "java.spring-boot"]} notSupported={["java"]}>
+
+```java
+import io.sentry.SamplingContext;
+import io.sentry.SentryOptions.TracesSamplerCallback;
+import org.springframework.stereotype.Component;
+
+@Component
+class CustomTracesSamplerCallback implements TracesSamplerCallback {
+  @Override
+  public Double sample(SamplingContext context) {
+    // Don't capture spans for any traces, even those sampled by the client calling this service.
+    return 0.0;
+  }
+}
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["java"]} notSupported={["java.spring", "java.spring-boot"]}>
+
+```java
+import io.sentry.Sentry;
+
+Sentry.init(options -> {
+  // ...
+  // Don't capture spans for any traces, even those sampled by the client calling this service.
+  options.setTracesSampler(context -> 0.0);
+});
+```
+
+```kotlin {tabTitle:Kotlin}
+import io.sentry.Sentry
+import io.sentry.SentryOptions.TracesSamplerCallback
+
+Sentry.init { options ->
+  // ...
+  // Don't capture spans for any traces, even those sampled by the client calling this service.
+  options.tracesSampler = TracesSamplerCallback { 0.0 }
+}
+```
+
+</PlatformSection>
 
 ## Next Steps
 

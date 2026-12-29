@@ -49,7 +49,17 @@ If you're building with agents or LLMs, the same trace can include the agent run
 
 To turn off tracing, remove `config.traces_sample_rate` and `config.traces_sampler` from your `Sentry.init` block, or set both to `nil`.
 
-Setting `traces_sample_rate` to `0` doesn't fully turn off tracing. The SDK stops starting new traces, but still continues sampled traces from other services and sends their spans.
+### Disable Trace Continuation
+
+Removing these options stops this service from sending spans for any trace. Setting `traces_sample_rate` to `0` doesn't: it stops this service from starting new traces, but not from continuing a trace that was sampled by the client calling it. To send no spans while keeping tracing configured, set a sampler that always returns `0`:
+
+```ruby
+Sentry.init do |config|
+  # ...
+  # Don't capture spans for any traces, even those sampled by the client calling this service.
+  config.traces_sampler = lambda { |sampling_context| 0.0 }
+end
+```
 
 ## Next Steps
 

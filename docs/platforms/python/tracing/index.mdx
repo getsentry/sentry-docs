@@ -50,11 +50,14 @@ If you're building with agents or LLMs, the same trace can include the agent run
 
 To turn off tracing, remove `traces_sample_rate` and `traces_sampler` from your `sentry_sdk.init()` call, or set both to `None`.
 
-The SDK stops starting new traces, but it can still continue sampled traces from other services, such as a frontend that uses Sentry, and send their spans. To stop sending those too, set a sampler that always returns `0`:
+### Disable Trace Continuation
+
+Setting `traces_sample_rate` to `0`, or removing both options in SDK 3.x, stops this service from starting new traces, but not from continuing a trace that was sampled by the client calling it. If you don't want to send spans for those traces either, set a sampler that always returns `0`:
 
 ```python
 sentry_sdk.init(
     # ...
+    # Don't capture spans for any traces, even those sampled by the client calling this service.
     traces_sampler=lambda sampling_context: 0,
 )
 ```

@@ -58,7 +58,10 @@ describe('findPlatformPage', () => {
   const fingerprinting = () => node('enriching-events', {}, [node('fingerprinting')]);
   const rootNode = node('', {}, [
     node('platforms', {}, [
-      node('python', {}, [node('usage', {}, [node('sdk-fingerprinting')])]),
+      node('python', {}, [
+        node('usage', {}, [node('sdk-fingerprinting')]),
+        node('sampling'),
+      ]),
       node('javascript', {}, [
         fingerprinting(),
         node('guides', {}, [node('node', {}, [fingerprinting()])]),
@@ -81,6 +84,7 @@ describe('findPlatformPage', () => {
     expect(find(['javascript'], '/usage/sdk-fingerprinting')).toBe(
       '/enriching-events/fingerprinting/'
     );
+    expect(find(['python'], '/configuration/sampling/')).toBe('/sampling/');
   });
 
   it('returns nothing when the platform has neither path', () => {
