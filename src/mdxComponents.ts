@@ -68,7 +68,7 @@ import {StepComponent, StepConnector} from './components/stepConnector';
 import {TableOfContents} from './components/tableOfContents';
 import {TutorialProgress} from './components/tutorialProgress';
 import {VersionRequirement} from './components/version-requirement';
-import {VimeoEmbed} from './components/video';
+import {ProductTour, VimeoEmbed} from './components/video';
 
 export function mdxComponents(
   dynamicComponents: any = {},
@@ -79,6 +79,7 @@ export function mdxComponents(
     AgentSetupCallout,
     Alert,
     Arcade,
+    ProductTour,
     AvailableSince,
     Break,
     Card,
