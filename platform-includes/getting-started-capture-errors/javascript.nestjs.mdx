@@ -1,7 +1,10 @@
-By default, Sentry only captures unhandled exceptions that aren't caught by an error filter.
-Additionally, `HttpException`s (including [derivatives](https://docs.nestjs.com/exception-filters#built-in-http-exceptions)) aren't captured by default because they mostly act as control flow vehicles.
+Sentry automatically captures unhandled errors in your HTTP, GraphQL, WebSocket, and microservice handlers. This requires SDK version `11.30.0` or later.
 
-To make sure Sentry captures all your app's errors, configure error handling based on how your application manages exceptions:
+Sentry doesn't capture:
+
+- `HttpException`, `WsException`, `RpcException`, `IntrinsicException`, and their subclasses, which apps throw on purpose
+- Errors that Nest.js answers with a 4xx status
+- Errors that your own exception filters handle, unless you report them as shown below
 
 ### Using a Custom Global Filter
 
@@ -18,27 +21,6 @@ export class YourCatchAllExceptionFilter implements ExceptionFilter {
     // your implementation here
   }
 }
-```
-
-### Not Using a Custom Global Filter
-
-If you don't have a global catch-all exception filter, add the `SentryGlobalFilter` to the providers of your main module, **before** any other exception filters:
-
-```typescript {2-3, 7-10}
-import { Module } from "@nestjs/common";
-import { APP_FILTER } from "@nestjs/core";
-import { SentryGlobalFilter } from "@sentry/nestjs/setup";
-
-@Module({
-  providers: [
-    {
-      provide: APP_FILTER,
-      useClass: SentryGlobalFilter,
-    },
-    // ..other providers
-  ],
-})
-export class AppModule {}
 ```
 
 ### Using Error Filters for Specific Exception Types
@@ -60,9 +42,33 @@ export class ExampleExceptionFilter extends BaseExceptionFilter {
 }
 ```
 
-<Expandable title="Are you using WebSockets?">
+<Expandable permalink title="Do you still need `SentryGlobalFilter`?">
 
-`SentryGlobalFilter` handles WebSocket exceptions, but NestJS doesn't apply filters registered via `APP_FILTER` to WebSocket gateways. To make sure errors thrown in a gateway are captured, add the `@UseFilters()` decorator directly to the gateway class, even if `SentryGlobalFilter` is already registered as a global provider.
+With automatic capture, you can remove `SentryGlobalFilter`. You still need it in two cases:
+
+- Your SDK version is older than `11.30.0`
+- Your app is ESM and you can't start it with `--import`
+
+Add the filter to the providers of your main module, **before** any other exception filters:
+
+```typescript {2-3, 7-10}
+import { Module } from "@nestjs/common";
+import { APP_FILTER } from "@nestjs/core";
+import { SentryGlobalFilter } from "@sentry/nestjs/setup";
+
+@Module({
+  providers: [
+    {
+      provide: APP_FILTER,
+      useClass: SentryGlobalFilter,
+    },
+    // ..other providers
+  ],
+})
+export class AppModule {}
+```
+
+Nest.js doesn't apply `APP_FILTER` filters to WebSocket gateways, so add the filter to each gateway class too:
 
 ```typescript {1, 3, 5}
 import { UseFilters } from "@nestjs/common";
@@ -76,28 +82,6 @@ export class YourGateway {
 }
 ```
 
-</Expandable>
-
-<Expandable title="Are you using Microservices?">
-
-If you're using `@nestjs/microservices` make sure to handle errors in RPC contexts correctly by providing your own `RpcExceptionFilter` (see [Nest.js Microservices documentation](https://docs.nestjs.com/microservices/exception-filters)).
-`SentryGlobalFilter` in a [hybrid application](https://docs.nestjs.com/faq/hybrid-application) doesn't extend `BaseRpcExceptionFilter` since this depends on `@nestjs/microservices`.
-
-Use `Sentry.captureException(exception)` in your custom filter in case you want to send these errors to Sentry, as shown in the example on the right.
-
-```typescript
-import { Catch, RpcExceptionFilter, ArgumentsHost } from "@nestjs/common";
-import { Observable, throwError } from "rxjs";
-import { RpcException } from "@nestjs/microservices";
-import * as Sentry from "@sentry/nestjs";
-
-@Catch(RpcException)
-export class ExceptionFilter implements RpcExceptionFilter<RpcException> {
-  catch(exception: RpcException, host: ArgumentsHost): Observable<any> {
-    Sentry.captureException(exception); // optional
-    return throwError(() => exception.getError());
-  }
-}
-```
+For microservices, call `Sentry.captureException()` in your own [RPC exception filter](https://docs.nestjs.com/microservices/exception-filters).
 
 </Expandable>
