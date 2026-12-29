@@ -29,7 +29,7 @@ You need:
 
 - A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
 - A Void app (`void` version `1.18.0` or above) with the `cloudflare` target, which is Void's default
-- `@sentry/cloudflare` version `11.29.0` or above
+- `@sentry/cloudflare` version `11.30.0` or above
 
 <StepConnector selector="h2" showNumbers={true}>
 
@@ -89,7 +89,7 @@ Add `sentryCloudflareVitePlugin` to your `vite.config.ts`, after `voidPlugin`:
 
 At build time, the plugin instruments:
 
-- The Worker entry that Void generates, including your routes and the files in `middleware/`
+- The Worker entry that Void generates, including your routes, the files in `middleware/`, and the `_middleware.ts` files in `routes/`
 - Durable Objects in `durable-objects/` and WebSocket routes (`*.ws.ts`)
 - Workflows in `workflows/`
 - Named Worker exports in `worker.exports.ts`
@@ -128,20 +128,19 @@ This setup always needs `wrangler`. Without it, the plugin prints a warning and 
 
 ### Turn On Node.js Compatibility
 
-The SDK needs [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/). Without it, your Worker doesn't start. Add the `nodejs_compat` flag to your `void.config.ts`:
+The SDK needs [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/). Without it, your Worker doesn't start. With a `compatibility_date` of `2026-08-04` or later, Cloudflare turns it on by default. Set the date to today's date in your `void.config.ts`:
 
 ```typescript {filename:void.config.ts} {diff}
  import { defineConfig } from "void/config";
 
  export default defineConfig({
    worker: {
-     compatibility_date: "2026-02-24",
-+    compatibility_flags: ["nodejs_compat"],
++    compatibility_date: "{{@inject new Date().toISOString().slice(0, 10) }}",
    },
  });
 ```
 
-With a `compatibility_date` of `2026-08-04` or later, Cloudflare turns on Node.js compatibility by default, and you don't need the flag.
+If you need an older date, also add `compatibility_flags: ["nodejs_compat"]`.
 
 ### Add Readable Stack Traces With Source Maps
 
