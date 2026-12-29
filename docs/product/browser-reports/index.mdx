@@ -57,12 +57,26 @@ Add the header for each report type you want next to the endpoint header. All re
 ### CSP
 
 ```http {tabTitle: Enforce}
-Content-Security-Policy: script-src 'self' *.sentry-cdn.com sentry.io *.sentry.io; worker-src 'self' blob:; report-to sentry
+Content-Security-Policy: script-src 'self'
+        https://___JS_SDK_LOADER_HOST___/___PUBLIC_KEY___.min.js
+        https://browser.sentry-cdn.com
+        https://___ORG_INGEST_DOMAIN___
+        https://sentry.io;
+    worker-src 'self' blob:;
+    report-to sentry
 ```
 
 ```http {tabTitle: Report Only}
-Content-Security-Policy-Report-Only: script-src 'self' *.sentry-cdn.com sentry.io *.sentry.io; worker-src 'self' blob:; report-to sentry
+Content-Security-Policy-Report-Only: script-src 'self'
+        https://___JS_SDK_LOADER_HOST___/___PUBLIC_KEY___.min.js
+        https://browser.sentry-cdn.com
+        https://___ORG_INGEST_DOMAIN___
+        https://sentry.io;
+    worker-src 'self' blob:;
+    report-to sentry
 ```
+
+This is only an example; adapt it to your needs.
 
 When enforced, this example policy blocks inline scripts, so do not put Sentry code directly in your HTML. Instead, to initialize the SDK for example, call `Sentry.init` in a script file or use the [Loader Script](/platforms/javascript/install/loader/).
 
@@ -113,15 +127,21 @@ Open [Explore > Logs](https://sentry.io/orgredirect/organizations/:orgslug/explo
 The legacy security endpoint only supports CSP reports. You can find it at **[Project Settings > SDK Setup > Security Headers](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/security-headers/)**. CSP reports sent to this endpoint are converted into errors instead of logs and count toward your errors quota, not your logs quota. Example:
 
 ```http
-Content-Security-Policy: script-src 'self' *.sentry-cdn.com sentry.io *.sentry.io; worker-src 'self' blob:;
+Content-Security-Policy: script-src 'self'
+        https://___JS_SDK_LOADER_HOST___/___PUBLIC_KEY___.min.js
+        https://browser.sentry-cdn.com
+        https://___ORG_INGEST_DOMAIN___
+        https://sentry.io;
+    worker-src 'self' blob:;
     report-uri https://___ORG_INGEST_DOMAIN___/api/___PROJECT_ID___/security/?sentry_key=___PUBLIC_KEY___;
     report-to csp-endpoint
 
-Report-To: {"group":"csp-endpoint","max_age":10886400,"endpoints":[{"url":"https://___ORG_INGEST_DOMAIN___/api/___PROJECT_ID___/security/?sentry_key=___PUBLIC_KEY___"}],"include_subdomains":true}
 Reporting-Endpoints: csp-endpoint="https://___ORG_INGEST_DOMAIN___/api/___PROJECT_ID___/security/?sentry_key=___PUBLIC_KEY___"
 ```
 
-The `report-uri` directive is deprecated, but older browsers need it, so the example sets both. The legacy security endpoint accepts the `sentry_environment` and `sentry_release` query parameters.
+This is only an example; adapt it to your needs.
+
+The `report-uri` directive is deprecated in favor of `report-to`, but older browsers need it, so the example sets both. The legacy security endpoint also accepts the `sentry_environment` and `sentry_release` query parameters.
 
 ## Learn More
 
