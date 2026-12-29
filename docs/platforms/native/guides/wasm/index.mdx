@@ -97,7 +97,7 @@ For each `.wasm` file with a `build_id`, the CLI also uploads the `<name>.wasm.m
 
 Uploaded source maps are listed under **Settings > Debug Files** and in the **WebAssembly Source Maps** section of **Settings > Source Maps**.
 
-If your build already runs `sentry sourcemap inject` and `sentry sourcemap upload` for your JavaScript, those commands handle WebAssembly modules the same way, and add a `build_id` if one is missing.
+If your build already runs `sentry sourcemap inject` and `sentry sourcemap upload` for your JavaScript, those commands handle WebAssembly modules the same way. Both add a `build_id` to a module that has none, so run them in this order: build, `sentry sourcemap inject`, `sentry sourcemap upload`, then deploy. The module you deploy must carry the same `build_id` as the one you uploaded. With `--no-rewrite`, `sentry sourcemap upload` doesn't add a `build_id`, and reports a module without one instead of uploading it.
 
 #### Source Map Limitations
 
@@ -107,6 +107,7 @@ If your build already runs `sentry sourcemap inject` and `sentry sourcemap uploa
 - **Only version 3 source maps** are supported. Index maps (with `sections`) are rejected on upload.
 - **DWARF takes precedence**: if the module also contains DWARF, Sentry uses it and ignores the source map.
 - **Maps inside `.zip` archives** aren't picked up. The map must be a file next to its module.
+- **Safari** doesn't report byte offsets for WebAssembly frames, so frames from Safari stay unresolved.
 
 ### Report Crashes From the Browser
 
