@@ -63,9 +63,58 @@ For background on provider/category filtering, see [Logging in C# and .NET](http
 
 </PlatformSection>
 
-<PlatformSection supported={["dotnet.nlog", "dotnet.log4net"]}>
+<PlatformSection supported={["dotnet.serilog", "dotnet.nlog", "dotnet.log4net"]}>
 
 #### MinimumLogLevel
+
+</PlatformSection>
+
+<PlatformSection supported={["dotnet.serilog"]}>
+
+<AvailableSince version="7.2.0" />
+
+The Serilog sink sends every log event it receives as a log. To send only higher levels as logs, set `MinimumLogLevel` on the sink:
+
+```csharp {tabTitle:Code}
+Log.Logger = new LoggerConfiguration()
+    // Sends Warning and higher as logs
+    .WriteTo.Sentry(options => options.MinimumLogLevel = LogEventLevel.Warning)
+    .CreateLogger();
+```
+
+```json {tabTitle:Configuration} {filename:appsettings.json}
+{
+  "Serilog": {
+    "Using": [ "Sentry.Serilog" ],
+    "WriteTo": [
+      {
+        "Name": "Sentry",
+        "Args": {
+          "minimumLogLevel": "Warning"
+        }
+      }
+    ]
+  }
+}
+```
+
+To send no logs from Serilog, turn the level off. In code, how you do that depends on your Serilog version:
+
+```csharp {tabTitle:Serilog 3.0 and later}
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Sentry(options => options.MinimumLogLevel = LevelAlias.Off)
+    .CreateLogger();
+```
+
+```csharp {tabTitle:Serilog 2.x}
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Sentry(minimumLogLevel: "Off")
+    .CreateLogger();
+```
+
+In configuration, set `"minimumLogLevel": "Off"` with any Serilog version.
+
+`MinimumEventLevel` and `MinimumBreadcrumbLevel` still decide which log events become events and breadcrumbs.
 
 </PlatformSection>
 
