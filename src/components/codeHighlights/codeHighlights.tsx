@@ -116,12 +116,20 @@ export function HighlightBlock({
   return (
     <HighlightBlockContainer className="highlight-block">
       <CodeLinesContainer ref={codeRef}>{children}</CodeLinesContainer>
-      <ClipBoardContainer onClick={copyCodeOnClick}>
-        {showCopyButton && !copied && (
-          <Clipboard size={16} opacity={0.2} stroke={'white'} />
-        )}
-        {showCopyButton && copied && <Check size={16} stroke={'green'} />}
-      </ClipBoardContainer>
+      {/* Hold the column until hydration so the code doesn't shift when the button appears */}
+      {!showCopyButton && <ClipBoardContainer as="div" aria-hidden="true" />}
+      {showCopyButton && (
+        <ClipBoardContainer
+          type="button"
+          onClick={copyCodeOnClick}
+          aria-label={copied ? 'Copied' : 'Copy highlighted code'}
+        >
+          {!copied && (
+            <Clipboard size={16} opacity={0.2} stroke={'white'} aria-hidden="true" />
+          )}
+          {copied && <Check size={16} stroke={'green'} aria-hidden="true" />}
+        </ClipBoardContainer>
+      )}
     </HighlightBlockContainer>
   );
 }
@@ -146,7 +154,8 @@ const HighlightBlockContainer = styled('div')`
 
   padding: 2px 0;
 
-  :hover svg {
+  :hover svg,
+  :focus-within svg {
     opacity: 1;
   }
   svg {
@@ -159,10 +168,14 @@ const CodeLinesContainer = styled('div')`
   width: calc(100% - 48px);
 `;
 
-const ClipBoardContainer = styled('div')`
+const ClipBoardContainer = styled('button')`
   width: 48px;
   display: flex;
   justify-content: center;
   align-items: center;
   cursor: pointer;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
 `;

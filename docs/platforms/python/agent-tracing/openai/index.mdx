@@ -36,19 +36,28 @@ If you have the `openai` package in your dependencies, the OpenAI integration wi
 
 An additional dependency, `tiktoken`, is required if you want to calculate token usage for streaming chat responses.
 
-<PlatformContent includePath="getting-started-config" />
+Agent tracing only needs tracing enabled. Add `traces_sample_rate` to your existing `sentry_sdk.init()` call:
+
+```python
+import sentry_sdk
+
+sentry_sdk.init(
+    dsn="___PUBLIC_DSN___",
+    # Set traces_sample_rate to 1.0 to capture 100%
+    # of service spans for tracing.
+    traces_sample_rate=1.0,
+)
+```
 
 ## Verify
 
-Verify that the integration works by making a chat request to OpenAI.
+Run your app the way it normally starts and trigger a code path that calls OpenAI, such as a request to an endpoint that makes a chat or Responses API call. The call needs to run inside a transaction or span, which the web framework integrations create for each request. For code that runs outside a request, such as a script or a background job, start a span yourself:
 
 ```python
 import sentry_sdk
 from openai import OpenAI
 
-sentry_sdk.init(...)  # same as above
-
-client = OpenAI(api_key="(your OpenAI key)")
+client = OpenAI()
 
 def my_llm_stuff():
     # In SDK 2.x, use sentry_sdk.start_transaction(name=..., op="ai-inference") instead
@@ -56,18 +65,16 @@ def my_llm_stuff():
         name="The result of the AI inference",
         attributes={"sentry.op": "ai-inference"},
     ):
-      print(
-          client.chat.completions.create(
-              model="gpt-3.5", messages=[{"role": "system", "content": "say hello"}]
-          )
-          .choices[0]
-          .message.content
-      )
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{"role": "user", "content": "say hello"}],
+        )
+        print(response.choices[0].message.content)
 ```
 
-After running this script, the resulting data should show up in the `"AI Spans"` tab on the `"Explore" > "Traces"` page on Sentry.io.
+The resulting `gen_ai` spans show up in the `"AI Spans"` tab on the `"Explore" > "Traces"` page on Sentry.io.
 
-If you manually created an <PlatformLink to="/agent-tracing/manual-instrumentation/#invoke-agent-span">Invoke Agent Span</PlatformLink> (not done in the example above) the data will also show up in the [Agents Dashboard](/product/agents/dashboards/).
+Plain chat and Responses API calls produce LLM call spans only. The [Agents Dashboard](/product/agents/dashboards/) lists agent runs, which come from an `invoke_agent` span. If your code runs an agent loop (several model calls and tool calls for one task) without an agent framework that Sentry instruments, wrap the loop in an <PlatformLink to="/agent-tracing/manual-instrumentation/#invoke-agent-span">Invoke Agent Span</PlatformLink>.
 
 It may take a couple of moments for the data to appear in [sentry.io](https://sentry.io).
 

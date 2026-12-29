@@ -25,6 +25,7 @@ import {GitHubDomainChecker} from './components/githubDomainChecker';
 import {GradleFeatureConfig} from './components/gradleFeatureConfig';
 import {GradleUploadInstructions} from './components/gradleUploadInstructions';
 import {GuideGrid} from './components/guideGrid';
+import {IncludedReplays} from './components/includedReplays';
 import {IntegrationGrid} from './components/integrationGrid';
 import {IntegrationListItem} from './components/integrationLink';
 import {JsBundleList} from './components/jsBundleList';
@@ -103,6 +104,7 @@ export function mdxComponents(
     FeatureBadge,
     FrameworkSelector,
     GuideGrid,
+    IncludedReplays,
     IntegrationGrid,
     IntegrationListItem,
     JsBundleList,

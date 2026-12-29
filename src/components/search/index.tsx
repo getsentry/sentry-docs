@@ -94,6 +94,8 @@ if (insightsEnabled) {
 
 type Props = {
   autoFocus?: boolean;
+  /** Name of the search landmark. It must be unique among the searches on a page. */
+  landmarkLabel?: string;
   /** Called before the Kapa modal opens, so a parent overlay can close itself first. */
   onAskAi?: () => void;
   path?: string;
@@ -118,6 +120,7 @@ const SDK_AGNOSTIC_PATH_PREFIXES = [
 export function Search({
   path,
   autoFocus,
+  landmarkLabel = 'Docs',
   onAskAi,
   searchPlatforms = [],
   useStoredSearchPlatforms = true,
@@ -406,7 +409,7 @@ export function Search({
   );
 
   return (
-    <div className={styles.search} ref={ref}>
+    <div className={styles.search} ref={ref} role="search" aria-label={landmarkLabel}>
       <div className={styles['search-bar']}>
         <div className={styles['input-wrapper']}>
           <input
