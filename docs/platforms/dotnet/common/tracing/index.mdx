@@ -49,7 +49,7 @@ Learn more about tracing <PlatformLink to="/configuration/options/#tracing-optio
 
 Sentry's ASP.NET Core integration includes middleware to automatically capture each incoming HTTP request and turn it into a transaction.
 
-Ordinarily this middleware gets added automatically immediately after ASP.NET Core's `EndpointRoutingMiddleware`. However, if you using `WebApplicationBuilder` and calling `UseRouting` explicitly then you will need to manually add the Sentry tracing middleware by calling `UseSentryTracing` immediately after `UseRouting`.
+Ordinarily this middleware gets added automatically immediately after ASP.NET Core's `EndpointRoutingMiddleware`. However, if you're using `WebApplicationBuilder` and calling `UseRouting` explicitly, set `AutoRegisterTracing` to `false` and call `UseSentryTracing` immediately after `UseRouting`. Each request then sends one transaction that includes the middleware you add after `UseSentryTracing`.
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
@@ -57,6 +57,7 @@ builder.UseSentry(o =>
 {
     o.Dsn = "___PUBLIC_DSN___";
     o.TracesSampleRate = 1.0;
+    o.AutoRegisterTracing = false;
     // Add any other configuration options
 });
 var app = builder.Build();
@@ -70,7 +71,17 @@ app.Run();
 
 ## Verify
 
+<PlatformSection supported={["dotnet.aspnetcore"]}>
+
+Test out tracing by sending a request to one of your app's routes. Sentry records the request as a transaction. To add your own spans to it, see <PlatformLink to="/tracing/instrumentation/custom-instrumentation/">Custom Instrumentation</PlatformLink>.
+
+</PlatformSection>
+
+<PlatformSection notSupported={["dotnet.aspnetcore"]}>
+
 Test out tracing by starting and finishing a transaction, which you _must_ do so transactions can be sent to Sentry. Learn how in our <PlatformLink to="/tracing/instrumentation/custom-instrumentation/">Custom Instrumentation</PlatformLink> content.
+
+</PlatformSection>
 
 While you're testing, set <PlatformIdentifier name="traces-sample-rate" /> to `1.0`, as that ensures that every transaction will be sent to Sentry. Once testing is complete, you may want to set a lower <PlatformIdentifier name="traces-sample-rate" /> value, or switch to using <PlatformIdentifier name="traces-sampler" /> to selectively sample and filter your transactions, based on contextual data.
 

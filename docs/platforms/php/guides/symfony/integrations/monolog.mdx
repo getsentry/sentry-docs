@@ -11,7 +11,7 @@ To send Monolog records as Sentry Logs, configure the Monolog handler for logs:
 
 ```yaml {filename:config/packages/monolog.yaml}
 services:
-  Sentry\SentryBundle\Monolog\LogsHandler:
+  Sentry\Monolog\LogsHandler:
     arguments:
       - !php/const Monolog\Logger::WARNING
 
@@ -19,7 +19,7 @@ monolog:
   handlers:
     sentry_logs:
       type: service
-      id: Sentry\SentryBundle\Monolog\LogsHandler
+      id: Sentry\Monolog\LogsHandler
 ```
 
 You can control which log levels are sent to Sentry Logs by configuring the handler's minimum level in your services configuration.
@@ -29,7 +29,14 @@ You can control which log levels are sent to Sentry Logs by configuring the hand
 When using [Monolog](https://github.com/Seldaek/monolog) you can configure a [breadcrumb](../../enriching-events/breadcrumbs/) handler to capture Monolog messages as breadcrumbs.
 The breadcrumb handler does not send anything to Sentry directly. It records breadcrumbs that are attached to a later event or exception.
 
-```yaml {filename:config/services.yaml}
+```yaml {tabTitle:sentry-symfony 6.x} {filename:config/services.yaml}
+services:
+  Sentry\Monolog\BreadcrumbHandler:
+    arguments:
+      $level: !php/const Monolog\Logger::INFO
+```
+
+```yaml {tabTitle:sentry-symfony 5.x} {filename:config/services.yaml}
 services:
   Sentry\Monolog\BreadcrumbHandler:
     arguments:
@@ -45,3 +52,20 @@ monolog:
       name: sentry_breadcrumbs
       id: Sentry\Monolog\BreadcrumbHandler
 ```
+
+## Skip Issue Reporting for a Log Record
+
+<Alert level="info">Requires `sentry/sentry` version 4.40.0 or later.</Alert>
+
+If you use `Sentry\Monolog\LogToSentryIssueHandler` or `Sentry\Monolog\ExceptionToSentryIssueHandler` to create Sentry issues from Monolog records, you can skip individual records. Set `sentry_ignore` to `true` in the record's context:
+
+```php
+$logger->warning('Invalid CSV row', [
+    'row' => 42,
+    'sentry_ignore' => true,
+]);
+```
+
+The record doesn't create an issue, but the breadcrumb handler still records it. The logs handler still sends it as a log, unless its context contains an exception.
+
+This only affects records you log yourself. The bundle still reports unhandled exceptions.

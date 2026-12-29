@@ -53,6 +53,7 @@ export default function NotFound() {
           <p className="pb-4">Let's give it another shot:</p>
           <Search
             autoFocus
+            landmarkLabel="Missing page"
             path={pathname}
             searchPlatforms={[]}
             showChatBot={false}

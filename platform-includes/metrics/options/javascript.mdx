@@ -24,7 +24,14 @@ Sentry.init({
 
 ### Disable Metrics
 
-Metrics are only captured when you call `Sentry.metrics.*`, so there is no option to turn them on or off. To stop sending metrics without removing those calls, return `null` from `beforeSendMetric`.
+Metrics are only captured when you call `Sentry.metrics.*`, so there is no option to turn them on or off. To stop sending metrics without removing those calls, return `null` from `beforeSendMetric`:
+
+```javascript
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  beforeSendMetric: () => null,
+});
+```
 
 <Alert>
   On SDK versions below `11.0.0`, set `enableMetrics: false` in your
@@ -36,12 +43,8 @@ Metrics are only captured when you call `Sentry.metrics.*`, so there is no optio
 Metrics are buffered and sent periodically. Use this snippet to flush immediately:
 
 ```javascript
-// Drop all metrics
-Sentry.init({
-  dsn: "___PUBLIC_DSN___",
-  beforeSendMetric: () => null,
-});
+Sentry.metrics.count("job_completed", 1);
 
-// Flush all pending metrics
+// Send buffered metrics now, for example before your process exits
 await Sentry.flush();
 ```
