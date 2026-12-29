@@ -12,6 +12,8 @@ supported:
 
 With [tracing](/concepts/key-terms/tracing/), Sentry follows requests and background jobs across services so you can see where they fail or slow down. Spans record each service and the operations inside it. Learn more in [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/).
 
+<Include name="tracing-may-be-on.mdx" />
+
 <Alert>
 
 If you’re adopting Tracing in a high-throughput environment, we recommend testing prior to deployment to ensure that your service’s performance characteristics maintain expectations.
@@ -60,6 +62,28 @@ Test out tracing by starting and finishing a transaction, which you _must_ do so
 </PlatformSection>
 
 While you're testing, set <PlatformIdentifier name="traces-sample-rate" /> to `1.0`, as that ensures that every transaction will be sent to Sentry. Once testing is complete, you may want to set a lower <PlatformIdentifier name="traces-sample-rate" /> value, or switch to using <PlatformIdentifier name="traces-sampler" /> to selectively sample and filter your transactions, based on contextual data.
+
+## Disabling Tracing
+
+<PlatformSection supported={["java.spring-boot"]} notSupported={["java", "java.spring"]}>
+
+To turn off tracing, remove `sentry.traces-sample-rate` from your `application.properties` or `application.yml` file. If you added a `TracesSamplerCallback` bean, remove it too.
+
+</PlatformSection>
+
+<PlatformSection supported={["java.spring"]} notSupported={["java", "java.spring-boot"]}>
+
+To turn off tracing, remove `traces-sample-rate` from your `sentry.properties` file. If you added a `TracesSamplerCallback` bean, remove it too.
+
+</PlatformSection>
+
+<PlatformSection supported={["java"]} notSupported={["java.spring", "java.spring-boot"]}>
+
+To turn off tracing, remove `setTracesSampleRate` and `setTracesSampler` from your `Sentry.init()` call. If you set `traces-sample-rate` in `sentry.properties`, remove it too.
+
+</PlatformSection>
+
+Setting the sample rate to `0` doesn't fully turn off tracing. The SDK stops starting new traces, but still continues sampled traces from other services and sends their spans.
 
 ## Next Steps
 

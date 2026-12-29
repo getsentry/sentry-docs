@@ -8,6 +8,8 @@ sidebar_section: features
 
 With [tracing](/concepts/key-terms/tracing/), Sentry follows requests and background jobs across services so you can see where they fail or slow down. Spans record each service and the operations inside it. Learn more in [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/).
 
+<Include name="tracing-may-be-on.mdx" />
+
 <Alert>
 
 If you’re adopting Tracing in a high-throughput environment, we recommend testing prior to deployment to ensure that your service’s performance characteristics maintain expectations.
@@ -53,6 +55,34 @@ After you set up Relay, you should see a dramatic improvement to the impact on y
 If you're building with agents or LLMs in Laravel, you can extend your tracing setup to capture agent workflows, model calls, tool executions, and token usage. With tracing already enabled, the Laravel SDK automatically instruments the [Laravel AI](https://laravel.com/docs/13.x/ai-sdk) package.
 
 <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to get started.
+
+</PlatformSection>
+
+## Disabling Tracing
+
+<PlatformSection supported={["php.laravel"]}>
+
+To turn off tracing, remove `SENTRY_TRACES_SAMPLE_RATE` from your `.env` file. If you set `traces_sample_rate` or `traces_sampler` directly in `config/sentry.php`, set them to `null`.
+
+If you cache your configuration, run `php artisan config:cache` again to apply the change.
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+To turn off tracing, remove `traces_sample_rate` and `traces_sampler` from `config/packages/sentry.yaml`.
+
+</PlatformSection>
+
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+To turn off tracing, remove `traces_sample_rate` and `traces_sampler` from your `\Sentry\init()` call.
+
+</PlatformSection>
+
+<PlatformSection notSupported={["php.laravel"]}>
+
+Setting `traces_sample_rate` to `0` doesn't fully turn off tracing. The SDK stops starting new traces, but still continues sampled traces from other services and sends their spans.
 
 </PlatformSection>
 
