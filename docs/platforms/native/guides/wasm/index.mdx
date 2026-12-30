@@ -59,6 +59,8 @@ Sentry supports **Error Monitoring** for WebAssembly: it symbolicates WebAssembl
 
 ### Option 1: DWARF
 
+Split the DWARF off your module, then upload it.
+
 #### Add a Build ID and Split Debug Information
 
 Once your compiler has produced a `.wasm` file, use `wasm-split` to add a `build_id` (if missing) and split the file into a debug information file and a final stripped `.wasm` file without debug information:
@@ -75,12 +77,14 @@ Upload `file.debug.wasm` to Sentry or make it available on a symbol server, as y
 
 ### Option 2: Source Map
 
+Make sure the module you deploy has a `build_id`, then upload it with its source map.
+
 #### Add a Build ID
 
 If your module has no `build_id`, for example because your toolchain doesn't support `-Wl,--build-id`, add one before you deploy the module:
 
 ```shell
-sentry debug-file wasm split /path/to/app.wasm
+sentry debug-files wasm split /path/to/app.wasm
 ```
 
 This modifies `app.wasm` in place. The `build_id` goes after all other sections, so the offsets in the source map stay valid. Deploy this module, not the original.
@@ -93,20 +97,29 @@ Upload the folder that contains your module:
 sentry debug-files upload /path/to/build
 ```
 
-For each `.wasm` file with a `build_id`, the CLI also uploads the `<name>.wasm.map` next to it, under the same debug ID. A module without a `build_id` is skipped along with its source map, and the CLI reports that it found no debug information files. Add `--no-upload` to preview what would be uploaded.
+For each `.wasm` file, the CLI also uploads the `<name>.wasm.map` next to it, under the same debug ID. Add `--no-upload` to preview what would be uploaded.
 
-Uploaded source maps are listed under **Settings > Debug Files** and in the **WebAssembly Source Maps** section of **Settings > Source Maps**.
+**A module without a `build_id` is skipped along with its source map**, and the CLI reports that it found no debug information files.
 
-If your build already runs `sentry sourcemap inject` and `sentry sourcemap upload` for your JavaScript, those commands handle WebAssembly modules the same way. Both add a `build_id` to a module that has none, so run them in this order: build, `sentry sourcemap inject`, `sentry sourcemap upload`, then deploy. The module you deploy must carry the same `build_id` as the one you uploaded. With `--no-rewrite`, `sentry sourcemap upload` doesn't add a `build_id`, and reports a module without one instead of uploading it.
+Sentry lists uploaded source maps under **Settings > Debug Files** and in the **WebAssembly Source Maps** section of **Settings > Source Maps**.
+
+If your build already runs `sentry sourcemap inject` and `sentry sourcemap upload` for your JavaScript, those commands handle WebAssembly modules too, and add a `build_id` to a module that has none. Run them in this order, so the module you deploy carries the `build_id` you uploaded:
+
+1. Build
+2. `sentry sourcemap inject`
+3. `sentry sourcemap upload`
+4. Deploy
+
+With `--no-rewrite`, `sentry sourcemap upload` doesn't add a `build_id`. It reports a module without one instead of uploading it.
 
 #### Source Map Limitations
 
-- **Function names** come from the module's `name` section, not from the source map. A stripped module shows frames as `<unknown>`.
+- **Function names** come from the module's `name` section, so build with `--profiling-funcs` (see [Option 2: Source Map](#option-2-source-map)). A stripped module shows frames as `<unknown>`.
 - **Inline frames** aren't shown: source maps don't describe inlining.
 - **Source context** isn't shown: Sentry doesn't read `sourcesContent` from the map.
-- **Only version 3 source maps** are supported. Index maps (with `sections`) are rejected on upload.
+- **Only version 3 source maps** are supported. Sentry rejects index maps (with `sections`) on upload.
 - **DWARF takes precedence**: if the module also contains DWARF, Sentry uses it and ignores the source map.
-- **Maps inside `.zip` archives** aren't picked up. The map must be a file next to its module.
+- **Maps inside `.zip` archives**: the CLI doesn't find them. Keep the map next to its module.
 - **Safari** doesn't report byte offsets for WebAssembly frames, so frames from Safari stay unresolved.
 
 ### Report Crashes From the Browser
