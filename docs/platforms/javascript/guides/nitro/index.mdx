@@ -19,8 +19,9 @@ Nitro support is currently in **BETA**. Beta features are still in progress and 
 You need:
 
 - A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
-- A Nitro application (`3.0.260415-beta` or newer) running on Node.js
-- Node.js `20.19.0+`
+- A Nitro application (`3.0.260415-beta` or newer) running on Node.js, Bun, or Deno
+- Node.js `20.19.0+`, Bun `1.3.14+`, or Deno `2.9.0+`
+- For Bun and Deno, Sentry JavaScript SDK version `11.30.0` or newer
 
 <StepConnector selector="h2" showNumbers={true}>
 
@@ -42,10 +43,24 @@ yarn add @sentry/node
 pnpm add @sentry/node
 ```
 
+If your app runs on Bun or Deno, install the Sentry SDK for that runtime instead:
+
+```bash {tabTitle:Bun} {mdExpandTabs}
+bun add @sentry/bun
+```
+
+```bash {tabTitle:Deno}
+deno add npm:@sentry/deno
+```
+
 <Alert>
   All Node.js instrumentation from `@sentry/node` (HTTP clients, databases, and
   more) works out of the box. The Nitro setup below adds parameterized routes,
   middleware spans, and error capturing for your routes and tasks on top.
+
+  On Bun and Deno, Sentry instruments HTTP requests and the dependencies that
+  Nitro bundles into your server, such as database drivers. Integrations that
+  need Node.js, such as `localVariablesIntegration`, don't work there.
 </Alert>
 
 ## Configure
@@ -99,6 +114,78 @@ export default defineConfig({
 });
 ```
 
+On Bun or Deno, import from the SDK for your runtime and set the matching Nitro `preset`:
+
+```typescript {tabTitle:Bun (Nitro CLI)} {filename:nitro.config.ts} {mdExpandTabs}
+import { defineNitroConfig } from "nitro/config";
+import { sentryNitro } from "@sentry/bun/nitro";
+
+export default defineNitroConfig({
+  preset: "bun",
+  modules: [
+    sentryNitro({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ],
+  // your Nitro options...
+});
+```
+
+```typescript {tabTitle:Bun (Vite)} {filename:vite.config.ts}
+import { defineConfig } from "vite";
+import { nitro } from "nitro/vite";
+import { sentryVitePlugin } from "@sentry/bun/vite";
+
+export default defineConfig({
+  plugins: [
+    nitro({ preset: "bun" }),
+    sentryVitePlugin({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ],
+});
+```
+
+```typescript {tabTitle:Deno (Nitro CLI)} {filename:nitro.config.ts}
+import { defineNitroConfig } from "nitro/config";
+import { sentryNitro } from "@sentry/deno/nitro";
+
+export default defineNitroConfig({
+  preset: "deno_server",
+  modules: [
+    sentryNitro({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ],
+  // your Nitro options...
+});
+```
+
+```typescript {tabTitle:Deno (Vite)} {filename:vite.config.ts}
+import { defineConfig } from "vite";
+import { nitro } from "nitro/vite";
+import { sentryVitePlugin } from "@sentry/deno/vite";
+
+export default defineConfig({
+  plugins: [
+    nitro({ preset: "deno_server" }),
+    sentryVitePlugin({
+      org: "___ORG_SLUG___",
+      project: "___PROJECT_SLUG___",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+    }),
+  ],
+});
+```
+
+If you run the Nitro CLI with Bun, add `rolldown` to your dev dependencies. Without `rolldown` or Vite, Nitro uses its experimental `bun` builder, where Sentry can't instrument bundled dependencies.
+
 Add your auth token to your environment:
 
 <OrgAuthTokenNote />
@@ -117,7 +204,7 @@ The snippet also turns on:
 
 Don't need a feature? Remove its options from the snippet.
 
-```typescript {filename:sentry.server.config.ts}
+```typescript {tabTitle:Node.js} {filename:sentry.server.config.ts}
 import * as Sentry from "@sentry/node";
 
 Sentry.init({
@@ -129,7 +216,67 @@ Sentry.init({
 });
 ```
 
+```typescript {tabTitle:Bun} {filename:sentry.server.config.ts}
+import * as Sentry from "@sentry/bun";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of spans for tracing.
+  // We recommend reducing this value in production.
+  tracesSampleRate: 1.0,
+});
+```
+
+```typescript {tabTitle:Deno} {filename:sentry.server.config.ts}
+import * as Sentry from "@sentry/deno";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of spans for tracing.
+  // We recommend reducing this value in production.
+  tracesSampleRate: 1.0,
+});
+```
+
+The other snippets in this guide import from `@sentry/node`. On Bun or Deno, import from `@sentry/bun` or `@sentry/deno` instead.
+
 If the file is somewhere else, point Sentry to it with the `serverConfigFile` option, relative to Nitro's root directory. Pass it to `sentryNitro({ serverConfigFile })`, or to `sentryVitePlugin({ nitro: { serverConfigFile } })` with Vite.
+
+### Run Your App on Bun or Deno
+
+If your app runs on Node.js, skip this step. Otherwise, build your app and start the output with your runtime. You don't need a `--preload` flag:
+
+```bash {tabTitle:Bun} {mdExpandTabs}
+bun .output/server/index.mjs
+```
+
+```bash {tabTitle:Deno}
+deno run -A .output/server/index.mjs
+```
+
+In development, `nitro dev` and `vite dev` run your server on Node.js by default, even if you set a `preset` for another runtime. The Sentry SDKs for Bun and Deno stay off there, and you'll see a warning. They also stay off while Nitro prerenders routes on Node.js.
+
+To use Sentry in development on Bun, set `devServer.runner` to `bun-process`:
+
+```typescript {tabTitle:Nitro CLI} {filename:nitro.config.ts} {mdExpandTabs}
+export default defineNitroConfig({
+  devServer: { runner: "bun-process" },
+  // your Nitro and Sentry options...
+});
+```
+
+```typescript {tabTitle:Vite} {filename:vite.config.ts}
+export default defineConfig({
+  plugins: [
+    nitro({ preset: "bun", devServer: { runner: "bun-process" } }),
+    // sentryVitePlugin()...
+  ],
+});
+```
+
+On Deno, set it to `deno-process` and use `vite dev`. If you use `nitro dev`, keep the default runner and test Sentry with your production build.
 
 ### Source Maps
 
@@ -206,7 +353,7 @@ If you're already logging with another library, use an integration to capture th
 
 <PlatformContent includePath="getting-started-metrics" />
 
-On Node.js, <PlatformLink to="/configuration/integrations/noderuntimemetrics/">`nodeRuntimeMetricsIntegration`</PlatformLink> also collects runtime health metrics automatically.
+On Node.js, <PlatformLink to="/configuration/integrations/noderuntimemetrics/">`nodeRuntimeMetricsIntegration`</PlatformLink> also collects runtime health metrics automatically. On Bun and Deno, use [`bunRuntimeMetricsIntegration`](/platforms/javascript/guides/bun/configuration/integrations/bunruntimemetrics/) or [`denoRuntimeMetricsIntegration`](/platforms/javascript/guides/deno/configuration/integrations/denoruntimemetrics/) instead.
 
 ## Verify Your Setup
 
