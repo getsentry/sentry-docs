@@ -14,6 +14,7 @@ keywords:
   - setUser
   - user attribution
   - conversation title
+  - gen_ai.conversation.title
   - gen_ai.input.messages
 ---
 
@@ -29,7 +30,7 @@ Conversations are built on top of [Agent Tracing](/product/agents/). Before you 
 
 2. **A conversation ID on your spans.** Sentry groups spans into conversations using the `gen_ai.conversation.id` attribute. Some SDK integrations set it for you. Otherwise, you set it yourself.
 
-For list titles, also send OTEL-shaped user input on those spans. See [Conversation Titles](#conversation-titles).
+For list titles, also send OTEL-shaped user input on those spans, or set the title yourself. See [Conversation Titles](#conversation-titles).
 
 ## Conversation ID
 
@@ -92,7 +93,9 @@ Sentry generates a short title for each conversation so you can scan the list in
 
 If no title has been generated yet, the list shows the first user message text instead. If Sentry cannot find any user messages in the conversation, it shows **Untitled conversation**.
 
-### What You Need for Titles
+If your application already names its chats, you can [set the title yourself](#set-a-custom-title) instead.
+
+### What You Need for Generated Titles
 
 1. **`gen_ai.conversation.id`** on your AI spans (see [Conversation ID](#conversation-id)).
 
@@ -115,6 +118,40 @@ If no title has been generated yet, the list shows the first user message text i
 
 SDK integrations that already emit OTEL-shaped `gen_ai.*` spans typically meet these requirements once conversation IDs and input collection are enabled. For manual instrumentation, set the attributes on your agent or AI client spans — see the [span attribute reference](/platforms/javascript/guides/node/agent-tracing/manual-instrumentation/).
 
+### Set a Custom Title
+
+To show the same title in Sentry as in your application, set the `gen_ai.conversation.title` attribute on any span that also has a `gen_ai.conversation.id`. Setting both on the scope adds them to the spans that integrations create, too:
+
+```javascript
+// JavaScript / Node.js
+import * as Sentry from "@sentry/node";
+
+Sentry.setConversationId("conv_abc123");
+Sentry.setAttribute(
+  "gen_ai.conversation.title",
+  "Refund for a duplicate charge"
+);
+```
+
+```python
+# Python
+import sentry_sdk
+
+with sentry_sdk.new_scope() as scope:
+    scope.set_attribute("gen_ai.conversation.id", "conv_abc123")
+    scope.set_attribute("gen_ai.conversation.title", "Refund for a duplicate charge")
+    # Make the AI calls for this conversation here
+```
+
+Scope attributes only reach streamed spans, which are the default in version 11 of the JavaScript SDK and `3.x` of the Python SDK. In other setups, set the attribute directly on a span.
+
+- **Custom titles replace generated ones.** Once a conversation has a custom title, Sentry doesn't generate one for it.
+- **You can rename a conversation.** If spans carry different titles, Sentry uses the one from the span that started last. Set the new title on the spans you create after the rename.
+- **No message content or AI features needed.** Custom titles work without `gen_ai.input.messages`, and when **Show Generative AI Features** is turned off in your [organization settings](https://sentry.io/orgredirect/organizations/:orgslug/settings/).
+- **Titles are plain strings of up to 256 characters.** Sentry shortens longer titles, and ignores values that are empty or scrubbed to `[Filtered]`.
+
+Titles can contain user data. The SDK's AI input and output settings don't apply to attributes you set yourself, so check what you put in them.
+
 ## Conversations Tab
 
 The [Conversations tab](https://sentry.io/orgredirect/organizations/:orgslug/explore/agents/) shows the most recent conversations that match your filters.
@@ -123,7 +160,7 @@ The [Conversations tab](https://sentry.io/orgredirect/organizations/:orgslug/exp
 
 Each conversation in the list includes:
 
-- **Conversation** — the title, project, conversation ID, and user. The title comes from the first user message, uses that message text until a generated title is available, or shows **Untitled conversation** when there are no user messages.
+- **Conversation** — the title, project, conversation ID, and user. The title is the [custom title](#set-a-custom-title) if you set one. Otherwise, it comes from the first user message, uses that message text until a generated title is available, or shows **Untitled conversation** when there are no user messages.
 - **Duration** — the total time spent in model-generation spans.
 - **Messages** — the number of recorded model interactions.
 - **Errors** — the number of spans that ended with an error.
