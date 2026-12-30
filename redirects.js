@@ -1534,6 +1534,14 @@ const userDocsRedirects = [
     source: '/organization/integrations/devintern/',
     destination: '/integrations/third-party-integrations/',
   },
+  {
+    source: '/organization/integrations/kenoo/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/organization/integrations/taskdeck/',
+    destination: '/integrations/third-party-integrations/',
+  },
   // DOCS-2426: WorkOS is an SSO provider; no dedicated page exists
   {
     source: '/organization/integrations/workos/',
@@ -1863,6 +1871,14 @@ const userDocsRedirects = [
   },
   {
     source: '/integrations/devintern/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/kenoo/',
+    destination: '/integrations/third-party-integrations/',
+  },
+  {
+    source: '/integrations/taskdeck/',
     destination: '/integrations/third-party-integrations/',
   },
   {
