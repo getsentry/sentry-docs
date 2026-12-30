@@ -117,9 +117,21 @@ Sets the distribution of the application. Use distributions to tell apart build 
 
 <SdkOption name="tunnel" type='string'>
 
-Sets the URL that will be used to transport captured events. This can be used to work around ad-blockers or to have more granular control over events sent to Sentry. Adding your DSN is still required when using this option so necessary attributes can be set on the generated Sentry data. This option **requires the implementation** of a custom server endpoint. Learn more and find examples in <PlatformLink to="/configuration/tunneling/">Tunneling</PlatformLink>.
+Sets the URL that will be used to transport captured events. This can be used to work around ad-blockers or to have more granular control over events sent to Sentry. Adding your DSN is still required when using this option so necessary attributes can be set on the generated Sentry data. This option **requires the implementation** of a custom server endpoint.
 
-The endpoint must forward only the request body to Sentry and accept only your own DSNs. Learn more in <PlatformLink to="/configuration/tunneling/#setting-up-the-tunnel-manually">Setting Up the Tunnel Manually</PlatformLink>.
+The endpoint must forward only the request body to Sentry and accept only your own DSNs.
+
+<PlatformSection notSupported={["javascript.vinext"]}>
+
+Learn more and find examples in <PlatformLink to="/configuration/tunneling/#setting-up-the-tunnel-manually">Setting Up the Tunnel Manually</PlatformLink>.
+
+</PlatformSection>
+
+<PlatformSection supported={["javascript.vinext"]}>
+
+Learn more in the [Cloudflare tunneling guide](/platforms/javascript/guides/cloudflare/configuration/tunneling/).
+
+</PlatformSection>
 
 </SdkOption>
 
@@ -212,7 +224,7 @@ For more on what data Sentry collects and how to control it, see <PlatformLink t
 
 If a later SDK version adds a `dataCollection` category, the SDK collects it by default. Most apps need no change. If you'd rather decide on each category yourself, check your config with the `ExhaustiveDataCollection` type, available in SDK version `11.26.0` and above:
 
-<PlatformSection notSupported={["javascript.cloudflare", "javascript.wasm"]}>
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.vinext", "javascript.wasm"]}>
 
 ```typescript
 import type { ExhaustiveDataCollection } from "___SDK_PACKAGE___";
@@ -246,11 +258,11 @@ Sentry.init({
 
 </PlatformSection>
 
-<PlatformSection supported={["javascript.cloudflare"]}>
+<PlatformSection supported={["javascript.cloudflare", "javascript.vinext"]}>
 
-```typescript {filename:src/instrument.server.ts}
-import { defineCloudflareOptions } from "@sentry/cloudflare";
-import type { ExhaustiveDataCollection } from "@sentry/cloudflare";
+```typescript {filename:instrument.server.ts}
+import { defineCloudflareOptions } from "___CLOUDFLARE_SDK_PACKAGE___";
+import type { ExhaustiveDataCollection } from "___CLOUDFLARE_SDK_PACKAGE___";
 
 export default defineCloudflareOptions((env) => ({
   dsn: "___PUBLIC_DSN___",
@@ -338,15 +350,15 @@ This option can be used to supply a server name. When provided, the name of the 
 
 Most SDKs will attempt to auto-discover this value.
 
-<PlatformSection notSupported={["javascript.cloudflare", "javascript.deno"]}>
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.vinext", "javascript.deno"]}>
 
 If you don't set it, the SDK reads the `SENTRY_NAME` environment variable and falls back to the hostname of the machine. To stop the SDK from sending the hostname, set [`dataCollection.hostName`](#dataCollection) to `false`.
 
 </PlatformSection>
 
-<PlatformSection supported={["javascript.cloudflare"]}>
+<PlatformSection supported={["javascript.cloudflare", "javascript.vinext"]}>
 
-If you don't set it, the SDK uses the `SENTRY_NAME` variable of `env`. When you build with the <PlatformLink to="/install/vite-plugin/">Sentry Vite plugin</PlatformLink>, it falls back to the `name` in your wrangler config.
+If you don't set it, the SDK uses the `SENTRY_NAME` variable of `env`. When you build with the [Sentry Vite plugin](/platforms/javascript/guides/cloudflare/install/vite-plugin/), it falls back to the `name` of your Worker in your `cloudflare.config.ts` or wrangler config.
 
 </PlatformSection>
 
@@ -358,7 +370,7 @@ If you don't set it, the SDK uses the hostname of the machine. To stop the SDK f
 
 </SdkOption>
 
-<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.elysia"]}>
+<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.vinext", "javascript.deno", "javascript.elysia"]}>
 
 <PlatformSection notSupported={["javascript.electron"]}>
 
@@ -382,7 +394,7 @@ How often, in milliseconds, the SDK sends pending client reports. See [`sendClie
 
 </PlatformSection>
 
-<PlatformSection notSupported={["javascript.cloudflare", "javascript.deno"]}>
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.vinext", "javascript.deno"]}>
 
 <SdkOption name="onFatalError" type='(error: Error) => void' categorySupported={['server', 'serverless']}>
 
@@ -483,7 +495,7 @@ Set this option to `false` to disable sending of client reports. Client reports 
 
 </SdkOption>
 
-<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.elysia"]}>
+<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.vinext", "javascript.deno", "javascript.elysia"]}>
 
 <SdkOption name="includeLocalVariables" type='boolean' defaultValue='false'  categorySupported={['server', 'serverless']}>
 
@@ -555,6 +567,7 @@ A stack parser implementation, or an array of stack line parsers. The SDK sets a
     "javascript.elysia",
     "javascript.deno",
     "javascript.cloudflare",
+    "javascript.vinext",
   ]}
 >
   <PlatformCategorySection supported={["server", "serverless"]}>
@@ -568,6 +581,7 @@ A stack parser implementation, or an array of stack line parsers. The SDK sets a
     "javascript.elysia",
     "javascript.deno",
     "javascript.cloudflare",
+    "javascript.vinext",
   ]}
 >
   A `fetch`-based transport is used by default.
@@ -585,7 +599,7 @@ A stack parser implementation, or an array of stack line parsers. The SDK sets a
 
 Options used to configure the transport. This is an object with the following possible optional keys:
 
-<PlatformSection notSupported={["javascript.bun", "javascript.elysia", "javascript.deno", "javascript.cloudflare"]}>
+<PlatformSection notSupported={["javascript.bun", "javascript.elysia", "javascript.deno", "javascript.cloudflare", "javascript.vinext"]}>
 <PlatformCategorySection supported={["server", "serverless"]}>
 
 <PlatformCategorySection supported={["browser", "desktop"]}>
@@ -601,11 +615,11 @@ Options used to configure the transport. This is an object with the following po
 </PlatformCategorySection>
 </PlatformSection>
 
-<PlatformSection supported={["javascript.bun", "javascript.elysia", "javascript.deno", "javascript.cloudflare"]}>
+<PlatformSection supported={["javascript.bun", "javascript.elysia", "javascript.deno", "javascript.cloudflare", "javascript.vinext"]}>
 
 - `headers`: An object containing headers to be sent with every request.
 
-<PlatformSection supported={["javascript.cloudflare"]}>
+<PlatformSection supported={["javascript.cloudflare", "javascript.vinext"]}>
 
 - `fetchOptions`: An object containing options to be passed to the `fetch` call.
 - `fetch`: A custom `fetch` function to use for requests.
@@ -641,7 +655,7 @@ Check out the [Offline Support](/platforms/javascript/guides/electron/features/o
 
 </SdkOption>
 
-<PlatformSection notSupported={["javascript.cloudflare", "javascript.deno"]}>
+<PlatformSection notSupported={["javascript.cloudflare", "javascript.vinext", "javascript.deno"]}>
 
 <SdkOption name="shutdownTimeout" type='number' defaultValue='2000' categorySupported={['server', 'serverless']}>
 
@@ -865,7 +879,7 @@ If you want to disable trace propagation, you can set this option to `[]`.
 
 </SdkOption>
 
-<PlatformSection supported={['javascript.cloudflare']}>
+<PlatformSection supported={['javascript.cloudflare', 'javascript.vinext']}>
 
 <SdkOption name="cacheClient" type="boolean" defaultValue="true">
 
@@ -922,7 +936,7 @@ Overrides whether Sentry treats a `fetch` response as streaming. Use this if you
 Return `true` to keep the request span open until streaming completes, `false` to end it when the handler returns, or `undefined` to use automatic detection.
 
 ```typescript {filename:instrument.server.ts}
-import { defineCloudflareOptions } from "@sentry/cloudflare";
+import { defineCloudflareOptions } from "___CLOUDFLARE_SDK_PACKAGE___";
 
 export default defineCloudflareOptions((env) => ({
   dsn: env.SENTRY_DSN,
@@ -1169,7 +1183,7 @@ Controls whether the SDK sets up an OpenTelemetry tracer provider to capture spa
 
 Keep this option set to `false` if you manage your own OpenTelemetry tracer provider.
 
-<PlatformSection supported={["javascript.cloudflare"]}>
+<PlatformSection supported={["javascript.cloudflare", "javascript.vinext"]}>
   This option is not available through `@sentry/cloudflare/request`.
 </PlatformSection>
 
@@ -1203,7 +1217,7 @@ Do not set this option if you use your own OpenTelemetry setup. Instead, add `Se
 
 </PlatformSection>
 
-<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.elysia"]}>
+<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.vinext", "javascript.elysia"]}>
 
 <SdkOption name="enableRuntimeChannelInjection" type="boolean" defaultValue="true" availableSince="11.0.0" categorySupported={['server', 'serverless']}>
 
@@ -1279,7 +1293,7 @@ The sample rate for replays that are recorded when an error happens. This type o
 
 </PlatformCategorySection>
 
-<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.elysia"]}>
+<PlatformSection notSupported={["javascript.bun", "javascript.cloudflare", "javascript.vinext", "javascript.deno", "javascript.elysia"]}>
 
 ## Profiling Options
 
@@ -1303,14 +1317,14 @@ This option is required to enable profiling (default is `0`).
 
 Determines how profiling sessions are controlled. It has two modes:
 
-- `'manual'` (default): You control when profiling starts and stops using the `startProfiler()` and `stopProfiler()` functions. In this mode, profile sampling is only affected by `profileSessionSampleRate`.<PlatformSection notSupported={["javascript.bun", "javascript.capacitor", "javascript.deno", "javascript.cloudflare"]}> Read more about these functions in the <PlatformLink to="/profiling/">profiling API documentation</PlatformLink>.</PlatformSection>
+- `'manual'` (default): You control when profiling starts and stops using the `startProfiler()` and `stopProfiler()` functions. In this mode, profile sampling is only affected by `profileSessionSampleRate`.<PlatformSection notSupported={["javascript.bun", "javascript.capacitor", "javascript.deno", "javascript.cloudflare", "javascript.vinext"]}> Read more about these functions in the <PlatformLink to="/profiling/">profiling API documentation</PlatformLink>.</PlatformSection>
 - `'trace'`: Profiling starts and stops automatically with transactions (or service spans if you're using <PlatformLink to="/tracing/streamed-spans/" fallbackPlatform="javascript">stream mode</PlatformLink>), as long as tracing is enabled. The profiler runs as long as there is at least one sampled transaction. In this mode, profiling is affected by both `profileSessionSampleRate` and your tracing sample rate (`tracesSampleRate` or `tracesSampler`).
 
 </SdkOption>
 
 </PlatformSection>
 
-<PlatformSection notSupported={["javascript.electron", "javascript.bun", "javascript.cloudflare", "javascript.deno", "javascript.elysia"]}>
+<PlatformSection notSupported={["javascript.electron", "javascript.bun", "javascript.cloudflare", "javascript.vinext", "javascript.deno", "javascript.elysia"]}>
 
 <SdkOption name="profileSessionSampleRate" type='number' availableSince="10.27.0" defaultValue="0">
 
@@ -1334,7 +1348,7 @@ This option is required to enable profiling (default is `0`).
 
 Determines how profiling sessions are controlled. It has two modes:
 
-- `'manual'` (default): You control when profiling starts and stops using the `startProfiler()` and `stopProfiler()` functions. In this mode, profile sampling is only affected by `profileSessionSampleRate`.<PlatformSection notSupported={["javascript.bun", "javascript.capacitor", "javascript.deno", "javascript.cloudflare"]}> Read more about these functions in the <PlatformLink to="/profiling/">profiling API documentation</PlatformLink>.</PlatformSection>
+- `'manual'` (default): You control when profiling starts and stops using the `startProfiler()` and `stopProfiler()` functions. In this mode, profile sampling is only affected by `profileSessionSampleRate`.<PlatformSection notSupported={["javascript.bun", "javascript.capacitor", "javascript.deno", "javascript.cloudflare", "javascript.vinext"]}> Read more about these functions in the <PlatformLink to="/profiling/">profiling API documentation</PlatformLink>.</PlatformSection>
 - `'trace'`: Profiling starts and stops automatically with root spans, as long as tracing is enabled. The profiler runs while there is at least one active, sampled root span, up to a maximum of 5 minutes per root span. In this mode, profiling is affected by both `profileSessionSampleRate` and your tracing sample rate (`tracesSampleRate` or `tracesSampler`).
 
 </SdkOption>

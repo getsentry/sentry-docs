@@ -1,0 +1,162 @@
+---
+title: vinext on Cloudflare
+sidebar_title: Cloudflare
+sidebar_order: 1
+description: "Learn how to manually set up Sentry in your vinext application on Cloudflare Workers."
+runtime: cloudflare
+---
+
+<AvailableSince version="11.25.0" />
+
+<PlatformContent includePath="sentry-init/manual-setup-callout" />
+
+## Prerequisites
+
+You need:
+
+- A Sentry [account](https://sentry.io/signup/) and [project](/product/projects/)
+- A vinext application that runs on Cloudflare Workers, for example one that you set up with `vinext init --platform=cloudflare`
+
+This guide uses the [Cloudflare CLI](https://developers.cloudflare.com/cf/) (`cf`) and `cloudflare.config.ts`, which `vinext init` sets up by default.
+
+<Alert>
+
+Does your app have a wrangler config, for example from `vinext init --legacy-wrangler-cloudflare-init`? The same steps apply from SDK version `11.6.0`. Only the Cloudflare configuration is different, as shown in [Vite Plugin With Wrangler](/platforms/javascript/guides/cloudflare/install/vite-plugin-wrangler/#wrangler-configuration).
+
+</Alert>
+
+<StepConnector selector="h2" showNumbers={true}>
+
+## Install
+
+Install `@sentry/nextjs` and `@sentry/cloudflare`. Your Vite config imports the Sentry Vite plugin from `@sentry/cloudflare`:
+
+```bash {tabTitle:npm}
+npm install @sentry/nextjs @sentry/cloudflare --save
+```
+
+```bash {tabTitle:yarn}
+yarn add @sentry/nextjs @sentry/cloudflare
+```
+
+```bash {tabTitle:pnpm}
+pnpm add @sentry/nextjs @sentry/cloudflare
+```
+
+## Configure
+
+The Sentry Vite plugin instruments your Worker at build time. You add the plugin, set your Sentry options, and export one hook for server errors.
+
+### Add the Vite Plugin
+
+Add the Sentry plugin to your `vite.config.ts`, after `vinext()` and `cloudflare()`. At build time, the plugin wraps your Worker entry with `withSentry` from `@sentry/nextjs/cloudflare`, so you don't need to change the entry yourself.
+
+```typescript {filename:vite.config.ts} {diff}
+ import { cloudflare } from "@cloudflare/vite-plugin";
++import { sentryCloudflareVitePlugin } from "@sentry/cloudflare/vite";
+ import vinext from "vinext";
+ import { defineConfig } from "vite";
+
+ export default defineConfig({
+   plugins: [
+     vinext(),
+     cloudflare({ viteEnvironment: { name: "rsc", childEnvironments: ["ssr"] } }),
++    sentryCloudflareVitePlugin(),
+   ],
+ });
+```
+
+The `viteEnvironment` option is only for the App Router. If your app uses only the Pages Router, keep `cloudflare()` without options.
+
+Each request gets one `http.server` span with the name of the Next.js route, and the Next.js spans become its children. For the options of the plugin, see [Vite Plugin](/platforms/javascript/guides/cloudflare/install/vite-plugin/).
+
+### Check Your Cloudflare Configuration
+
+The SDK needs [Node.js compatibility](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) (`nodejs_compat`). Cloudflare turns it on by default with a compatibility date of `2026-08-04` or later. If your project uses an older date, update it or add the `nodejs_compat` compatibility flag.
+
+To let the SDK detect the release automatically, add the `CF_VERSION_METADATA` binding. It gives the SDK access to the [Cloudflare version metadata](https://developers.cloudflare.com/workers/runtime-apis/bindings/version-metadata/).
+
+```typescript {filename:cloudflare.config.ts} {diff}
+ import { bindings, defineConfig, defineWorker } from "cf/config";
+
+ export default defineConfig({
+   worker: defineWorker({
+     name: "my-vinext-app",
+     entrypoint: "vinext/server/fetch-handler",
+     compatibilityDate: "{{@inject new Date().toJSON().slice(0, 10) }}",
+     env: {
+       ASSETS: bindings.assets(),
++      CF_VERSION_METADATA: bindings.versionMetadata(),
+     },
+   }),
+ });
+```
+
+### Add Your Sentry Options
+
+Create an `instrument.server.ts` file. Its location depends on your Worker entry, the `entrypoint` in your `cloudflare.config.ts` or `main` in your wrangler config:
+
+- **`vinext/server/fetch-handler`** (the default of `vinext init`): put the file in your project root, next to the config file.
+- **Your own entry file**, for example `./worker/index.ts`: put the file next to it, for example at `worker/instrument.server.ts`.
+
+The name is fixed. The plugin passes the default export of this file to `withSentry`. Use `defineCloudflareOptions` to get the options type-checked.
+
+```typescript {filename:instrument.server.ts}
+import { defineCloudflareOptions } from "@sentry/nextjs/cloudflare";
+
+export default defineCloudflareOptions((env) => ({
+  dsn: "___PUBLIC_DSN___",
+
+  // Enables Tracing.
+  // Set to 1.0 to capture 100% of spans for tracing.
+  // We recommend reducing this value in production.
+  tracesSampleRate: 1.0,
+}));
+```
+
+You don't need `sentry.server.config.ts` or `sentry.edge.config.ts`. If your app has these files, `Sentry.init()` in them creates no client in the Worker, and the options of `instrument.server.ts` apply.
+
+### Capture Server Errors
+
+vinext handles errors from Server Components, route handlers, and API routes itself, so they don't reach the Worker entry. Export `onRequestError` from the [instrumentation file](https://nextjs.org/docs/app/guides/instrumentation) in your project's root directory (or `src` folder) to send them to Sentry:
+
+```typescript {filename:instrumentation.ts}
+import * as Sentry from "@sentry/nextjs";
+
+export const onRequestError = Sentry.captureRequestError;
+```
+
+### Control the Data You Send to Sentry
+
+<PlatformContent includePath="getting-started-data-collection" />
+
+## Send Logs
+
+<PlatformContent includePath="getting-started-logs" />
+
+If you're already logging with `console` or Consola, you can capture those logs with <PlatformLink to="/logs/#console-integration">our console integrations</PlatformLink>.
+
+## Send Application Metrics <FeatureBadge type="new" />
+
+<PlatformContent includePath="getting-started-metrics" />
+
+## Verify Your Setup
+
+<PlatformContent includePath="getting-started-verify" />
+
+## Next Steps
+
+At this point, you should have integrated Sentry into the server side of your vinext application on Cloudflare Workers. Here's what to explore next:
+
+- Explore [practical guides](/get-started/guides/) on what to monitor, log, track, and investigate after setup
+- <PlatformLink to="/tracing/distributed-tracing/">Distributed Tracing</PlatformLink> to trace requests across services
+- [Vite Plugin](/platforms/javascript/guides/cloudflare/install/vite-plugin/) to see what the Sentry plugin instruments and how to configure it
+
+<Expandable permalink={false} title="Are you having problems setting up the SDK?">
+
+- Find various topics in <PlatformLink to="/troubleshooting/">Troubleshooting</PlatformLink>
+- [Get support](https://www.sentry.help/en/)
+
+</Expandable>
+
+</StepConnector>
