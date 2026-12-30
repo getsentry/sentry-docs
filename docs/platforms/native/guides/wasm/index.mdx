@@ -28,6 +28,15 @@ You need:
 
 ## Install
 
+There's no SDK to install. You need a tool to prepare and upload your debug information, depending on which kind you use (see [Configure](#configure)):
+
+- **DWARF:** our [wasm-split](https://github.com/getsentry/symbolicator/tree/master/crates/wasm-split) tool. Download a prebuilt `wasm-split` binary from the [Symbolicator releases](https://github.com/getsentry/symbolicator/releases/), or build it from source with a recent Rust compiler.
+- **Source map:** [Sentry CLI](https://cli.sentry.dev/) 4.9.0 or later.
+
+## Configure
+
+Sentry supports **Error Monitoring** for WebAssembly: it symbolicates WebAssembly frames in crash reports using the debug information files you upload. There's no Native SDK for WebAssembly, so Tracing, Logs, and Application Metrics aren't available through this guide. In the browser, the JavaScript SDK provides them.
+
 A crash report from WebAssembly only contains byte offsets into your module. To turn them into readable stack traces, Sentry needs one of these from your compiler:
 
 - **DWARF** debug information, split off into a companion file. This gives you function names, file and line numbers, and inline frames.
@@ -37,29 +46,7 @@ Either way, Sentry matches the upload to your module by its `build_id` custom se
 
 ### Option 1: DWARF
 
-Your compiler must output [WASM DWARF debug information](https://yurydelendik.github.io/webassembly-dwarf/) alongside the binary code.
-
-Our [wasm-split](https://github.com/getsentry/symbolicator/tree/master/crates/wasm-split) tool adds the `build_id` section if it's missing and splits off the debug information, so it isn't sent to your users. Download a prebuilt `wasm-split` binary from the [Symbolicator releases](https://github.com/getsentry/symbolicator/releases/), or build it from source with a recent Rust compiler.
-
-### Option 2: Source Map
-
-You need [Sentry CLI](https://cli.sentry.dev/) 4.9.0 or later.
-
-With Emscripten, pass `-gsource-map` to write `app.wasm.map` next to `app.wasm`, and `-Wl,--build-id` to give the module a `build_id`:
-
-```shell
-emcc -O2 -gsource-map -Wl,--build-id --profiling-funcs app.c -o app.js
-```
-
-`--profiling-funcs` keeps the module's `name` section, which is where Sentry gets function names from. Without it, optimized builds show frames as `<unknown>`, with a file and line.
-
-## Configure
-
-Sentry supports **Error Monitoring** for WebAssembly: it symbolicates WebAssembly frames in crash reports using the debug information files you upload. There's no Native SDK for WebAssembly, so Tracing, Logs, and Application Metrics aren't available through this guide. In the browser, the JavaScript SDK provides them.
-
-### Option 1: DWARF
-
-Split the DWARF off your module, then upload it.
+Your compiler must output [WASM DWARF debug information](https://yurydelendik.github.io/webassembly-dwarf/) alongside the binary code. Then split the DWARF off your module, so it isn't sent to your users, and upload it.
 
 #### Add a Build ID and Split Debug Information
 
@@ -77,7 +64,17 @@ Upload `file.debug.wasm` to Sentry or make it available on a symbol server, as y
 
 ### Option 2: Source Map
 
-Make sure the module you deploy has a `build_id`, then upload it with its source map.
+Generate a source map, make sure the module you deploy has a `build_id`, then upload the module with its source map.
+
+#### Generate the Source Map
+
+With Emscripten, pass `-gsource-map` to write `app.wasm.map` next to `app.wasm`, and `-Wl,--build-id` to give the module a `build_id`:
+
+```shell
+emcc -O2 -gsource-map -Wl,--build-id --profiling-funcs app.c -o app.js
+```
+
+`--profiling-funcs` keeps the module's `name` section, which is where Sentry gets function names from. Without it, optimized builds show frames as `<unknown>`, with a file and line.
 
 #### Add a Build ID
 
@@ -114,7 +111,7 @@ With `--no-rewrite`, `sentry sourcemap upload` doesn't add a `build_id`. It repo
 
 #### Source Map Limitations
 
-- **Function names** come from the module's `name` section, so build with `--profiling-funcs` (see [Option 2: Source Map](#option-2-source-map)). A stripped module shows frames as `<unknown>`.
+- **Function names** come from the module's `name` section, so build with `--profiling-funcs` (see [Generate the Source Map](#generate-the-source-map)). A stripped module shows frames as `<unknown>`.
 - **Inline frames** aren't shown: source maps don't describe inlining.
 - **Source context** isn't shown: Sentry doesn't read `sourcesContent` from the map.
 - **Version 3 source maps only**: Sentry rejects other versions and index maps (with `sections`) on upload.
