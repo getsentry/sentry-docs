@@ -117,23 +117,27 @@ export function DevelopDocsHeader({
                     sideOffset={5}
                   >
                     <Box display={{xs: 'block', sm: 'none'}}>
-                      <li className={mobileMenuStyles.MenuItem}>
-                        <Search path={pathname} searchPlatforms={searchPlatforms} />
-                      </li>
+                      <ul className="list-none p-0 m-0">
+                        <li className={mobileMenuStyles.MenuItem}>
+                          <Search path={pathname} searchPlatforms={searchPlatforms} />
+                        </li>
+                      </ul>
                       <div className={mobileMenuStyles.MenuSeparator} />
                     </Box>
-                    <li className={mobileMenuStyles.MenuItem}>
-                      <Link href="https://sentry.io/changelog/">Changelog</Link>
-                    </li>
-                    <li className={mobileMenuStyles.MenuItem}>
-                      <Link href="https://sandbox.sentry.io/">Sandbox</Link>
-                    </li>
-                    <li className={mobileMenuStyles.MenuItem}>
-                      <Link href="https://sentry.io/">Go to Sentry</Link>
-                    </li>
-                    <li className={mobileMenuStyles.MenuItem}>
-                      <Link href="https://sentry.io/signup/">Get Started</Link>
-                    </li>
+                    <ul className="list-none p-0 m-0">
+                      <li className={mobileMenuStyles.MenuItem}>
+                        <Link href="https://sentry.io/changelog/">Changelog</Link>
+                      </li>
+                      <li className={mobileMenuStyles.MenuItem}>
+                        <Link href="https://sandbox.sentry.io/">Sandbox</Link>
+                      </li>
+                      <li className={mobileMenuStyles.MenuItem}>
+                        <Link href="https://sentry.io/">Go to Sentry</Link>
+                      </li>
+                      <li className={mobileMenuStyles.MenuItem}>
+                        <Link href="https://sentry.io/signup/">Get Started</Link>
+                      </li>
+                    </ul>
                   </Popover.Content>
                 </Theme>
               </Popover.Portal>

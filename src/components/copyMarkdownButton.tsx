@@ -165,7 +165,7 @@ export function CopyMarkdownButton({pathname}: CopyMarkdownButtonProps) {
             style={{borderRadius: '9999px 0 0 9999px'}}
             disabled={isLoading}
           >
-            <Clipboard size={16} />
+            <Clipboard size={16} aria-hidden="true" />
             <span>{error ? 'Failed to copy' : copied ? 'Copied!' : 'Copy page'}</span>
           </button>
 
@@ -175,8 +175,11 @@ export function CopyMarkdownButton({pathname}: CopyMarkdownButtonProps) {
             onClick={handleDropdownToggle}
             className={`${buttonClass} px-3`}
             style={{borderRadius: '0 9999px 9999px 0'}}
+            aria-label="More page actions"
+            aria-expanded={isOpen}
           >
             <Chevron
+              aria-hidden="true"
               width={16}
               height={16}
               direction="down"
