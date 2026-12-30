@@ -262,8 +262,9 @@ SDKs **SHOULD** accept regexes as allow and deny terms when the language has a r
 
 - A regex term matches if it matches any part of the key name, like JavaScript `String.prototype.search()`, Java `Matcher.find()`, or Python `re.search()`. `/id/` matches `user_id`. Users add anchors to match the whole key.
 - SDKs **MUST** test regex terms against key names only, never against values or a whole cookie header, query string, or URL.
-- Header names are case-insensitive, so SDKs **MUST** test regex terms against them case-insensitively. SDKs test decoded query param keys. Other keys are tested as received.
-- Apart from that, SDKs **MUST NOT** add anchors or flags. `/^id$/` is case-sensitive, `/^id$/i` is not.
+- SDKs **MUST** use the regex as written and **MUST NOT** add anchors or flags. `/^id$/` doesn't match the key `ID`, `/^id$/i` does.
+- Exception: header names are case-insensitive in HTTP, so SDKs **MUST** match regex terms against them case-insensitively. `/^X-Request-Id$/` matches the header `x-request-id`.
+- SDKs test query param keys after decoding them, and all other keys as received.
 - The result for a key **MUST NOT** depend on earlier tests, even when the user passes a flag that makes the regex stateful, like JavaScript `g`.
 - If a term is neither a string nor a regex, or testing it fails, SDKs **MUST** filter the value.
 - Users can mix strings and regexes in one `terms` list when the language allows it.
