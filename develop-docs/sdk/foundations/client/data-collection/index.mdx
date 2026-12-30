@@ -500,7 +500,7 @@ For key-value data (cookies, headers, URL query params), key names are **always 
 |------|----------|
 | **Off** | Do not collect this category at all — no keys or values are attached. |
 | **DenyList** (default) | Collect all key names and values. Replace values for keys matching the built-in sensitive denylist with `"[Filtered]"`. When additional terms are provided, they extend the built-in denylist. |
-| **AllowList** | Collect all key names. **Only** keys in the provided terms list send their real value; all others are replaced with `"[Filtered]"`. Sensitive denylist scrubbing still applies — keys matching a sensitive pattern are always scrubbed even if they appear in the allow list. |
+| **AllowList** | Collect all key names. **Only** keys that match a provided term send their real value; all others are replaced with `"[Filtered]"`. Sensitive denylist scrubbing still applies — keys matching a sensitive pattern are always scrubbed even if they appear in the allow list. |
 
 DenyList and AllowList modes are mutually exclusive. The type **SHOULD** make it impossible to set both simultaneously.
 
@@ -519,7 +519,8 @@ struct KeyValueCollectionBehavior {
 | `{ mode: "denyList" }` or omitted | Collect all. Built-in denylist scrubs sensitive values. |
 | `{ mode: "off" }` | Do not collect — no keys or values attached. |
 | `{ mode: "denyList", terms: ["x-custom"] }` | Collect all. Built-in denylist + `"x-custom"` scrub values. |
-| `{ mode: "allowList", terms: ["x-request-id"] }` | Only `x-request-id` sends its real value; all others filtered. |
+| `{ mode: "allowList", terms: ["x-request-id"] }` | Only keys containing `x-request-id` (any case) send their real value; all others filtered. |
+| `{ mode: "allowList", terms: [/^x-request-id$/i] }` | Only `x-request-id` (any case) sends its real value; all others filtered. See [Regex Terms](#regex-terms). |
 
 <Expandable title="Language-specific type examples for key-value collection">
 
