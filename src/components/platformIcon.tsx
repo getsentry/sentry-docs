@@ -329,6 +329,8 @@ import XboxSVGLarge from 'platformicons/svg_80x80/xbox.svg';
 import EveSVG from 'sentry-docs/icons/eve.svg';
 import ExpoSVG from 'sentry-docs/icons/expo.svg';
 import FlueSVG from 'sentry-docs/icons/flue.svg';
+// Local copy of the OpenRouter glyph until getsentry/platformicons#255 is released.
+import OpenRouterSVG from 'sentry-docs/icons/openrouter.svg';
 // Placeholder until https://github.com/getsentry/platformicons/issues/254 adds the icon.
 import VoidSVG from 'sentry-docs/icons/void.svg';
 
@@ -778,6 +780,10 @@ const formatToSVG = {
     sm: OpenaiSVG,
     lg: OpenaiSVGLarge,
   },
+  openrouter: {
+    sm: OpenRouterSVG,
+    lg: OpenRouterSVG,
+  },
   perl: {
     sm: PerlSVG,
     lg: PerlSVGLarge,
@@ -1048,6 +1054,7 @@ export const PLATFORM_TO_ICON = {
   'google-genai': 'gemini',
   groq: 'groq',
   'together-ai': 'default',
+  openrouter: 'openrouter',
   'go-echo': 'echo',
   'go-fasthttp': 'fasthttp',
   'go-fiber': 'fiber',

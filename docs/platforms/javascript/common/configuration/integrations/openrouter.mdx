@@ -1,0 +1,90 @@
+---
+title: OpenRouter
+description: "Adds instrumentation for the OpenRouter SDK. (default)"
+supportedCategories:
+  - server
+  - serverless
+---
+
+<AvailableSince version="11.31.0" />
+
+_Import name: `Sentry.openRouterIntegration`_
+
+This integration is enabled by default when tracing is enabled. If you'd like to modify your default integrations, read [this](./../#modifying-default-integrations).
+
+The `openRouterIntegration` adds instrumentation for the [`@openrouter/sdk`](https://www.npmjs.com/package/@openrouter/sdk) to capture <PlatformLink to="/agent-tracing/">agent tracing</PlatformLink> `gen_ai` spans, recording model, token usage, cost, latency, and (when enabled) inputs and outputs.
+
+```javascript
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  // Tracing must be enabled for agent tracing to work.
+  // `openRouterIntegration` is then on by default; add it to `integrations` only to change its options.
+  tracesSampleRate: 1.0,
+});
+```
+
+To group multi-turn chats in [Conversations](/product/agents/conversations/) and show who started them, set a conversation ID and user in every request that makes AI calls. See <PlatformLink to="/agent-tracing/#tracking-conversations">Tracking Conversations</PlatformLink>.
+
+<Include name="agent-tracing/javascript-runtime-setup" />
+
+## Supported Operations
+
+By default, tracing support is added to the following OpenRouter SDK calls:
+
+- `chat.send()` - Chat completions
+- `responses.send()` / `beta.responses.send()` - Responses API requests
+- `embeddings.generate()` - Embedding requests
+- `decisions.create()` / `alpha.decisions.create()` / `systemOne.create()` - Decisions
+
+Streaming and non-streaming requests are automatically detected and handled appropriately.
+
+## Cost
+
+Each span records the cost that OpenRouter reports for the request. When you use your own provider key (BYOK), the cost also includes what the provider charged for the request.
+
+## Supported Versions
+
+- `@openrouter/sdk`: `>=0.11.2 <2`
+
+## Options
+
+### `recordInputs`
+
+_Type: `boolean | (call) => boolean | undefined` (optional)_
+
+Records inputs to OpenRouter SDK calls (such as prompts, messages, and embedding inputs).
+
+Defaults to `true` if `dataCollection.genAI.inputs` is `true`, which is the default. Pass a function to decide per call. It receives `{ operation, request }`, where `operation` is `chat`, `embeddings`, or `decide` and `request` is the request body of the call. Returning `undefined` falls back to the default.
+
+### `recordOutputs`
+
+_Type: `boolean | (call) => boolean | undefined` (optional)_
+
+Records outputs from OpenRouter SDK calls (such as generated text, tool calls, and the answers of a decision).
+
+Defaults to `true` if `dataCollection.genAI.outputs` is `true`, which is the default. Pass a function to decide per call, like `recordInputs`.
+
+### `onSpanStart`
+
+_Type: `(span, call) => void` (optional)_
+
+Runs after each span starts, with the span and the `{ operation, request }` of the call. Use it to add your own attributes from request-scoped state.
+
+### `onSpanEnd`
+
+_Type: `(span, call, result) => void` (optional)_
+
+Runs right before each span ends. `result.response` is the response of the call, and `result.error` is set when the call failed. This can run in another async context than the call, for example when a stream is read later.
+
+```javascript
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  tracesSampleRate: 1.0,
+  integrations: [
+    Sentry.openRouterIntegration({
+      recordInputs: (call) => call.operation !== "embeddings",
+      recordOutputs: false,
+    }),
+  ],
+});
+```

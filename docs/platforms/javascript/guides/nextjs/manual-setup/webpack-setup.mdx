@@ -16,15 +16,14 @@ For a complete reference of all build configuration options, see the [Build Conf
 
 ## Key Differences: Webpack vs Turbopack
 
-| Feature                         | Turbopack                       | Webpack                                              |
-| ------------------------------- | ------------------------------- | ---------------------------------------------------- |
-| Server function instrumentation | Automatic via Next.js telemetry | Build-time code injection                            |
-| Middleware instrumentation      | Automatic via Next.js telemetry | Build-time code injection                            |
-| Dependency instrumentation      | Next.js 16+                     | Supported                                            |
-| Source map upload               | Post-compile during build       | During build via plugin (default)                    |
-| Route exclusion                 | Not supported                   | Supported via `webpack.excludeServerRoutes`          |
-| React component annotation      | Next.js 16+                     | Supported                                            |
-| Logger tree-shaking             | Not supported                   | Supported via `webpack.treeshake.removeDebugLogging` |
+| Feature                         | Turbopack                       | Webpack                                     |
+| ------------------------------- | ------------------------------- | ------------------------------------------- |
+| Server function instrumentation | Automatic via Next.js telemetry | Build-time code injection                   |
+| Middleware instrumentation      | Automatic via Next.js telemetry | Build-time code injection                   |
+| Dependency instrumentation      | Next.js 16+                     | Supported                                   |
+| Source map upload               | Post-compile during build       | During build via plugin (default)           |
+| Route exclusion                 | Not supported                   | Supported via `webpack.excludeServerRoutes` |
+| React component annotation      | Next.js 16+                     | Supported                                   |
 
 ## Auto-Instrumentation Options
 
@@ -40,20 +39,20 @@ These options are enabled by default with Webpack. Disable them if you prefer ma
 import { withSentryConfig } from "@sentry/nextjs/config";
 
 export default withSentryConfig(nextConfig, {
-  webpack: {
+  autoInstrument: {
     // Instrument Pages Router API routes and data fetching methods (default: true)
-    autoInstrumentServerFunctions: true,
+    serverFunctions: true,
 
     // Instrument Next.js middleware (default: true)
-    autoInstrumentMiddleware: true,
+    middleware: true,
 
     // Instrument App Router components (default: true)
-    autoInstrumentAppDirectory: true,
+    appDirectory: true,
+  },
 
-    // Tree-shake Sentry logger statements to reduce bundle size
-    treeshake: {
-      removeDebugLogging: true,
-    },
+  // Tree-shake Sentry logger statements to reduce bundle size
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
   },
 });
 ```
@@ -234,7 +233,7 @@ Learn more in [Tunneling](/platforms/javascript/guides/nextjs/configuration/tunn
 
 If you're upgrading to Turbopack:
 
-1. **Drop webpack-only options** - anything under `webpack` has no effect with Turbopack, including `excludeServerRoutes` and `treeshake`
+1. **Drop webpack-only options** - anything under `webpack` has no effect with Turbopack, including `excludeServerRoutes`. If you use `webpack.treeshake`, move its options to [`bundleSizeOptimizations`](/platforms/javascript/guides/nextjs/configuration/tree-shaking/#migrate-from-webpacktreeshake)
 2. **Understand source map changes** - Turbopack always uses post-build upload (no plugin-based upload option)
 3. **Test auto-instrumentation** - Turbopack uses Next.js telemetry instead of build-time injection; verify your monitoring still works
 

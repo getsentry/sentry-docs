@@ -375,15 +375,21 @@ If there was no previous release, the last 10 commits will be used.
 
 </SdkOption>
 
-<SdkOption name="release.setCommits.ignoreMissing" type="boolean" defaultValue="false">
+<SdkOption name="release.setCommits.ignoreMissing" type="boolean">
 
-If the flag is set to `true` and the previous release commit was not found in the repository, the plugin creates a release with the default commits count instead of failing the command.
+<Alert level="warning">
+  This option is deprecated and will be removed in v12. It has no effect since
+  version 11.0.0. Remove it from your config.
+</Alert>
 
 </SdkOption>
 
-<SdkOption name="release.setCommits.ignoreEmpty" type="boolean" defaultValue="false">
+<SdkOption name="release.setCommits.ignoreEmpty" type="boolean">
 
-If this flag is set, the setCommits step will not fail and just exit silently if no new commits for a given release have been found.
+<Alert level="warning">
+  This option is deprecated and will be removed in v12. It has no effect since
+  version 11.0.0. Remove it from your config.
+</Alert>
 
 </SdkOption>
 
@@ -456,6 +462,18 @@ URL that points to the deployment.
 </SdkOption>
 
 <SdkOption name="release.uploadLegacySourcemaps" type="string | IncludeEntry | Array<string | IncludeEntry>">
+
+<Alert level="warning">
+
+This option is deprecated and will be removed in v12. Most builds no longer need it, because the default upload also works with subresource integrity.
+
+If you need an upload that doesn't change your build output, run the Sentry CLI after the build:
+
+```bash
+sentry sourcemap upload <directory> --release <name> --url-prefix <prefix> --no-rewrite
+```
+
+</Alert>
 
 Legacy method of uploading source maps. (not recommended unless necessary)
 One or more paths that should be scanned recursively for sources.
@@ -568,12 +586,16 @@ Note that the success of this depends on tree-shaking being enabled in your buil
 
 </SdkOption>
 
-<SdkOption name="bundleSizeOptimizations.excludeTracing" type="boolean" defaultValue="false">
+<SdkOption name="bundleSizeOptimizations.excludeTracing" type="boolean | object" defaultValue="false">
 
 Exclude tracing functionality from the bundle, thus disabling features like performance monitoring.
 
 If set to `true`, the plugin will attempt to tree-shake (remove) code within the Sentry SDK that is related to tracing and performance monitoring.
 Note that the success of this depends on tree-shaking being enabled in your build tooling.
+
+The Vite plugin also accepts `{ client: true }` or `{ server: true }` to exclude tracing from only the client or the SSR build. On Vite 4 and 5, this applies to production builds only. Other plugins accept only a boolean.
+
+<AvailableSince version="11.29.0" />
 
 **Notice:** Do not enable this when you're using any performance monitoring-related SDK features (e.g. `Sentry.startSpan()`).
 
