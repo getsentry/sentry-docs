@@ -117,10 +117,26 @@ A local error only proves the wiring. The value is in errors from real users, so
 
 Local frames often look fine while production builds mangle them, so a real user's error can be unreadable even though the test error wasn't. Say what this platform needs, for example: "Since you're on Next.js, we'll want source maps so production stack traces stay readable."
 
-- **JavaScript and TypeScript:** source maps. The platform's `sourcemaps` page has the build setup, for example [Next.js source maps](/platforms/javascript/guides/nextjs/sourcemaps/). The upload needs a Sentry auth token at build time, usually `SENTRY_AUTH_TOKEN` (see [Auth Tokens](/account/auth-tokens/)). Never commit it.
+- **JavaScript and TypeScript:** source maps. The platform's `sourcemaps` page has the build setup, for example [Next.js source maps](/platforms/javascript/guides/nextjs/sourcemaps/).
 - **Native and mobile:** debug symbols, such as [dSYMs for Apple](/platforms/apple/dsym/) or [ProGuard mappings for Android](/platforms/android/enhance-errors/proguard/). The platform's docs name the files this stack needs.
 
 If the user wants it now, wire it into the build. Uploading now won't fix the test event you already sent; check a new one.
+
+**Every upload needs an auth token where the release build runs.** Source maps and debug files both upload with an [organization token](/account/auth-tokens/#organization-tokens), usually read from `SENTRY_AUTH_TOKEN`. Without it, some upload tools skip the upload with only a warning and the build still passes, so the setup looks finished while production stack traces stay unreadable. Wiring the upload into the build isn't enough; the token has to exist in every environment that builds a release, which is usually CI.
+
+- **On the CLI route,** offer to create the token and store it as a CI secret yourself. With the user's OK, pass it from `sentry token create` straight into the secret store, so its value never appears in your output or the chat:
+
+  ```bash
+  token=$(sentry token create <org>/<token-name> --json --fields token | jq -er .token) \
+    && printf '%s' "$token" | gh secret set SENTRY_AUTH_TOKEN
+  unset token
+  ```
+
+  Use the secret store of the user's CI; `gh secret set` is for GitHub Actions. Creating a token needs extra CLI permissions. If the login doesn't have them yet, the command first prints an approval URL and code on stderr and waits: pass both to the user and keep the command running while they approve. If the command fails, nothing is stored.
+
+- **Otherwise,** ask the user to create an organization token under **Organization Settings > Developer Settings > Organization Tokens** and add it to their CI secrets, and tell them the exact secret name the build reads.
+
+Then confirm the secret exists by name without reading its value, for example with `gh secret list`. Never commit the token or print it.
 
 ## Step 9: Offer What's Next
 
