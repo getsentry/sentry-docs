@@ -91,12 +91,12 @@ Skip this step if you upload with `sentry sourcemap inject` and `sentry sourcema
 - **Source context** isn't shown: Sentry doesn't read `sourcesContent` from the map.
 - **Version 3 source maps only**: Sentry rejects other versions and index maps (with `sections`) on upload.
 - **DWARF takes precedence**: if the module also contains DWARF, Sentry uses it and ignores the source map.
-- **Maps inside `.zip` archives** are skipped: the CLI uploads the module from the archive, but not its map, and doesn't warn. Extract the archive first, so the map is next to its module.
+- **Maps inside `.zip` archives**: the CLI uploads the module from the archive, but not its map, and doesn't warn. Extract the archive first, so the map is next to its module.
 - **Safari** doesn't report byte offsets for WebAssembly frames, so frames from Safari stay unresolved.
 
 ### Upload Debug Information
 
-Upload with Sentry CLI. Sentry matches each file to your module by its `build_id`.
+Upload with Sentry CLI.
 
 **DWARF:** upload `file.debug.wasm`, or make it available on a symbol server, as you would for other platforms. See [Debug Information Files](/platforms/native/guides/wasm/data-management/debug-files/).
 
@@ -104,7 +104,7 @@ Upload with Sentry CLI. Sentry matches each file to your module by its `build_id
 sentry debug-files upload /path/to/file.debug.wasm
 ```
 
-**Source map:** upload the folder that contains your module. The CLI uploads each `.wasm` file with the `<name>.wasm.map` next to it. Use `sourcemap` if your build already runs it for your JavaScript:
+**Source map:** upload the folder that contains your module. The CLI uploads each `.wasm` file with the `<name>.wasm.map` next to it. Use the `sourcemap` commands if your build already runs them for your JavaScript:
 
 ```shell {tabTitle:debug-files upload}
 sentry debug-files upload /path/to/build
@@ -116,7 +116,7 @@ sentry sourcemap inject /path/to/build
 sentry sourcemap upload /path/to/build
 ```
 
-- **`build_id`:** `debug-files upload` **skips a module without a `build_id`, along with its source map**. `sourcemap inject` adds a missing one, so deploy the module after you run it. With `--no-rewrite`, `sourcemap upload` reports a module without a `build_id` instead of uploading it.
+- **`build_id`:** `debug-files upload` **skips a module without a `build_id`, along with its source map**. `sourcemap inject` changes the module, so deploy it after you run `inject`. With `--no-rewrite`, `sourcemap upload` reports a module without a `build_id` instead of uploading it.
 - **Preview:** add `--no-upload` to `debug-files upload` to see what would be uploaded.
 - **Where to find them:** Sentry lists uploaded source maps under **Settings > Debug Files** and in the **WebAssembly Source Maps** section of **Settings > Source Maps**.
 
