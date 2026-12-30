@@ -260,9 +260,12 @@ A string term can match more keys than the user wants. For example, the allow te
 
 SDKs **SHOULD** accept regexes as allow and deny terms when the language has a regex type. SDKs for languages without one accept string terms only.
 
-- A regex term matches if it matches any part of the key name, like JavaScript `RegExp.test()`, Java `Matcher.find()`, or Python `re.search()`. `/id/` matches `user_id`. Users add anchors to match the whole key.
+- A regex term matches if it matches any part of the key name, like JavaScript `String.prototype.search()`, Java `Matcher.find()`, or Python `re.search()`. `/id/` matches `user_id`. Users add anchors to match the whole key.
 - SDKs **MUST NOT** add anchors or flags. `/^id$/` is case-sensitive, `/^id$/i` is not.
-- SDKs **MUST** test regex terms against key names only, never against values or a whole cookie header, query string, or URL. Key names are short, which limits the cost of a slow regex.
+- SDKs **MUST** test regex terms against key names only, never against values or a whole cookie header, query string, or URL.
+- SDKs **MUST** test regex terms against lowercase header names and decoded query param keys. Other keys are tested as received.
+- The result for a key **MUST NOT** depend on earlier tests, even when the user passes a flag that makes the regex stateful, like JavaScript `g`.
+- If a term is neither a string nor a regex, or testing it fails, SDKs **MUST** filter the value.
 - Users can mix strings and regexes in one `terms` list when the language allows it.
 - The sensitive denylist still applies. A key that matches it is filtered even when a regex term allows it.
 
