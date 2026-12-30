@@ -49,15 +49,17 @@ validate their contents. See [_Debug Information Files in Sentry CLI_](https://c
 For WebAssembly, we support two formats:
 
 - [DWARF in WASM containers](https://yurydelendik.github.io/webassembly-dwarf/).
-- Source maps (`.wasm.map`), as written by Emscripten with `-gsource-map`. Sentry
-  stores them as debug files of type `wasmsourcemap` and uses them for modules
-  without DWARF. They provide file and line numbers, but no inline frames. See the
-  [WebAssembly guide](/platforms/native/guides/wasm/) for setup and limitations.
+- Source maps (`.wasm.map`), for example from Emscripten with `-gsource-map`.
+  Sentry stores them as debug files of type `wasmsourcemap` and uses them for
+  modules without DWARF. They provide file and line numbers, but no inline frames.
+  See the [WebAssembly guide](/platforms/native/guides/wasm/) for setup and limitations.
 
-Since WASM does not specify debug/build IDs yet, we provide a separate tool to
-add build IDs and split files called [wasm-split](https://github.com/getsentry/symbolicator/blob/master/crates/wasm-split)
-to help you create a debug companion file ready for uploading to Sentry
-while removing all debug information from the release binary.
+Sentry identifies a WebAssembly module by its `build_id` custom section, as defined
+in the [WebAssembly tool conventions](https://github.com/WebAssembly/tool-conventions/blob/main/BuildId.md).
+Linkers such as LLVM `lld` add one with `--build-id`. To add a build ID and split
+the debug information off the module, use our [wasm-split](https://github.com/getsentry/symbolicator/blob/master/crates/wasm-split)
+tool. It creates a debug companion file ready for uploading to Sentry and removes
+all debug information from the release binary.
 
 <PlatformContent includePath="debug-file-formats-wasm-toolchains" />
 
