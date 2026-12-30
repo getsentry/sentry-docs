@@ -307,7 +307,7 @@ Build the archive with `flutter build ipa`, run the plugin, then let fastlane ex
 ```ruby {filename:ios/fastlane/Fastfile}
 platform :ios do
   lane :release do
-    sh("cd ../.. && flutter build ipa --release --obfuscate --split-debug-info=build/ios/symbols --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json")
+    sh("cd ../.. && mkdir -p build/app && flutter build ipa --release --obfuscate --split-debug-info=build/ios/symbols --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json")
     sh("cd ../.. && dart run sentry_dart_plugin")
     build_app(
       skip_build_archive: true,
@@ -320,6 +320,8 @@ end
 
 The plugin finds the dSYMs in `build/ios/archive`, where `flutter build ipa` writes the archive.
 
+The lane creates `build/app` first because a clean iOS build doesn't, and the obfuscation map can't be written if the folder is missing.
+
 #### If `build_app` Builds the Archive
 
 If `build_app` (or `gym`) builds the archive itself, fastlane saves the archive in Xcode's archives folder and writes a zipped copy of the dSYMs next to the IPA. The plugin doesn't search either location, so it won't upload those dSYMs. Set `archive_path` so the archive ends up in `build/ios/archive`, and run the plugin after `build_app`:
@@ -328,7 +330,7 @@ If `build_app` (or `gym`) builds the archive itself, fastlane saves the archive 
 platform :ios do
   lane :release do
     # Writes the build settings, including obfuscation, that Xcode uses when build_app builds the archive
-    sh("cd ../.. && flutter build ios --release --config-only --obfuscate --split-debug-info=build/ios/symbols --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json")
+    sh("cd ../.. && mkdir -p build/app && flutter build ios --release --config-only --obfuscate --split-debug-info=build/ios/symbols --extra-gen-snapshot-options=--save-obfuscation-map=build/app/obfuscation.map.json")
     build_app(
       workspace: "Runner.xcworkspace",
       scheme: "Runner",
@@ -353,6 +355,8 @@ The Sentry Dart Plugin already uploads your iOS dSYMs. If your lane also calls `
 ### Obfuscation Map
 
 The lanes above save the obfuscation map to `build/app/obfuscation.map.json`. To set up `dart_symbol_map_path` so the plugin uploads the map, see [Configure the Plugin](#configure-the-plugin) and [Building Your Application](#building-your-application).
+
+Run each lane in a clean workspace, such as a fresh CI checkout, or run `flutter clean` before the build. The plugin pairs the obfuscation map with every matching debug file it finds, so files left over from an earlier build or another platform's lane can end up with the wrong map.
 
 ## Troubleshooting
 
