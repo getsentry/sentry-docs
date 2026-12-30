@@ -10,6 +10,8 @@ sidebar_section: features
 
 With [tracing](/concepts/key-terms/tracing/), Sentry follows requests, background jobs, and [agent runs](/product/agents/) across services so you can see where they fail or slow down.
 
+<Include name="tracing-may-be-on.mdx" />
+
 ## Prerequisites
 
 * You have the <PlatformLink to="/">Python SDK installed</PlatformLink> (version 0.11.2 or higher)
@@ -43,6 +45,22 @@ Learn more about tracing <PlatformLink to="/configuration/options/#tracing-optio
 If you're building with agents or LLMs, the same trace can include the agent run, so you can see the model calls, tool executions, and where the run failed or slowed down. With tracing already enabled, the Python SDK automatically instruments supported libraries like OpenAI, Anthropic, LangChain, and others.
 
 <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to get started.
+
+## Disabling Tracing
+
+To turn off tracing, remove `traces_sample_rate` and `traces_sampler` from your `sentry_sdk.init()` call, or set both to `None`.
+
+### Disable Trace Continuation
+
+Setting `traces_sample_rate` to `0`, or removing both options in SDK 3.x, stops this service from starting new traces, but not from continuing a trace that was sampled by the client calling it. If you don't want to send spans for those traces either, set a sampler that always returns `0`:
+
+```python
+sentry_sdk.init(
+    # ...
+    # Don't capture spans for any traces, even those sampled by the client calling this service.
+    traces_sampler=lambda sampling_context: 0,
+)
+```
 
 ## Next Steps
 

@@ -10,6 +10,8 @@ sidebar_section: features
 
 With [tracing](/concepts/key-terms/tracing/), Sentry follows requests, background jobs, and [agent runs](/product/agents/) across services so you can see where they fail or slow down. Spans record each service and the operations inside it. Learn more in [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/).
 
+<Include name="tracing-may-be-on.mdx" />
+
 <Alert>
 
 If you’re adopting Tracing in a high-throughput environment, we recommend testing prior to deployment to ensure that your service’s performance characteristics maintain expectations.
@@ -42,6 +44,22 @@ While you're testing, set <PlatformIdentifier name="traces-sample-rate" /> to `1
 If you're building with agents or LLMs, the same trace can include the agent run, so you can see the model calls, tool executions, and where the run failed or slowed down. With tracing already enabled, you can use custom instrumentation to capture agent spans and connect them to the rest of your application traces.
 
 <PlatformLink to="/tracing/instrumentation/custom-instrumentation/ai-agents-module/">Set up Agent Tracing</PlatformLink> to get started.
+
+## Disabling Tracing
+
+To turn off tracing, remove `config.traces_sample_rate` and `config.traces_sampler` from your `Sentry.init` block, or set both to `nil`.
+
+### Disable Trace Continuation
+
+Removing these options stops this service from sending spans for any trace. Setting `traces_sample_rate` to `0` doesn't: it stops this service from starting new traces, but not from continuing a trace that was sampled by the client calling it. To send no spans while keeping tracing configured, set a sampler that always returns `0`:
+
+```ruby
+Sentry.init do |config|
+  # ...
+  # Don't capture spans for any traces, even those sampled by the client calling this service.
+  config.traces_sampler = lambda { |sampling_context| 0.0 }
+end
+```
 
 ## Next Steps
 

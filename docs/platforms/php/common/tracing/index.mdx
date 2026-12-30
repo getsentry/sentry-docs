@@ -8,6 +8,8 @@ sidebar_section: features
 
 With [tracing](/concepts/key-terms/tracing/), Sentry follows requests and background jobs across services so you can see where they fail or slow down. Spans record each service and the operations inside it. Learn more in [Distributed Tracing](/concepts/key-terms/tracing/distributed-tracing/).
 
+<Include name="tracing-may-be-on.mdx" />
+
 <Alert>
 
 If you’re adopting Tracing in a high-throughput environment, we recommend testing prior to deployment to ensure that your service’s performance characteristics maintain expectations.
@@ -53,6 +55,98 @@ After you set up Relay, you should see a dramatic improvement to the impact on y
 If you're building with agents or LLMs in Laravel, you can extend your tracing setup to capture agent workflows, model calls, tool executions, and token usage. With tracing already enabled, the Laravel SDK automatically instruments the [Laravel AI](https://laravel.com/docs/13.x/ai-sdk) package.
 
 <PlatformLink to="/agent-tracing/">Set up Agent Tracing</PlatformLink> to get started.
+
+</PlatformSection>
+
+## Disabling Tracing
+
+<PlatformSection supported={["php.laravel"]}>
+
+To turn off tracing, remove `SENTRY_TRACES_SAMPLE_RATE` from your `.env` file. If you set `traces_sample_rate` or `traces_sampler` directly in `config/sentry.php`, set them to `null`.
+
+If you cache your configuration, run `php artisan config:cache` again to apply the change.
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+To turn off tracing, remove `traces_sample_rate` and `traces_sampler` from `config/packages/sentry.yaml`.
+
+</PlatformSection>
+
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+To turn off tracing, remove `traces_sample_rate` and `traces_sampler` from your `\Sentry\init()` call.
+
+</PlatformSection>
+
+### Disable Trace Continuation
+
+Removing these options stops this service from sending spans for any trace. Setting `traces_sample_rate` to `0` doesn't: it stops this service from starting new traces, but not from continuing a trace that was sampled by the client calling it. To send no spans while keeping tracing configured, set a sampler that always returns `0`:
+
+<PlatformSection supported={["php.laravel"]}>
+
+```php {filename:config/sentry.php}
+'traces_sampler' => [App\Exceptions\Sentry::class, 'tracesSampler'],
+```
+
+```php {filename:app/Exceptions/Sentry.php}
+<?php
+
+namespace App\Exceptions;
+
+class Sentry
+{
+    public static function tracesSampler(\Sentry\Tracing\SamplingContext $context): float
+    {
+        // Don't capture spans for any traces, even those sampled by the client calling this service.
+        return 0.0;
+    }
+}
+```
+
+</PlatformSection>
+
+<PlatformSection supported={["php.symfony"]}>
+
+{/* prettier-ignore */}
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    options:
+        traces_sampler: 'sentry.callback.traces_sampler'
+
+services:
+    sentry.callback.traces_sampler:
+        class: 'App\Service\Sentry'
+        factory: [ '@App\Service\Sentry', 'getTracesSampler' ]
+```
+
+```php {filename:src/Service/Sentry.php}
+<?php
+
+namespace App\Service;
+
+class Sentry
+{
+    public function getTracesSampler(): callable
+    {
+        // Don't capture spans for any traces, even those sampled by the client calling this service.
+        return fn (\Sentry\Tracing\SamplingContext $context): float => 0.0;
+    }
+}
+```
+
+</PlatformSection>
+
+<PlatformSection notSupported={["php.laravel", "php.symfony"]}>
+
+```php
+\Sentry\init([
+    // ...
+    // Don't capture spans for any traces, even those sampled by the client calling this service.
+    'traces_sampler' => fn (\Sentry\Tracing\SamplingContext $context): float => 0.0,
+]);
+```
 
 </PlatformSection>
 
