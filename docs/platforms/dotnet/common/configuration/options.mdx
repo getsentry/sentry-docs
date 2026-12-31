@@ -168,6 +168,12 @@ Grouping in Sentry is different for events with stack traces and without. As a r
 
 <SdkOption name="SendDefaultPii" type="bool" defaultValue="false">
 
+<Alert level="warning">
+
+`SendDefaultPii` is deprecated starting with version 7.2.0 and will be removed in the next major version. Use <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink> instead. To switch, see [Migrating From `SendDefaultPii`](#migrating-from-senddefaultpii).
+
+</Alert>
+
 If this flag is enabled, certain personally identifiable information (PII) is added by active integrations. By default, no such data is sent.
 
 <Alert>
@@ -192,7 +198,17 @@ Controls which categories of data the SDK's integrations collect automatically. 
 
 Calling `ConfigureDataCollection` opts you in to Data Collection. Every category you don't set uses the default below, which collects it, including user identity, and `SendDefaultPii` stops controlling those categories. If you haven't set `SendDefaultPii` to `true`, the SDK then starts sending data it didn't send before, such as IP addresses, cookies, and the headers of failed HTTP requests. Turn off the categories you don't need.
 
+Starting with version 7.2.0, that also includes the machine name, except on Android, iOS, and Mac Catalyst, and in MAUI and Blazor WebAssembly apps. To leave it out, set `HostName` to `false`.
+
 </Alert>
+
+To use the defaults for every category, call it without arguments. This overload is available starting with version 7.2.0:
+
+```csharp
+options.ConfigureDataCollection();
+```
+
+To change individual categories, pass a callback:
 
 ```csharp
 options.ConfigureDataCollection(dataCollection =>
@@ -202,8 +218,6 @@ options.ConfigureDataCollection(dataCollection =>
     dataCollection.HttpHeaders.Request = KeyValueCollectionBehavior.DenyList("forwarded", "-ip", "remote-", "via", "-user");
 });
 ```
-
-`ConfigureDataCollection` and its types are experimental and may change in a future release. Using them fails the build with the `SENTRY0001` compiler error until you suppress it. Suppress it where you use them with `#pragma warning disable SENTRY0001`, or for the whole project with `<NoWarn>$(NoWarn);SENTRY0001</NoWarn>`.
 
 | Field                  | Type                         | Default             | Controls                                                                                                                                                                      |
 | ---------------------- | ---------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -217,6 +231,7 @@ options.ConfigureDataCollection(dataCollection =>
 | `GraphQL.Variables`    | `bool`                       | `true`              | The variables of failed GraphQL client requests. GraphQL servers can echo variable values in error messages, which this option doesn't filter.                                |
 | `GenAI.Inputs`         | `bool`                       | `true`              | AI inputs recorded by `Sentry.Extensions.AI`: system instructions, prompt messages, tool definitions, and tool call arguments.                                                |
 | `GenAI.Outputs`        | `bool`                       | `true`              | AI outputs recorded by `Sentry.Extensions.AI`: response text and tool call results.                                                                                           |
+| `HostName`             | `bool`                       | `true`              | The machine name, sent as the server name. See below.                                                                                                                         |
 
 `HttpBodies` is a set of flags:
 
@@ -235,6 +250,14 @@ Combine flags with `|`, or use `HttpBodyTypes.None` to collect no bodies.
 
 You can also assign `true` (the same as `DenyList()`) or `false` (the same as `Off`).
 
+`HostName` controls the machine name (`Environment.MachineName`), which the SDK sends as the server name of events, as `SERVER_NAME` in the request data of ASP.NET Core events and transactions, and as `server.address` on logs and metrics. If you set <PlatformLink to="/configuration/options/#ServerName">`ServerName`</PlatformLink>, the SDK always sends that as the server name instead. `HostName` is available starting with version 7.2.0.
+
+On desktop, the machine name often includes the user's name. To leave it out of any app, including ASP.NET Core and ASP.NET apps, set `HostName` to `false`.
+
+`HostName` has no effect on Android, iOS, and Mac Catalyst, or in apps that use the Sentry MAUI or Blazor WebAssembly packages. Those apps run on a user's device, so the SDK never sends the machine name as the server name or as `server.address` there. Before version 7.2.0, they sent it when `SendDefaultPii` was `true`. To keep sending it, set `ServerName` to `Environment.MachineName`.
+
+Until you call `ConfigureDataCollection`, the SDK sends the machine name only when `SendDefaultPii` is also `true`. ASP.NET Core events and transactions, and ASP.NET request events, don't need `SendDefaultPii`: they include the machine name unless you set `HostName` to `false`.
+
 Terms match key names as case-insensitive substrings. The built-in sensitive terms are `auth`, `token`, `secret`, `password`, `passwd`, `pwd`, `key`, `jwt`, `bearer`, `sso`, `saml`, `csrf`, `xsrf`, `credentials`, `session`, `sid`, and `identity`. They always apply, even to keys that match an allow-list term. Cookie names are also matched against extra terms for common session and sign-in cookies, such as `remember`, `__secure-`, and `.aspnetcore.`.
 
 The built-in list doesn't match headers that identify an end user, such as `X-Forwarded-For` or `X-Real-IP`. To filter those too, add `forwarded`, `-ip`, `remote-`, `via`, and `-user` to a deny list, as in the example above.
@@ -245,7 +268,7 @@ Where an integration has its own option for the same data, that option wins: `Ma
 
 <PlatformSection supported={["dotnet.aspnetcore", "dotnet.extensions-hosting", "dotnet.blazor-server", "dotnet.blazor-webassembly", "dotnet.aws-lambda", "dotnet.google-cloud-functions"]}>
 
-You can also configure Data Collection in `appsettings.json`, under `Sentry:DataCollection`. The section opts you in just like calling `ConfigureDataCollection`, and it doesn't produce the `SENTRY0001` diagnostic.
+You can also configure Data Collection in `appsettings.json`, under `Sentry:DataCollection`. The section opts you in just like calling `ConfigureDataCollection`.
 
 ```json {filename:appsettings.json}
 {
@@ -301,9 +324,36 @@ Until you call `ConfigureDataCollection`, each category keeps the behavior it ha
 | Generative AI inputs and outputs          | Always collected, unless you turn off `RecordInputs` or `RecordOutputs`.        |
 | SQL statements                            | Sent as the database client issued them, without sanitizing.                    |
 
-If you used `SendDefaultPii = false` and want to keep that behavior, either don't call `ConfigureDataCollection`, or call it and turn off every category you don't want collected. If you used `SendDefaultPii = true`, calling `ConfigureDataCollection` without changing any field collects the same categories, with one difference: SQL statements are sanitized. Keep `SendDefaultPii = true` as well if you rely on what it still controls, described below.
+If you used `SendDefaultPii = true`, replace it with `ConfigureDataCollection`:
 
-`SendDefaultPii` still controls a few things Data Collection doesn't cover yet. While it's `false`, the SDK replaces credentials in URLs in breadcrumbs and span descriptions with `[Filtered]`. While it's `true`, the SDK sends the machine name as <PlatformIdentifier name="ServerName" /> outside ASP.NET and ASP.NET Core, and the deprecated `Sentry.OpenTelemetry` integration sets the user.
+```csharp
+options.ConfigureDataCollection();
+```
+
+This collects the same categories, with one difference: SQL statements are sanitized.
+
+If you used `SendDefaultPii = false`, you can remove it, since `false` is the default. If you also want to call `ConfigureDataCollection`, this is the closest equivalent:
+
+```csharp
+options.ConfigureDataCollection(dataCollection =>
+{
+    dataCollection.UserInfo = false;
+    dataCollection.Cookies = KeyValueCollectionBehavior.Off;
+    dataCollection.HttpBodies = HttpBodyTypes.IncomingRequest;
+    dataCollection.GraphQL.Document = false;
+    dataCollection.GraphQL.Variables = false;
+    dataCollection.HostName = false;
+});
+```
+
+It still differs from `SendDefaultPii = false` in a few ways:
+
+- Failed outgoing HTTP requests include their headers, which follow `HttpHeaders`, and their URL fragment, which follows `UrlQueryParams`.
+- SQL statements are sanitized.
+- ASP.NET Core events and transactions, and ASP.NET request events, leave out the machine name, which `SendDefaultPii = false` sent. To keep sending it there, remove `dataCollection.HostName = false`.
+- Credentials in URLs that your app adds to breadcrumbs or span descriptions, such as `https://user:password@example.com`, are sent as they are. The SDK still removes them from the URLs it records itself.
+
+Once you call `ConfigureDataCollection`, `SendDefaultPii` controls only one thing: whether the deprecated <PlatformLink to="/tracing/instrumentation/opentelemetry/">`Sentry.OpenTelemetry`</PlatformLink> integration sets the user from ASP.NET Core. If you rely on that, keep `SendDefaultPii = true` as well.
 
 </SdkOption>
 
@@ -311,7 +361,7 @@ If you used `SendDefaultPii = false` and want to keep that behavior, either don'
 
 This option can be used to supply a server name. When provided, the name of the server is sent along and persisted in the event. For many integrations, the server name actually corresponds to the device hostname, even in situations where the machine is not actually a server.
 
-For ASP.NET and ASP.NET Core applications, the value will default to the server's name. For other application types, the value will default to the computer's name only when the `SendDefaultPii` is set to `true`, because the computer's name can be considered personally identifiable information (PII) in the case of a desktop or mobile application.
+If you don't set it, the `HostName` category of <PlatformLink to="/configuration/options/#ConfigureDataCollection">`ConfigureDataCollection`</PlatformLink> controls whether the SDK sends the machine name instead.
 
 </SdkOption>
 
