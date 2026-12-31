@@ -351,7 +351,7 @@ BuildKit is enabled by default in Docker 23.0 and later. For older versions, set
 
 ### Multi-Stage Dockerfiles
 
-If your Dockerfile has separate stages for `dotnet build` and `dotnet publish` (a common pattern for ASP.NET Core apps), Sentry CLI only needs to run during the **build** stage, where the auth token is mounted.
+If your Dockerfile has separate stages for `dotnet build` and `dotnet publish` (a common pattern for ASP.NET Core apps), Sentry CLI only needs to run during the **build** stage, where the auth token is mounted. Fully trimmed and Native AOT apps need it during the **publish** stage instead; see [Fully Trimmed and Native AOT Apps](#fully-trimmed-and-native-aot-apps).
 
 By default, `dotnet publish` runs its own implicit build. That would invoke Sentry CLI again — and because the auth token is deliberately scoped to the build stage's `RUN` (so it never reaches the publish stage or the final image), the second run would fail. Pass `--no-build --no-restore` so `dotnet publish` reuses the build stage's output instead of recompiling, plus `-p:UseSentryCLI=false` as an extra safeguard:
 
@@ -390,3 +390,26 @@ WORKDIR /app
 COPY --from=publish /app/publish .
 ENTRYPOINT ["dotnet", "MyWebApp.dll"]
 ```
+
+### Fully Trimmed and Native AOT Apps
+
+Full trimming (`PublishTrimmed=true`, unless you set `TrimMode=partial`) and Native AOT (`PublishAot=true`) create the binaries your image ships during `dotnet publish`, with new debug IDs. The debug files uploaded during `dotnet build` don't match them, so Sentry can't symbolicate stack traces from your app.
+
+Run Sentry CLI during `dotnet publish` instead. Starting from the [complete example](#complete-example):
+
+- Mount the secret for the `RUN` instruction that runs `dotnet publish`, instead of the one that runs `dotnet build`.
+- Move `-p:UseSentryCLI=false` from `dotnet publish` to `dotnet build`, which no longer has the token.
+- Remove `--no-build` from `dotnet publish`, so that it builds the app and runs Sentry CLI.
+- Remove `-p:UseAppHost=false`, which trimmed apps don't support because they're self-contained.
+
+```dockerfile
+RUN dotnet build "MyWebApp.csproj" --no-restore -c Release -p:UseSentryCLI=false
+
+FROM build AS publish
+RUN --mount=type=secret,id=sentry_auth_token,env=SENTRY_AUTH_TOKEN \
+    dotnet publish "MyWebApp.csproj" -c Release -o /app/publish --no-restore
+```
+
+This needs version 7.1.0 or later of the Sentry SDK for Native AOT apps, and 7.2.0 or later for fully trimmed apps. Before 7.2.0, the SDK uploads a trimmed app's PDBs from before trimming, even during `dotnet publish`. For a workaround, see [Source Context in Trimmed Apps](/platforms/dotnet/troubleshooting/#source-context-in-trimmed-apps).
+
+A Native AOT Dockerfile also needs the [Native AOT prerequisites](https://learn.microsoft.com/dotnet/core/deploying/native-aot/#prerequisites) in the build stage, and a final stage that runs the native executable instead of `dotnet MyWebApp.dll`.
