@@ -185,7 +185,9 @@ When a log entry becomes an event, each property in its message template is adde
 logger.LogError("Payment failed for order {OrderId} in {Region}", orderId, region);
 ```
 
-Only `string`, `enum`, non-empty `Guid` and primitive values such as `int` or `bool` become tags. Other values, such as `decimal` or `DateTime`, only appear in the formatted message. Tag values are limited to 200 characters, so attach a complex object as [context](enriching-events/context/) instead.
+Only `string`, `enum`, non-empty `Guid` and primitive values such as `int` or `bool` become tags. Other values, such as `decimal` or `DateTime`, only appear in the formatted message. Tag values are limited to 200 characters, so rather than serializing a complex object into a `string` property, attach it as [context](enriching-events/context/).
+
+[`TagFilters`](#tagfilters) doesn't drop these tags. To remove one, call `UnsetTag` on the event in `SetBeforeSend`.
 
 ### Logger Scopes
 
@@ -202,6 +204,8 @@ using (logger.BeginScope(new Dictionary<string, string>
 }
 ```
 
+In an ASP.NET Core request, the state stays on the scope until the request ends, even after the returned object is disposed.
+
 How the state is added depends on its type:
 
 | State                                              | Added as                                                |
@@ -212,11 +216,13 @@ How the state is added depends on its type:
 | `(string, string)` tuple, except on .NET Framework | A tag, if the second value isn't empty                  |
 | Any other type                                     | Extra data named `state`                                |
 
+A message template, such as `BeginScope("Order {OrderId}", orderId)`, is passed as `KeyValuePair<string, object>` pairs. Only its `string` values become tags, so a numeric `orderId` is dropped, and the template itself is added as a tag named `OriginalFormat`.
+
 To change this mapping, set `SentryScopeStateProcessor` in `SentrySdk.Init` to your own `ISentryScopeStateProcessor`.
 
 <Alert>
 
-When `IsGlobalModeEnabled` is `true`, the default in MAUI, Blazor WebAssembly and mobile apps, `BeginScope` doesn't add anything to the scope.
+When `IsGlobalModeEnabled` is `true`, the default in MAUI, Blazor WebAssembly and mobile apps, `BeginScope` doesn't add anything to the scope. Message template properties still become tags.
 
 </Alert>
 
