@@ -16,6 +16,7 @@ import {useOnClickOutside} from 'sentry-docs/clientUtils';
 import {isDeveloperDocs} from 'sentry-docs/docsSite.mjs';
 import {openKapa, prefetchKapa} from 'sentry-docs/lib/kapa';
 import {DocMetrics} from 'sentry-docs/metrics';
+import {isLocalStorageAvailable} from 'sentry-docs/utils';
 
 import {MagicIcon} from '../cutomIcons/magic';
 import {Logo} from '../logo';
@@ -136,6 +137,9 @@ export function Search({
 
   // Load stored platforms on mount
   useEffect(() => {
+    if (!isLocalStorageAvailable()) {
+      return;
+    }
     const isSdkAgnosticPath = SDK_AGNOSTIC_PATH_PREFIXES.some(prefix =>
       pathname?.startsWith(prefix)
     );
@@ -159,7 +163,9 @@ export function Search({
   // Update stored platforms when they change
   useEffect(() => {
     if (searchPlatforms.length > 0) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(searchPlatforms));
+      if (isLocalStorageAvailable()) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(searchPlatforms));
+      }
       setCurrentSearchPlatforms(searchPlatforms);
     }
   }, [searchPlatforms]);
