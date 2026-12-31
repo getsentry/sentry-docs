@@ -919,10 +919,36 @@ The setups below require `sentry-android-navigation3` `8.62.0` or later. Earlier
 **Supported:**
 
 - A single-Activity app with one `NavDisplay` and `SentryNavEffect` pair.
+- A `NavDisplay` that switches between several back stacks, such as one per tab, with one `SentryNavEffect` that receives the selected back stack.
 - A multi-Activity app where each Activity has at most one `NavDisplay` and `SentryNavEffect` pair.
 - A multi-Fragment app where each Fragment has at most one `NavDisplay` and `SentryNavEffect` pair (and the host Activity or Activities have no `SentryNavEffect`(s) of their own).
 - A `ViewPager2` whose pages are Fragments, each with at most one `NavDisplay` and `SentryNavEffect` pair.
+- Fragments that you switch between with `hide()` and `show()`, such as bottom navigation tabs, each with at most one `NavDisplay` and `SentryNavEffect` pair. You must also call `setMaxLifecycle()` whenever you hide or show one of them. See [How to Hide and Show Fragments](#how-to-hide-and-show-fragments).
 - An Activity or Fragment with its own `NavDisplay` and `SentryNavEffect` pair that stays visible beneath a `DialogFragment` or translucent Activity with its own pair.
+
+<Expandable permalink title="How to Hide and Show Fragments">
+
+`SentryNavEffect` uses the lifecycle of each Fragment's view to determine which Fragment the user is on. [`hide()`](https://developer.android.com/reference/androidx/fragment/app/FragmentTransaction#hide(androidx.fragment.app.Fragment)) and [`show()`](https://developer.android.com/reference/androidx/fragment/app/FragmentTransaction#show(androidx.fragment.app.Fragment)) change a Fragment's visibility but not its lifecycle, so a hidden Fragment can stay `RESUMED`.
+
+If you hide or show a Fragment that calls `SentryNavEffect`, you must also call [`setMaxLifecycle()`](https://developer.android.com/reference/androidx/fragment/app/FragmentTransaction#setMaxLifecycle(androidx.fragment.app.Fragment,androidx.lifecycle.Lifecycle.State)) in the same transaction. Set the hidden Fragment to `STARTED` and the visible Fragment to `RESUMED`:
+
+```kotlin
+supportFragmentManager
+    .beginTransaction()
+    .hide(previousTab)
+    .setMaxLifecycle(previousTab, Lifecycle.State.STARTED)
+    .show(selectedTab)
+    .setMaxLifecycle(selectedTab, Lifecycle.State.RESUMED)
+    .commit()
+```
+
+The hidden Fragment will then receive `onPause()`, and it will receive `onResume()` when you show it again. If you add a Fragment that starts out hidden, set it to `STARTED` in the transaction that adds it.
+
+Without `setMaxLifecycle()`, Sentry may treat a hidden Fragment as the current one. Errors may then have the hidden Fragment's screen name and back stack, and navigation in the visible Fragment may not create transactions.
+
+You don't need to call `setMaxLifecycle()` if you switch Fragments with `replace()`, or if they're pages of a `ViewPager2` that uses `FragmentStateAdapter`.
+
+</Expandable>
 
 <Alert>
 
@@ -944,7 +970,7 @@ They also assume that `SentryNavEffect` is **_not_** called from content rendere
 `SentryNavEffect` treats the top entry in your back stack as the current screen. That works well for most Nav3 setups, but it means that `SentryNavEffect` does **_not_**:
 
 - understand the concept of Nav3 [Scenes](https://developer.android.com/guide/navigation/navigation-3/scenes) or multi-pane layouts
-- track multiple back stacks with one `SentryNavEffect` instance
+- track more than one back stack at a time (if you switch between back stacks, such as one per tab, pass the selected one to `SentryNavEffect`)
 - make special accommodations for [predictive back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture) gestures (e.g., spans produced by predictively rendered composables may appear under the current destination's transaction)
 
 ## Navigation 2 and Navigation 3 Interoperability
