@@ -44,6 +44,8 @@ Run the agent span in the caller's active trace context. For calls between servi
 
 To group turns into a [Conversation](/product/agents/conversations/), set the `gen_ai.conversation.id` attribute (`span.set_attribute()`) on each agent, chat, and tool span, using the application's existing chat or session ID. Reuse that ID across turns and traces. If the application has no such ID, you can generate one and reuse it the same way, or leave it out. Spans without a conversation ID don't show up in Conversations.
 
+To name the conversation yourself instead of using a generated title, set `gen_ai.conversation.title` (`span.set_attribute()`) on any span that has a conversation ID. See [Set a Custom Title](/product/agents/conversations/#set-a-custom-title).
+
 Complex values (messages, tool definitions, arrays) must be **JSON strings** — span attributes only accept primitives.
 
 Prompt, response, and tool content can contain PII. The SDK doesn't filter attributes you set manually, so the `data_collection` option doesn't affect them. Decide what to record before you set these attributes. To learn how automatic integrations handle this data, see <PlatformLink to="/agent-tracing/#privacy-controls">Privacy Controls</PlatformLink>.
@@ -90,7 +92,7 @@ with sentry_sdk.start_span(
         )
 ```
 
-Keep system prompts in `gen_ai.system_instructions`, not inside `gen_ai.input.messages`. [Conversation titles](/product/agents/conversations/#conversation-titles) are derived from the first user message in the input messages.
+Keep system prompts in `gen_ai.system_instructions`, not inside `gen_ai.input.messages`. [Conversation titles](/product/agents/conversations/#conversation-titles) are derived from the first user message in the input messages, unless you set a custom title.
 
 `gen_ai.usage.input_tokens` is the total input token count, including cache-read and cache-write tokens. `gen_ai.usage.output_tokens` includes reasoning tokens. Cache and reasoning attributes are subsets of those totals, so don't add them to the totals again. Sentry uses the model identifiers and token totals to calculate [model costs](/product/agents/costs/).
 

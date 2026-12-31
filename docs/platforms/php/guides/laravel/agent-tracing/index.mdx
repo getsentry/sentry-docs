@@ -177,4 +177,24 @@ Integration::setConversationId($conversationId);
 
 The ID applies to the AI spans started afterwards in the current trace, so a transaction must be active. Pass `null` to stop adding it.
 
+### Setting a Conversation Title
+
+By default, Sentry generates a <Link to="/product/agents/conversations/#conversation-titles">conversation title</Link> from the first user message. Laravel AI also stores a title for each conversation it remembers, but the integration doesn't send it. To show that title in Sentry, set it on the current span after the agent responds, together with the conversation ID:
+
+```php
+use Laravel\Ai\Models\Conversation;
+use Sentry\SentrySdk;
+
+$response = $agent->prompt($message);
+
+SentrySdk::getCurrentHub()->getSpan()?->setData([
+    'gen_ai.conversation.id' => $response->conversationId,
+    'gen_ai.conversation.title' => Conversation::find($response->conversationId)?->title,
+]);
+```
+
+The `Conversation` model requires `laravel/ai` 0.7.0 or later. If you store titles elsewhere, pass your own string instead. A span can only belong to one conversation, so if a request handles several, set each title on a separate span. For renames and limits, see <Link to="/product/agents/conversations/#set-a-custom-title">Set a Custom Title</Link>.
+
+### Conversations Outside HTTP Requests
+
 For CLI commands and other non-HTTP entry points, create a transaction around each agent call so the AI spans are captured.
