@@ -31,8 +31,8 @@ The Sentry SDK loads some scripts and workers itself, so it creates its own poli
 
 | Policy          | Created by                                                           | Used for                                                                                                                                                                                                                                                                                                                                                     |
 | --------------- | -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `sentry-sdk`    | The Browser SDK (npm packages and CDN bundles)                       | The Session Replay compression worker, the <PlatformLink to="/session-replay/#canvas-recording">canvas recording</PlatformLink> worker, integrations loaded with `lazyLoadIntegration` (for example, <PlatformLink to="/user-feedback/configuration/#feedbackasyncintegration">`feedbackAsyncIntegration`</PlatformLink>), and the `showReportDialog` script |
-| `sentry-loader` | The <PlatformLink to="/install/loader/">Loader Script</PlatformLink> | Loading the SDK bundle from the CDN                                                                                                                                                                                                                                                                                                                          |
+| `sentry-sdk`    | The Browser SDK (npm packages and CDN bundles)                       | The Session Replay compression worker, the <PlatformLink to="/session-replay/#canvas-recording" notSupported={["javascript.wasm"]}>canvas recording</PlatformLink><PlatformLink to="/session-replay/#canvas-recording" supported={["javascript.wasm"]} fallbackPlatform="javascript">canvas recording</PlatformLink> worker, integrations loaded with `lazyLoadIntegration` (for example, <PlatformLink to="/user-feedback/configuration/#feedbackasyncintegration">`feedbackAsyncIntegration`</PlatformLink>), and the `showReportDialog` script |
+| `sentry-loader` | The <PlatformLink to="/install/loader/" fallbackPlatform="javascript">Loader Script</PlatformLink> | Loading the SDK bundle from the CDN                                                                                                                                                                                                                                                                                                                          |
 
 Both policies only accept the URLs Sentry loads itself and reject any other URL, so allowing them doesn't let other scripts through.
 
@@ -53,13 +53,13 @@ If you don't use the Loader Script, you can leave out `sentry-loader`. If you se
 />
 ```
 
-Trusted Types don't replace your other CSP directives. You still need to allow the SDK's sources in `script-src`, `connect-src`, and `worker-src`. See the <PlatformLink to="/session-replay/#content-security-policy-csp">Session Replay CSP</PlatformLink> and <PlatformLink to="/install/loader/#content-security-policy">Loader Script CSP</PlatformLink> docs.
+Trusted Types don't replace your other CSP directives. You still need to allow the SDK's sources in `script-src`, `connect-src`, and `worker-src`. See the <PlatformLink to="/session-replay/#content-security-policy-csp" notSupported={["javascript.wasm"]}>Session Replay CSP</PlatformLink><PlatformLink to="/session-replay/#content-security-policy-csp" supported={["javascript.wasm"]} fallbackPlatform="javascript">Session Replay CSP</PlatformLink> and <PlatformLink to="/install/loader/#content-security-policy" fallbackPlatform="javascript">Loader Script CSP</PlatformLink> docs.
 
 ### Multiple SDK Versions on One Page
 
 A browser only lets a page create a policy name once. Copies of the SDK with the same version share one `sentry-sdk` policy, so a CDN bundle and its add-on bundles work without changes.
 
-If your page runs different SDK versions, for example in <PlatformLink to="/best-practices/micro-frontends/">micro frontends</PlatformLink>, each version creates its own `sentry-sdk` policy. Add `'allow-duplicates'` so all of them can be created:
+If your page runs different SDK versions, for example in <PlatformLink to="/best-practices/micro-frontends/" fallbackPlatform="javascript">micro frontends</PlatformLink>, each version creates its own `sentry-sdk` policy. Add `'allow-duplicates'` so all of them can be created:
 
 ```text
 Content-Security-Policy: require-trusted-types-for 'script'; trusted-types my-app-policy sentry-sdk 'allow-duplicates'
@@ -77,4 +77,4 @@ If your page enforces Trusted Types and your `trusted-types` directive doesn't l
 
 Set `debug: true` to have the SDK log a warning that names the missing policy.
 
-If you use a custom compression worker, see <PlatformLink to="/session-replay/configuration/#trusted-types">Using a Custom Compression Worker</PlatformLink>.
+If you use a custom compression worker, see <PlatformLink to="/session-replay/configuration/#trusted-types" notSupported={["javascript.wasm"]}>Using a Custom Compression Worker</PlatformLink><PlatformLink to="/session-replay/configuration/#trusted-types" supported={["javascript.wasm"]} fallbackPlatform="javascript">Using a Custom Compression Worker</PlatformLink>.
