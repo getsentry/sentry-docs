@@ -3,6 +3,12 @@ title: Rate Limiting
 sidebar_order: 5
 ---
 
+<Alert>
+  This document uses key words such as "MUST", "SHOULD", and "MAY" as defined
+  in [RFC 2119](https://www.ietf.org/rfc/rfc2119.txt) to indicate requirement
+  levels.
+</Alert>
+
 Rate limits are communicated to SDKs via status codes and response headers. For regular rate limit responses, we emit a [`429`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429) status code and specify a [`Retry-After`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Retry-After) header.
 
 In addition to `Retry-After`, Sentry (Relay) also includes a special response header `X-Sentry-Rate-Limits` containing a detailed list of all rate limits that apply per data category.
@@ -78,6 +84,19 @@ Guidelines for how SDKs should determine the current rate limits:
 - Always keep the maximum rate limit if multiple rate limits reference the same category. If a new rate limit is shorter than an already stored rate limit, then keep the longer one.
 - `X-Sentry-Rate-Limits` returned in `200 OK` responses should be treated like on 429 responses. Sentry may choose to respond with `200 OK` regardless of a rate limit or may choose to inform a client proactively about a rate limit that is unrelated to the current request. This happens specifically for *reject-all quotas* to prevent clients from sending requests.
 
+### Stage 3: Drop Rate-Limited Items
+
+SDKs **MUST** drop an item while any of its [categories](#definitions) is rate limited. These items have more than one category:
+
+- Logs: `log_item` and `log_byte`.
+- Metrics: `trace_metric` and `trace_metric_byte`.
+- Attachments: `attachment` and `attachment_item`.
+- Transaction profiles: `profile`, and either `profile_backend` or `profile_ui`.
+
+SDKs **MUST NOT** drop `event.minidump` and `event.applecrashreport` attachments because of an `attachment` or `attachment_item` limit. Relay creates error events from them, so the `error` limit applies instead.
+
+When SDKs drop an error, transaction, or feedback because of a rate limit, they **MUST** also drop the attachments and profile that belong to it.
+
 ## Definitions
 
 As stated earlier, SDKs can ignore the `scope` dimension. These definitions are here as a supplement to explain what the `X-Sentry-Rate-Limits` header is made of.
@@ -92,7 +111,8 @@ While these [data categories](https://github.com/getsentry/relay/blob/master/rel
   - `log_item`: Log events.
   - `log_byte`: Log bytes stored.
   - `security`: Events with event_type `csp`
-  - `attachment`: Attachment bytes stored (unused for rate limiting)
+  - `attachment`: Attachment bytes stored.
+  - `attachment_item`: Number of attachments.
   - `session`: Session update events
   - `replay`: Session Replays
   - `feedback`: User Feedbacks
@@ -107,6 +127,8 @@ While these [data categories](https://github.com/getsentry/relay/blob/master/rel
   - `profile_chunk_ui`: Continuous Profiling chunks for UI platforms.
   - `profile_backend`: Transaction profiles for backend platforms.
   - `profile_ui`: Transaction profiles for UI platforms.
+
+  Relay treats `android`, `cocoa`, and `javascript` as UI platforms, and all others as backend platforms.
 
 - **Scope**: The unit / model in Sentry that quotas are enforced for.
   - `organization`
