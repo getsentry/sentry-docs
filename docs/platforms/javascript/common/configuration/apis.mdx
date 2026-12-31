@@ -1848,13 +1848,13 @@ If you want to customize instrumentation, you can use `Sentry.handleRequest()` a
   {
     name: "trackClientIp",
     type: "boolean",
-    description: "When enabled, Sentry attaches the client's IP address to the event. This requires your Astro app to be configured for SSR or Hybrid rendering.",
+    description: "Deprecated in 11.30.0 and will be removed in v12. Use dataCollection.userInfo in your server-side Sentry.init() instead. When enabled, Sentry attaches the client's IP address to the event. This requires your Astro app to be configured for SSR or Hybrid rendering.",
     defaultValue: "dataCollection.userInfo" },
   ]}
 >
 Returns an Astro middleware handler that instruments incoming server requests with Sentry error and performance monitoring. It lets you control which additional data should be added to recorded request spans.
 
-`trackClientIp` defaults to the value of <PlatformLink to="/configuration/options/#dataCollection">`dataCollection.userInfo`</PlatformLink>, which defaults to `true`.
+The `trackClientIp` option is deprecated since version `11.30.0` and will be removed in v12. `trackClientIp: false` alone doesn't stop the SDK from collecting the client IP address. To do that, set <PlatformLink to="/configuration/options/#dataCollection">`dataCollection: { userInfo: false }`</PlatformLink> in your server-side `Sentry.init()`.
 
 If you have multiple request handlers, make sure to add the Sentry middleware as the first handler in the sequence.
 
@@ -1871,9 +1871,7 @@ import * as Sentry from "@sentry/astro";
 import { sequence } from "astro:middleware";
 
 export const onRequest = sequence(
-  Sentry.handleRequest({
-    trackClientIp: true, // defaults to dataCollection.userInfo
-  })
+  Sentry.handleRequest()
   // other middleware handlers
 );
 ```
