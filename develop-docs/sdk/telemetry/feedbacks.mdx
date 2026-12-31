@@ -2,12 +2,15 @@
 title: Feedback
 description: Collecting qualitative user input with optional attachments, replay links, and error associations.
 spec_id: sdk/telemetry/feedbacks
-spec_version: 1.5.0
+spec_version: 1.6.0
 spec_status: stable
 spec_depends_on:
   - id: sdk/foundations/transport/envelopes
     version: ">=1.0.0"
 spec_changelog:
+  - version: 1.6.0
+    date: 2026-12-15
+    summary: Added optional `source` feedback context attribute and candidate agent feedback requirements for MCP servers
   - version: 1.5.0
     date: 2026-09-15
     summary: Added draft client-side input validation requirements, clarified Unicode message length and server limits
@@ -217,6 +220,28 @@ The `contexts.feedback` object carries user-provided feedback data:
 | `url` | String | **OPTIONAL** | 1.0.0 | URL of the webpage the user was on when submitting feedback. May be used for search or alerts. |
 | `associated_event_id` | String | **OPTIONAL** | 1.0.0 | Identifier of an error event in the same project. Links a related error in the feedback UI. |
 | `replay_id` | String | **OPTIONAL** | 1.0.0 | Identifier of a related Session Replay in the same project. Sentry uses this to render a Replay clip in the feedback UI. |
+| `source` | String | **OPTIONAL** | 1.6.0 | Where the feedback came from. Known values: `widget` (an SDK feedback widget), `api` (the capture feedback API), and `mcp_agent` (an AI agent through an MCP server, see [Agent Feedback](#agent-feedback)). Sentry treats feedback without a `source` as ordinary user feedback. |
+
+</SpecSection>
+
+<SpecSection id="agent-feedback" status="candidate" since="1.6.0">
+
+### Agent Feedback
+
+Agent feedback is feedback that an AI agent sends through an MCP server, for example from a feedback tool the server exposes, instead of a person filling in a form. It uses the same `feedback` envelope item and [feedback payload](#feedback-payload) as user feedback. No new item type, headers, or required fields are needed.
+
+SDKs that send agent feedback **MUST** set `contexts.feedback.source` to `mcp_agent`. Sentry uses this value to identify agent feedback. All other requirements for feedback, including the `message` requirements and the [SDK pipeline](#sdk-pipeline), apply unchanged.
+
+SDKs **SHOULD** set the following event-level `tags` on agent feedback:
+
+| Tag | Values | Required | Description |
+|-----|--------|----------|-------------|
+| `feedback.kind` | `missing`, `broken`, `confusing`, `idea` | **RECOMMENDED** | What the agent reports: no tool could do the task, a tool failed or returned something wrong, a tool or its description was unclear, or a suggestion. |
+| `feedback.impact` | `blocked`, `worked_around`, `friction` | **RECOMMENDED** | How the problem affected the task: the agent could not finish, finished another way, or finished with more effort than it should have taken. |
+| `feedback.tool` | String | **OPTIONAL** | Exact name of the reported tool, when the feedback is about one tool. It **MUST** match the tool name recorded on that tool's call spans. |
+| `mcp.session.id` | String | **OPTIONAL** | MCP session identifier, when available. It **MUST** match the `mcp.session.id` recorded on the session's tool call spans. |
+
+Sentry uses this data to show the tool calls related to an agent feedback. It matches tool call spans by `mcp.session.id` when present, and otherwise by the user or trace context of the feedback event, then highlights the calls to the tool named in `feedback.tool`. SDKs **SHOULD** therefore send agent feedback with the scope data of the MCP request that produced it, as the [SDK pipeline](#sdk-pipeline) already requires.
 
 </SpecSection>
 
@@ -274,6 +299,30 @@ Naming **SHOULD** follow the SDK's language conventions:
       "associated_event_id": "32fd1995636d446385016e2747623e11",
       "replay_id": "82840977e85b4ed3bc27f7b5b25cec15"
     }
+  }
+}
+```
+
+### Agent Feedback Payload
+
+```json
+{
+  "event_id": "c1a8e3f27b5d4f0e9a6b2d4c8e1f3a57",
+  "timestamp": 1797292800.0,
+  "platform": "node",
+  "level": "info",
+  "contexts": {
+    "feedback": {
+      "message": "search_events returned an empty list for a query that matches events in the Sentry UI.",
+      "name": "MCP agent",
+      "source": "mcp_agent"
+    }
+  },
+  "tags": {
+    "feedback.kind": "broken",
+    "feedback.impact": "worked_around",
+    "feedback.tool": "search_events",
+    "mcp.session.id": "6f1c2a9e-3b4d-4e8f-9a0b-1c2d3e4f5a6b"
   }
 }
 ```
