@@ -12,6 +12,7 @@ when viewing stack traces.
 
 While you can always run Sentry CLI from the command line manually, we've made it easier by including it in the `Sentry`
 NuGet package, and providing properties to enable it from your build.
+The package includes Sentry CLI v3. To use Sentry CLI v4 instead, see [Using Sentry CLI v4](#using-sentry-cli-v4).
 
 ## Authentication
 
@@ -45,6 +46,7 @@ However, we generally recommend the following:
   ```
 
   You do not need to separately install Sentry CLI on your build server, as it is already provided by the Sentry NuGet package.
+  With [`SentryUseCLIv4`](#using-sentry-cli-v4), the build downloads it instead.
 
 - If building inside a **Docker container**, use a [BuildKit secret](https://docs.docker.com/build/building/secrets/) to pass the auth token securely.
   See [Building with Docker](#building-with-docker) below for a complete example.
@@ -159,6 +161,8 @@ The project slug for the specific Sentry project you are using.
 
 The URL to your Sentry server. Required only if self-hosting Sentry. (Do not use with sentry.io.)
 
+With [`SentryUseCLIv4`](#SentryUseCLIv4), set this property instead of a `url` in a `.sentryclirc` file.
+
 </SdkOption>
 
 ### Optional MSBuild Properties
@@ -263,6 +267,75 @@ them, be very careful that their values are not committed to source control or a
 A more secure approach is to set authentication via environment variable or `~/.sentryclirc` file,
 
 </Alert>
+
+## Using Sentry CLI v4
+
+The `Sentry` NuGet package includes Sentry CLI v3 and uses it by default. You can opt in to Sentry CLI v4, which fixes two causes of [missing source context](/platforms/dotnet/troubleshooting/#missing-source-context):
+
+- The build uploads source files that have a SourceLink URL. Sentry CLI v3 skips them.
+- When `SentryUploadSymbols` and `SentryUploadSources` are both on, the build uploads symbols before sources, so Sentry no longer deletes the uploaded source code.
+
+<SdkOption name="SentryUseCLIv4" type="bool" defaultValue="false" availableSince="7.2.0">
+
+Set to `true` to use Sentry CLI v4 instead of the v3 that the `Sentry` NuGet package includes:
+
+```xml
+<SentryUseCLIv4>true</SentryUseCLIv4>
+```
+
+</SdkOption>
+
+### How the Build Gets Sentry CLI v4
+
+The package doesn't include Sentry CLI v4. The first build that needs it downloads the Sentry CLI file for the build machine from `downloads.sentry-cdn.com`, verifies its SHA-256 hash, and caches it in the `.sentry-cli` folder of your NuGet packages folder (usually `~/.nuget/packages`). Later builds use the cached file.
+
+- If the download fails, the build shows the warning "Could not download the Sentry CLI" and skips uploads and release creation.
+- To build without downloading Sentry CLI, for example on a build machine without internet access, set [`SentryCLIDirectory`](#SentryCLIDirectory).
+- Sentry CLI v4 has no builds for 32-bit machines. On those, the build shows a warning and skips uploads and release creation.
+
+<SdkOption name="SentryCLIDirectory" type="string">
+
+The folder that holds the Sentry CLI file. With `SentryUseCLIv4`, the build uses the file in this folder and doesn't download one. A relative path starts from the project's folder.
+
+The folder must contain the Sentry CLI v4 file for your build machine:
+
+| Build machine                       | File                       |
+| ----------------------------------- | -------------------------- |
+| Windows x64                         | `sentry-windows-x64.exe`   |
+| Windows Arm64                       | `sentry-windows-arm64.exe` |
+| macOS Apple silicon                 | `sentry-darwin-arm64`      |
+| macOS Intel                         | `sentry-darwin-x64`        |
+| Linux x64                           | `sentry-linux-x64`         |
+| Linux Arm64                         | `sentry-linux-arm64`       |
+| Linux x64 with musl, such as Alpine | `sentry-linux-x64-musl`    |
+| Linux Arm64 with musl               | `sentry-linux-arm64-musl`  |
+
+Sentry CLI v3 files have different names, such as `sentry-cli-Darwin-arm64`, so a folder set up for v3 doesn't work with `SentryUseCLIv4`. If the file is missing, the build shows a warning that links to the file and skips uploads and release creation.
+
+Download the file from the Sentry CLI release that the build would otherwise download, because the SDK is tested with that version. The warning names the release. You can find it on the [releases page](https://github.com/getsentry/toolkit/releases), where the tags look like `cli@4.9.0`. On Linux and macOS, make the file executable:
+
+```shell
+chmod +x sentry-linux-x64
+```
+
+</SdkOption>
+
+### Differences from Sentry CLI v3
+
+With `SentryUseCLIv4` on, the build works differently in these ways:
+
+- **Custom Sentry CLI path**: If you set `SentryCLI` to the path of a Sentry CLI file, it must be Sentry CLI v4.
+- **Command-line options**: Sentry CLI v4 no longer has the v3 options `--auth-token`, `--url`, `--ignore-missing`, `--ignore-empty`, and `--wait-for`. If `SentryCLIBaseOptions`, `SentryCLIUploadOptions`, or `SentrySetCommitOptions` contain them, the Sentry CLI that the build downloads runs the v4 equivalent and warns that a future release will stop accepting the v3 syntax. With a token from `SENTRY_AUTH_TOKEN`, `--url` only works for a self-hosted server if the token is an organization auth token from that server. Instead of these options, set the auth token as described in [Authentication](#authentication), and the server URL with [`SentryUrl`](#SentryUrl).
+- **Self-hosted Sentry**: Set your server's URL with [`SentryUrl`](#SentryUrl). Sentry CLI v4 refuses a self-hosted `url` from a `.sentryclirc` file unless your auth token is an [organization auth token](/account/auth-tokens/#organization-tokens) from that server. The build then shows a warning and skips uploads and release creation.
+- **Waiting for symbols**: When `SentryUploadSymbols` and `SentryUploadSources` are both on, the build waits for Sentry to process the symbols before it uploads the sources, for up to five minutes by default. To change the limit, set `SentryCLIUploadOptions` to `--wait=<seconds>`, where `--wait=0` means no limit. `--no-wait` turns off the wait, but then Sentry can delete source bundles again.
+- **Unreachable server**: If Sentry CLI can't reach your Sentry server, the build shows the warning "The Sentry CLI could not reach the Sentry server" and skips uploads and release creation.
+- **Sources without symbols**: With `SentryUploadSources` on and `SentryUploadSymbols` off, if Sentry CLI finds no source files for a debug file, the build shows the warning "Sentry CLI could not upload debug files". The build still uploads the source bundles of the other debug files.
+
+<PlatformSection supported={["dotnet.maui"]}>
+
+With `SentryUseCLIv4`, `SentryCLIUploadOptions` only applies to the debug files upload. The build doesn't pass it to the ProGuard mapping upload.
+
+</PlatformSection>
 
 ## Uploading Debug Files Separately from the Build
 
