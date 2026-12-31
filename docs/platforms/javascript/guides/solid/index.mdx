@@ -52,50 +52,45 @@ Initialize Sentry as early as possible in your application, for example, in your
 
 The snippet also turns on:
 
-- Tracing: via `solidRouterBrowserTracingIntegration()` and <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
+- Tracing: via `Sentry.browserTracingIntegration()` and <PlatformLink to="/configuration/options/#tracesSampleRate">`tracesSampleRate`</PlatformLink>
 - Session Replay: via `replayIntegration()`, sampled with <PlatformLink to="/configuration/options/#replaysSessionSampleRate">`replaysSessionSampleRate`</PlatformLink> and <PlatformLink to="/configuration/options/#replaysOnErrorSampleRate">`replaysOnErrorSampleRate`</PlatformLink>
 - User Feedback Widget: via <PlatformLink to="/user-feedback/configuration/">`feedbackIntegration()`</PlatformLink>
 
 Don't need a feature? Remove its integration and options from the snippet.
 
+To trace route changes with Solid Router, use the <PlatformLink to="/features/solid-router/">Solid Router integration</PlatformLink> instead of `Sentry.browserTracingIntegration()`.
+
 ```javascript {filename:index.jsx}
 import * as Sentry from "@sentry/solid";
-import { solidRouterBrowserTracingIntegration } from "@sentry/solid/solidrouter";
 import { render } from "solid-js/web";
 import { DEV } from "solid-js";
 import App from "./app";
 
-// Initialize Sentry only in production builds.
-if (!DEV) {
-  Sentry.init({
-    dsn: "___PUBLIC_DSN___",
-    integrations: [
-      // enables automatic instrumentation for Solid Router
-      solidRouterBrowserTracingIntegration(),
-      // enables Session Replay
-      Sentry.replayIntegration(),
-      // enables the User Feedback Widget
-      Sentry.feedbackIntegration({
-        // Additional integration configuration goes in here
-        colorScheme: "system",
-      }),
-    ],
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  integrations: [
+    Sentry.browserTracingIntegration(),
+    // enables Session Replay
+    Sentry.replayIntegration(),
+    // enables the User Feedback Widget
+    Sentry.feedbackIntegration({
+      // Additional integration configuration goes in here
+      colorScheme: "system",
+    }),
+  ],
 
-    // Enables Tracing.
-    // Set to 1.0 to capture 100% of spans for tracing.
-    // We recommend reducing this value in production.
-    tracesSampleRate: 1.0,
+  // Sample all traces in development and 10% in production.
+  tracesSampleRate: DEV ? 1.0 : 0.1,
 
-    // Set trace propagation targets for your API requests
-    tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
+  // Set trace propagation targets for your API requests
+  tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
 
-    // Capture replays for 10% of all sessions,
-    // plus for 100% of sessions with an error
-    // Requires Sentry.replayIntegration()
-    replaysSessionSampleRate: 0.1,
-    replaysOnErrorSampleRate: 1.0,
-  });
-}
+  // Capture replays for 10% of all sessions,
+  // plus for 100% of sessions with an error
+  // Requires Sentry.replayIntegration()
+  replaysSessionSampleRate: 0.1,
+  replaysOnErrorSampleRate: 1.0,
+});
 
 const app = document.getElementById("app");
 
