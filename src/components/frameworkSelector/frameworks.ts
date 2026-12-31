@@ -91,6 +91,7 @@ export const RUNTIMES: Record<string, Runtime> = {
       guide('SolidStart', 'solidstart'),
       guide('SvelteKit', 'sveltekit'),
       guide('TanStack Start', 'tanstackstart-react'),
+      guide('Void', 'void/manual-setup/node'),
     ],
     agentGuides: [
       guide('Eve', 'eve'),
@@ -115,6 +116,7 @@ export const RUNTIMES: Record<string, Runtime> = {
       guide('Elysia', 'elysia'),
       guide('Next.js', 'nextjs/manual-setup/bun'),
       guide('React Router', 'react-router/manual-setup/bun'),
+      guide('Void', 'void/manual-setup/bun'),
     ],
     agentGuides: [guide('Pi Durable', 'pi-durable/manual-setup/bun')],
     includePaths: ['getting-started-verify-issues-tracing'],
@@ -125,6 +127,7 @@ export const RUNTIMES: Record<string, Runtime> = {
     frameworkGuides: [
       guide('Next.js', 'nextjs/manual-setup/deno'),
       guide('React Router', 'react-router/manual-setup/deno'),
+      guide('Void', 'void/manual-setup/deno'),
     ],
     agentGuides: [guide('Pi Durable', 'pi-durable/manual-setup/deno')],
     includePaths: ['getting-started-verify-issues-tracing'],
@@ -141,6 +144,7 @@ export const RUNTIMES: Record<string, Runtime> = {
       guide('Remix', 'remix/manual-setup/cloudflare'),
       guide('SvelteKit', 'sveltekit/manual-setup/cloudflare'),
       guide('TanStack Start', 'tanstackstart-react/manual-setup/cloudflare'),
+      guide('Void', 'void'),
     ],
     agentGuides: [
       guide('Flue', 'flue/manual-setup/cloudflare'),
