@@ -1,0 +1,145 @@
+---
+title: Browser Reports
+sidebar_order: 260
+sidebar_section: debug
+description: Learn how to send browser reports to Sentry as logs.
+---
+
+Browsers can report problems they detect on your site, such as blocked scripts or failed network requests. Your server sends HTTP headers that tell the browser what to report and where to send it. The browser then sends the reports directly to Sentry, which stores them as [logs](/product/logs/).
+
+Browser reports count toward your logs quota, like any other log.
+
+## Supported Report Types
+
+| Report type                                                                                              | What the browser reports                                                      |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| [CSP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy)       | Content that your Content Security Policy blocked                             |
+| [COOP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Opener-Policy)   | Navigations and window access that your Cross-Origin-Opener-Policy affected   |
+| [COEP](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cross-Origin-Embedder-Policy) | Resources that your Cross-Origin-Embedder-Policy blocked                      |
+| [Integrity](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Integrity-Policy)        | Scripts that your Integrity Policy blocked                                    |
+| [NEL](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/NEL)                           | Failed and successful requests that your Network Error Logging policy sampled |
+
+Browser support varies by report type; see the compatibility table on each linked MDN page above.
+
+## Prerequisites
+
+Before you begin, ensure your site uses HTTPS, because most browsers require it to send reports.
+
+## Reporting Endpoint
+
+Send all report types to this endpoint:
+
+```text
+https://___ORG_INGEST_DOMAIN___/api/___PROJECT_ID___/integration/browser/reporting/?sentry_key=___PUBLIC_KEY___
+```
+
+You can add these query parameters to the endpoint:
+
+- `sentry_environment`: The environment name, for example `production`.
+- `sentry_release`: The version of your application, for example `my-app@1.2.3`.
+
+All report types except NEL need the endpoint configured in the [Reporting-Endpoints](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Reporting-Endpoints) header, which gives it a name. The example below calls it `sentry`:
+
+```http
+Reporting-Endpoints: sentry="https://___ORG_INGEST_DOMAIN___/api/___PROJECT_ID___/integration/browser/reporting/?sentry_key=___PUBLIC_KEY___"
+```
+
+NEL needs the endpoint configured in the older [Report-To](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Report-To) header instead:
+
+```http
+Report-To: {"group":"sentry","max_age":86400,"endpoints":[{"url":"https://___ORG_INGEST_DOMAIN___/api/___PROJECT_ID___/integration/browser/reporting/?sentry_key=___PUBLIC_KEY___"}]}
+```
+
+## Report Type Configuration Examples
+
+Add the header for each report type you want next to the endpoint header. All report types except NEL have a `-Report-Only` variant, which only reports violations instead of preventing them. You can see both variants in the examples below.
+
+### CSP
+
+```http {tabTitle: Enforce}
+Content-Security-Policy: script-src 'self'
+        https://___JS_SDK_LOADER_HOST___/___PUBLIC_KEY___.min.js
+        https://browser.sentry-cdn.com
+        https://___ORG_INGEST_DOMAIN___
+        https://sentry.io;
+    worker-src 'self' blob:;
+    report-to sentry
+```
+
+```http {tabTitle: Report Only}
+Content-Security-Policy-Report-Only: script-src 'self'
+        https://___JS_SDK_LOADER_HOST___/___PUBLIC_KEY___.min.js
+        https://browser.sentry-cdn.com
+        https://___ORG_INGEST_DOMAIN___
+        https://sentry.io;
+    worker-src 'self' blob:;
+    report-to sentry
+```
+
+This is only an example; adapt it to your needs. It allows scripts from your own site (`'self'`), your project's [Loader Script](/platforms/javascript/install/loader/) (the `.min.js` address), SDK files from Sentry's CDN (`browser.sentry-cdn.com`), the [crash-report modal](/product/feedback/#crash-report-modal) (your ingest domain and `sentry.io`), and compressed [Session Replay](/product/session-replay/) recordings (`worker-src`). When enforced, this example policy blocks inline scripts, so do not put Sentry code directly in your HTML. Instead, to initialize the SDK for example, call `Sentry.init` in a script file or use the [Loader Script](/platforms/javascript/install/loader/).
+
+### COOP
+
+```http {tabTitle: Enforce}
+Cross-Origin-Opener-Policy: same-origin; report-to="sentry"
+```
+
+```http {tabTitle: Report Only}
+Cross-Origin-Opener-Policy-Report-Only: same-origin; report-to="sentry"
+```
+
+### COEP
+
+```http {tabTitle: Enforce}
+Cross-Origin-Embedder-Policy: require-corp; report-to="sentry"
+```
+
+```http {tabTitle: Report Only}
+Cross-Origin-Embedder-Policy-Report-Only: require-corp; report-to="sentry"
+```
+
+### Integrity
+
+```http {tabTitle: Enforce}
+Integrity-Policy: blocked-destinations=(script), endpoints=(sentry)
+```
+
+```http {tabTitle: Report Only}
+Integrity-Policy-Report-Only: blocked-destinations=(script), endpoints=(sentry)
+```
+
+When this policy is enforced, the [Loader Script](/platforms/javascript/install/loader/) does not work.
+
+### NEL
+
+```http
+NEL: {"report_to":"sentry","max_age":86400,"success_fraction":0.01,"failure_fraction":1.0}
+```
+
+## View Browser Reports
+
+Open [Explore > Logs](https://sentry.io/orgredirect/organizations/:orgslug/explore/logs/) and filter on `browser.report.type` to see one report type, for example `browser.report.type:csp-violation`. The values are `csp-violation`, `network-error`, `coop`, `coep`, and `integrity-violation`. For other `browser.report` attributes, see [browser attributes in Sentry Conventions](https://conventions.sentry.dev/attributes/browser/).
+
+## Legacy Security Endpoint
+
+The legacy security endpoint only supports CSP reports. You can find it at **[Project Settings > SDK Setup > Security Headers](https://sentry.io/orgredirect/organizations/:orgslug/settings/projects/:projectId/security-headers/)**. CSP reports sent to this endpoint are converted into errors instead of logs and count toward your errors quota, not your logs quota. Example:
+
+```http
+Content-Security-Policy: script-src 'self'
+        https://___JS_SDK_LOADER_HOST___/___PUBLIC_KEY___.min.js
+        https://browser.sentry-cdn.com
+        https://___ORG_INGEST_DOMAIN___
+        https://sentry.io;
+    worker-src 'self' blob:;
+    report-uri https://___ORG_INGEST_DOMAIN___/api/___PROJECT_ID___/security/?sentry_key=___PUBLIC_KEY___;
+    report-to csp-endpoint
+
+Reporting-Endpoints: csp-endpoint="https://___ORG_INGEST_DOMAIN___/api/___PROJECT_ID___/security/?sentry_key=___PUBLIC_KEY___"
+```
+
+This is only an example; adapt it to your needs. The `report-uri` directive is deprecated in favor of `report-to`, but older browsers need it, so the example sets both. The legacy security endpoint also accepts the `sentry_environment` and `sentry_release` query parameters.
+
+## Learn More
+
+- [Logs](/product/logs/): View, search, and analyze logs in Sentry
+- [Explore](/product/explore/): Query and browse logs alongside traces, errors, and other data

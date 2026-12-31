@@ -621,6 +621,14 @@ const developerDocsRedirects = [
 /** @type {import('next/dist/lib/load-custom-routes').Redirect[]} */
 const userDocsRedirects = [
   {
+    source: '/platforms/:platform/security-policy-reporting/',
+    destination: '/product/browser-reports/',
+  },
+  {
+    source: '/platforms/:platform/guides/:guide/security-policy-reporting/',
+    destination: '/product/browser-reports/',
+  },
+  {
     source: '/platforms/javascript/guides/:guide/opentelemetry/integration/',
     destination:
       '/platforms/javascript/guides/:guide/configuration/integrations/opentelemetry/',
@@ -1916,6 +1924,10 @@ const userDocsRedirects = [
   {
     source: '/:type(hosted|on-premise)/:path*',
     destination: '/:path*',
+  },
+  {
+    source: '/error-reporting/security-policy-reporting/',
+    destination: '/product/browser-reports/',
   },
   {
     source: '/error-reporting/:path*',
