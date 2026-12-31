@@ -3,6 +3,12 @@ title: Rate Limiting
 sidebar_order: 5
 ---
 
+<Alert>
+  This document uses key words such as "MUST", "SHOULD", and "MAY" as defined
+  in [RFC 2119](https://www.ietf.org/rfc/rfc2119.txt) to indicate requirement
+  levels.
+</Alert>
+
 Rate limits are communicated to SDKs via status codes and response headers. For regular rate limit responses, we emit a [`429`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/429) status code and specify a [`Retry-After`](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Retry-After) header.
 
 In addition to `Retry-After`, Sentry (Relay) also includes a special response header `X-Sentry-Rate-Limits` containing a detailed list of all rate limits that apply per data category.
@@ -13,7 +19,7 @@ X-Sentry-Rate-Limits: <quota_limit>, <quota_limit>, ...
 
 Each *quota_limit* has the form `retry_after:categories:scope:reason_code:namespaces:...` with the following parameters:
 
-- `retry_after`: Number of seconds (as an integer or a floating point number) until this rate limit expires.
+- `retry_after`: Number of seconds (as an integer or a floating point number) until this rate limit expires. SDKs **SHOULD** cap this value, see [Stage 2](#stage-2-determine-rate-limits).
 - `categories`: Semicolon-separated list of [data categories](https://github.com/getsentry/relay/blob/master/relay-base-schema/src/data_category.rs#L91). **If empty, this limit applies to all categories**.
     While these categories might look similar to the [envelope item types](/sdk/foundations/envelopes/envelope-items/), they are not identical, and have slight differences.
 - `scope`: The scope that this limit applies to. Can be ignored by SDKs.
@@ -76,6 +82,7 @@ Guidelines for how SDKs should determine the current rate limits:
 - More broadly, unknown dimensions must be ignored, that is, all additional colons and text to the right of the last parsed/interpreted dimension.
 - Limits where **all** categories are unknown must be ignored since those limits apply to data the SDK cannot send. Do not apply unknown categories to a default category. Note that this is distinct from limits with no category, which implicitly apply to all categories (think of this as a special category).
 - Always keep the maximum rate limit if multiple rate limits reference the same category. If a new rate limit is shorter than an already stored rate limit, then keep the longer one.
+- SDKs **SHOULD** cap every rate limit at 24 hours (86400 seconds). This applies to the `retry_after` value of each *quota_limit* in `X-Sentry-Rate-Limits` and to the delay taken from `Retry-After`. An SDK that receives a longer duration **SHOULD** apply a 24-hour rate limit instead of ignoring it. Because SDKs keep the longest rate limit, the cap bounds how long a single malformed or tampered response can stop an SDK from sending data.
 - `X-Sentry-Rate-Limits` returned in `200 OK` responses should be treated like on 429 responses. Sentry may choose to respond with `200 OK` regardless of a rate limit or may choose to inform a client proactively about a rate limit that is unrelated to the current request. This happens specifically for *reject-all quotas* to prevent clients from sending requests.
 
 ## Definitions
