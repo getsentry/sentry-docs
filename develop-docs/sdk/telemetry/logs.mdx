@@ -2,7 +2,7 @@
 title: Logs
 description: Structured logging protocol with severity levels, trace context, and batched envelope delivery.
 spec_id: sdk/telemetry/logs
-spec_version: 4.0.0
+spec_version: 4.1.0
 spec_status: stable
 spec_depends_on:
   - id: sdk/foundations/transport/envelopes
@@ -10,6 +10,9 @@ spec_depends_on:
   - id: sdk/foundations/state-management/scopes/attributes
     version: ">=1.0.0"
 spec_changelog:
+  - version: 4.1.0
+    date: 2026-12-27
+    summary: SDKs MUST stop sending logs while a `log_byte` rate limit is active, same as for `log_item`
   - version: 4.0.0
     date: 2026-11-05
     summary: Require dedicated log collection opt-in unless explicitly enabling an integration whose primary purpose is sending logs
@@ -281,13 +284,13 @@ SDKs **MUST NOT** release logging capabilities to users without a buffering impl
 
 </SpecSection>
 
-<SpecSection id="data-category-rate-limiting" status="stable" since="1.0.0">
+<SpecSection id="data-category-rate-limiting" status="stable" since="4.1.0">
 
 ### Data Category and Rate Limiting
 
-Logs use the `log_item` data category for rate limiting in Relay. Both `log` and `otel_log` envelopes are covered by this data category. SDKs **MUST** implement this data category. Rate limiting applies as usual with no special behavior for logs.
+Logs use the `log_item` (count) and `log_byte` (size) data categories for rate limiting in Relay. SDKs **MUST** apply rate limits for both. While either category is [rate limited](/sdk/foundations/transport/rate-limiting/), SDKs **MUST NOT** send any logs.
 
-SDKs **MUST** track client outcomes for this data category to report how often logs are dropped.
+SDKs **MUST** track client outcomes to report how often logs are dropped (see [Client Reports](#client-reports)).
 
 </SpecSection>
 
@@ -370,7 +373,7 @@ SDKs **MUST** record a [client report](/sdk/telemetry/client-reports/) in at lea
 
 - `before_send`: `beforeSendLog`/`before_send_log` returned `null`.
 - `buffer_overflow`: the log was dropped because the buffer reached its [hard limit](#buffering).
-- `ratelimit_backoff`: the log was dropped because the `log_item` data category is [rate limited](#data-category-and-rate-limiting).
+- `ratelimit_backoff`: the log was dropped because logs are [rate limited](#data-category-and-rate-limiting).
 - `send_error`, `internal_sdk_error`, `network_error`: the envelope containing the log was discarded because sending it failed, as specified in [Network Failure Recording](/sdk/telemetry/client-reports/#network-failure-recording).
 
 The `log_item` quantity **MUST** be the number of discarded logs, not the number of discarded envelopes or envelope items. For example, if a `log` envelope with 100 logs fails to send, the SDK records a `log_item` quantity of 100 (see [Quantity of Discarded Envelopes](/sdk/telemetry/client-reports/#quantity-of-discarded-envelopes)).
