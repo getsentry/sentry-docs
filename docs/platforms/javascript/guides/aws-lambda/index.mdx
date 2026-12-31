@@ -41,6 +41,8 @@ There are two reasons why you still might want to use the NPM package instead:
 
 ## Configuration
 
+To trace Lambda invocations, use `NODE_OPTIONS` to load Sentry before your handler module. With the default integrations, Sentry wraps your handler automatically.
+
 After installing the SDK, you might want to configure some parameters. Besides the [common SDK configuration](./configuration/), you can also [configure Sentry's Lambda handler wrapper](./configuration/lambda-wrapper/) to optimize function runtime overhead and timeout warnings.
 
 ## Verify
@@ -53,13 +55,13 @@ exports.handler = async (event, context) => {
 };
 ```
 
-```javascript {filename:index.mjs}{tabTitle:ESM}{4}
-import * as Sentry from "@sentry/aws-serverless";
-
-export const handler = Sentry.wrapHandler(async (event, context) => {
+```javascript {filename:index.mjs}{tabTitle:ESM}{2}
+export const handler = async (event, context) => {
   throw new Error("This is a test error");
-});
+};
 ```
+
+Invoke your function in Lambda, then look for `This is a test error` in [Issues](/product/issues/).
 
 ## Next Steps
 
