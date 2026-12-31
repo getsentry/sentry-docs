@@ -15,7 +15,7 @@ Adding one of these integrations is now the opt-in for its logs, in every kind o
 
 Each integration sends the entries its logging framework passes to it:
 
-- The Serilog sink gets entries at the logger's minimum level, which is `Information` unless you change it.
+- The Serilog sink gets entries at the logger's minimum level, which is `Information` unless you change it. From version 7.2.0, set `MinimumLogLevel` on the sink to send only higher levels as logs.
 - The NLog target gets the levels of the rules that write to it, and sends those at `Info` or higher. Set `MinimumLogLevel` on the target to change that level.
 - The log4net appender gets entries at its `threshold`. From version 7.2.0, set `MinimumLogLevel` on the appender to send only higher levels as logs.
 - `Logging.AddSentry()` gets the levels from the `Logging` configuration, which default to `Information`.
@@ -32,13 +32,12 @@ SentrySdk.Init(options =>
 });
 ```
 
-To drop every log and keep sending errors and breadcrumbs, return `null` from `SetBeforeSendLog`. The callback works for every integration and for `SentrySdk.Logger`. Some integrations also have their own switch, which you can set in configuration and which stops the SDK from creating those logs at all:
+To drop every log and keep sending errors and breadcrumbs, return `null` from `SetBeforeSendLog`. The callback works for every integration and for `SentrySdk.Logger`. Each integration also has its own switch, which you can set in configuration and which stops the SDK from creating those logs at all:
 
 - For `ILogger`, turn off the `Sentry` logging provider, as shown below.
+- For Serilog, set [`minimumLogLevel`](/platforms/dotnet/guides/serilog/logs/#minimumloglevel) to `Off` on the sink (available from version 7.2.0).
 - For NLog, set [`minimumLogLevel`](/platforms/dotnet/guides/nlog/logs/#minimumloglevel) to `Off` on the target.
 - For log4net, set [`MinimumLogLevel`](/platforms/dotnet/guides/log4net/logs/#minimumloglevel) to `OFF` on the appender (available from version 7.2.0).
-
-The Serilog sink has no such switch, so use the callback for it.
 
 With the callback, return `null`:
 

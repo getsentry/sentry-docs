@@ -12,7 +12,7 @@ Sentry provides an integration with `Serilog` through the [Sentry.Serilog NuGet 
 - Send events to Sentry
 - Send structured logs to Sentry
 
-Two separate settings define the minimum log level to keep the log entry as a `Breadcrumb` and to send an `Event` to Sentry. The events include any stored breadcrumb on that [scope](enriching-events/scopes/).
+Separate settings define the minimum log level to keep the log entry as a `Breadcrumb`, to send an `Event` to Sentry, and to send the entry as a structured log. The events include any stored breadcrumb on that [scope](enriching-events/scopes/).
 
 By default, any message with log level `Information` or higher will be kept as a `Breadcrumb`.
 
@@ -20,7 +20,7 @@ The default value to report a log entry as an event to Sentry is `Error`.
 
 This means that out of the box, any `Log.Error` call will create an `Event` which will include breadcrumbs for prior log messages of level `Information`, `Warning`, `Error`, and `Fatal`.
 
-Log messages are also sent to Sentry as [Structured Logs](logs/). You can control which logs are captured using the [Serilog MinimumLogLevel](https://github.com/serilog/serilog/wiki/Configuration-Basics#minimum-level).
+Log messages are also sent to Sentry as [Structured Logs](logs/). By default, every message that reaches the sink is sent. To send only higher levels as logs, set [`MinimumLogLevel`](logs/#minimumloglevel).
 
 ## Install
 
@@ -44,7 +44,7 @@ The integration excludes the Sentry SDK's own logger categories to avoid capturi
 
 ## Configure
 
-Initialize Sentry first, with `SentrySdk.Init` or a host integration such as [ASP.NET Core](/platforms/dotnet/guides/aspnetcore/), then add the sink:
+Initialize Sentry first, with `SentrySdk.Init` or a host integration such as [ASP.NET Core](/platforms/dotnet/guides/aspnetcore/), then add the sink. `MinimumLogLevel` requires version 7.2.0 or later:
 
 ```csharp
 using Sentry.Serilog;
@@ -66,6 +66,8 @@ Log.Logger = new LoggerConfiguration()
     o.MinimumBreadcrumbLevel = LogEventLevel.Debug;
     // Warning and higher is sent as event (default is Error)
     o.MinimumEventLevel = LogEventLevel.Warning;
+    // Information and higher is sent as log (default is every level)
+    o.MinimumLogLevel = LogEventLevel.Information;
   })
   .CreateLogger();
 ```
@@ -84,7 +86,8 @@ You can also configure the sink in `appsettings.json`:
         "Name": "Sentry",
         "Args": {
           "minimumBreadcrumbLevel": "Debug",
-          "minimumEventLevel": "Warning"
+          "minimumEventLevel": "Warning",
+          "minimumLogLevel": "Information"
         }
       }
     ]
@@ -165,9 +168,15 @@ A `LogLevel` which indicates the minimum level a log message has to be included 
 
 A `LogLevel` which indicates the minimum level a log message has to be sent to Sentry as an event. By default this value is `Error`.
 
+#### MinimumLogLevel
+
+<AvailableSince version="7.2.0" />
+
+A `LogLevel` which indicates the minimum level a log message has to be sent to Sentry as a [structured log](logs/#minimumloglevel). By default this value is `Verbose`, so every log event that reaches the sink is sent.
+
 #### RestrictedToMinimumLevel
 
-`MinimumBreadcrumbLevel` and `MinimumEventLevel` determine what the sink does with a log event, but every log event the logger captures still reaches the sink. If your logger's minimum level is verbose — for example, because another sink writes debug logs to a file — you can use Serilog's [per-sink minimum level](https://github.com/serilog/serilog/wiki/Configuration-Basics#overriding-per-sink) to stop lower-level log events from reaching Sentry entirely.
+`MinimumBreadcrumbLevel`, `MinimumEventLevel` and `MinimumLogLevel` determine what the sink does with a log event, but every log event the logger captures still reaches the sink. If your logger's minimum level is verbose — for example, because another sink writes debug logs to a file — you can use Serilog's [per-sink minimum level](https://github.com/serilog/serilog/wiki/Configuration-Basics#overriding-per-sink) to stop lower-level log events from reaching Sentry entirely.
 
 By default this value is `Verbose`, meaning no log events are filtered out. Ignored when `LevelSwitch` is set.
 
