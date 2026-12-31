@@ -26,6 +26,31 @@ Each retry sends its own check-ins, so a failed attempt is `error` and a retry t
 
 Messages with a batch handler send `ok` when the batch is flushed, so a long batch can run past the monitor's max runtime.
 
+To skip some recurring messages, list them under `excluded_messages`. An entry matches the message class, the command name or full command of a scheduled console command, the `@service::method` of a scheduled service, or the monitor slug. Entries wrapped in slashes, optionally followed by flags such as `/^reports-/i`, are regular expressions. The SDK ignores an invalid regular expression and logs a warning. Excluded messages don't count when the SDK checks for shared slugs.
+
+```yaml {filename:config/packages/sentry.yaml}
+sentry:
+    scheduler:
+        enabled: true
+        excluded_messages:
+            - App\Message\CleanupMessage
+            - 'app:sync-search-index'
+            - '/^reports-/'
+```
+
+To fix a shared or hard-to-read slug, add a `SentryMonitorStamp` with the full slug to the message's envelope. The schedule name isn't added to it. The SDK lowercases the slug and cuts it to 50 characters, and it uses the generated slug if the result is empty, only digits, or looks like a command option such as `--token=...`. For a `RedispatchMessage`, put the stamp on the inner envelope.
+
+```php
+use Sentry\SentryBundle\Scheduler\SentryMonitorStamp;
+use Symfony\Component\Console\Messenger\RunCommandMessage;
+use Symfony\Component\Messenger\Envelope;
+use Symfony\Component\Scheduler\RecurringMessage;
+
+RecurringMessage::cron('0 0 * * *', new Envelope(new RunCommandMessage('app:send-report sales'), [
+    new SentryMonitorStamp('daily-sales-report'),
+]));
+```
+
 To monitor other jobs, send check-ins with the PHP SDK as shown below.
 
 <PlatformContent includePath="crons/setup" noGuides />
