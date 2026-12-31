@@ -120,6 +120,8 @@ describe('withMarkdownRedirects', () => {
       '/platforms/python/guides/django/configuration/capture/context.md',
       '/platforms/python/guides/django/usage.md',
     ],
+    ['/concepts/key-terms/dsn-explaining/', '/concepts/key-terms/dsn-explainer/'],
+    ['/concepts/key-terms/dsn-explaining.md', '/concepts/key-terms/dsn-explainer.md'],
   ])('redirects %s using the real redirect list', async (from, to) => {
     expect(await redirectLocation(userDocsRedirects, from)).toBe(
       `https://docs.sentry.io${to}`
