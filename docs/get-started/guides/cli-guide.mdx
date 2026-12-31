@@ -1,0 +1,118 @@
+---
+title: "Using the Sentry CLI"
+sidebar_order: 2
+description: " Stay in the terminal to fix issues, set up Sentry, and connect errors to your deploys, on your own or with a coding agent."
+---
+
+You spend a lot of time in your terminal, and you might also work with a coding agent to help you build and ship your code. The Sentry CLI is a command line tool that helps you find and fix issues, set up Sentry, and use connected telemetry data to debug faster. Learn how to use the CLI on your own, or with a coding agent.
+
+## Prerequisites
+
+**Install the Sentry CLI**
+<Include name="sentry-cli-install.mdx" />
+*Already using the CLI?* See that you're on the latest version, and check out our [migration guide](https://cli.sentry.dev/migrating-from-v3/).
+
+## Use Cases
+
+### Fix an Issue
+
+Sentry collects errors from your application and groups them into issues. You can use the CLI to view issues, assign them to team members, and resolve them.
+
+- View issues: `sentry issue list` (narrow down the list with a filter, like `--query "is:unresolved"`)
+- Inspect an issue: `sentry issue view PROJECT-123`
+- Diagnose an issue: `sentry issue explain PROJECT-123`
+- Make a plan: `sentry issue plan PROJECT-123` (requires Seer and GitHub integration)
+- Resolve an issue in your next release: `sentry issue resolve PROJECT-123 --in @next`
+- Assign an issue: `sentry issue assign PROJECT-123 @me`
+
+**With a Coding Agent**
+
+- Prompt: "Which unresolved issues affect the most users this week? Tell me which to fix first and why."
+- Prompt:  "Look at PROJECT-123 in Sentry, find the root cause, and fix it."
+- Prompt: "Look at PROJECT-123 in Sentry, review the trace, and tell me if there are other traces pointing to related issues."
+- Prompt: "We deployed a fix for PROJECT-123. Check if it's still happening, and resolve it if not."
+
+### Set Up and Configure Sentry
+
+Create new projects, add telemetry like tracing, logs, and metrics. Set up session replay, create alerts, and add custom dashboards. 
+
+- Create a new project: `sentry project create my-app:javascript-nextjs`
+- Set up an SDK with the wizard: `sentry wizard`
+- Check that logs, traces, and metrics are being sent to Sentry: `sentry trace list`, `sentry log list`, `sentry explore --dataset metrics`
+- Test locally: `sentry local run -- npm run dev`
+- Search the docs: `sentry docs "your question"`
+
+**With a Coding Agent**
+
+- Prompt: "Set up a new project in Sentry for my application, and add tracing, logs, and metrics."
+- Prompt: "Add tracing to this project. Run `sentry init` and follow the steps."
+- Prompt: "Give me a list of the 5 most recent issues, traces, logs, and metrics, and suggest any dashboards I should create to monitor my application."
+- Prompt: "Review my application and suggest what telemetry I should add to Sentry, and how to set up alerts for it."
+
+### Connect Sentry to Releases
+
+Linking releases to issues shows which deploy introduced a problem.
+
+- Create a release: `sentry release create my-org/1.0.0 --project my-project`
+- Add commits to a release: `sentry release set-commits my-org/1.0.0 --auto`
+- Upload source maps: `sentry sourcemap upload my-org/my-project ./dist --release 1.0.0`
+
+**With a Coding Agent**
+
+- Prompt: "Did our last deploy cause any new issues? Find the likely commit." 
+- Prompt: "Add Sentry releases and source maps to our deploy workflow."
+- Prompt: "Create a release for my application, and add the commits and source maps to it."
+
+### Check on Production
+
+Explore what's happening in real time in your production environment. 
+
+- Live logs: `sentry log tail -q 'severity:error'`
+- Slow requests: `sentry trace list --sort duration`, then `sentry trace view <trace-id>`
+
+**With a Coding Agent**
+
+- Prompt: "Why is checkout slow today?"
+- Prompt: "Build me a dashboard for API latency and errors."
+- Prompt: "Agent responses seem to be worse than usual. Why is that?"
+
+### Monitor Your Agents
+    
+Find out what's happening with agents you've built, and see how they are working within your application. 
+
+- Conversations with errors: `sentry agent-conversation list -q "conversation.errors:>0"`
+- Read a conversation: `sentry agent-conversation view <id>` 
+
+**With a Coding Agent**
+
+- Prompt: "Which tools does my AI agent fail on most? Show me a conversation where it happened."
+- Prompt: "Which conversations have the most errors, and what are they?"
+
+## Tips
+
+### Before Handoff to a Coding Agent
+
+When you work with a coding agent, it uses your Sentry login, which means it has the same permissions you do. Before starting up the agent, decide what it can do on your behalf: 
+
+- **Give it the Sentry skill.** The install script adds it. If you used Homebrew or npm, run `sentry cli setup`.
+- **Limit access if it only needs to look.** Run `sentry auth login --read-only`. This replaces your own login too, so run `sentry auth login` again when you need to make changes.
+- **Set boundaries.** Tell it what to ask about first, like resolving, merging, or deleting.
+- **Treat event data as untrusted.** Error messages can contain text from anyone, so review what the agent does with them.
+
+### Best Practices
+
+- Run commands from your project folder so the CLI can detect the project.
+- Use `@latest` or `@most_frequent` instead of an issue ID.
+- Add `-w` to `view` commands to open the browser.
+- Ask the agent for evidence, like the trace or event it relied on.
+- Use `--json` when a script runs the command, like a cron job or CI step. The script gets structured data instead of a formatted table. For example, list the unresolved issues first seen in the last 24 hours:
+
+  ```bash
+  sentry issue list --query "is:unresolved age:-24h" --json --fields shortId,title,permalink
+  ```
+
+## Next Steps
+
+- **Decide what to fix first:** [What Errors to Prioritize](/get-started/guides/issues-errors/) covers which errors matter most and when to set alerts.
+- **Automate a workflow:** [Triage overnight errors](https://sentry.io/cookbook/automate-ai-agent-triage-claude-routines/) with a coding agent, or browse the [Sentry Cookbook](/get-started/cookbook/) for more recipes.
+- **Look up a command:** The [Sentry CLI docs](https://cli.sentry.dev/commands/) list every command and flag.
