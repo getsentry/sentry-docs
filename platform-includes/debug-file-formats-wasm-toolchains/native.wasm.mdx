@@ -49,3 +49,25 @@ sentry debug-files check app.debug.wasm
 
 See [Checking Debug Information Files](https://cli.sentry.dev/commands/debug-files/#sentry-debug-files-check-path) for the full output
 format.
+
+### Producing a Source Map
+
+If you use a source map instead of DWARF, the map and the module you deploy must
+come from the same build, and the module needs a `build_id`.
+
+#### Emscripten
+
+`-gsource-map` writes `app.wasm.map` next to `app.wasm`. `-Wl,--build-id` gives the
+module a `build_id`, and `--profiling-funcs` keeps the function names Sentry shows
+in stack traces:
+
+```bash
+emcc -O2 -gsource-map -Wl,--build-id --profiling-funcs app.c -o app.js
+```
+
+`sentry debug-files check` doesn't read source maps. To preview the pairing, run
+an upload with `--no-upload`. It lists the module and its map under the same debug ID:
+
+```bash
+sentry debug-files upload --no-upload ./build
+```

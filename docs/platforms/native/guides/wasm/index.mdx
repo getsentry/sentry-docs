@@ -28,15 +28,27 @@ You need:
 
 ## Install
 
-To get crash reports with readable stack traces, your compiler must output [WASM DWARF debug information](https://yurydelendik.github.io/webassembly-dwarf/) alongside the binary code.
+There's no SDK to install. Install the tools that prepare and upload your debug information (see [Configure](#configure)):
 
-Sentry also requires debug information files to contain a `build_id` custom section. Our [wasm-split](https://github.com/getsentry/symbolicator/tree/master/crates/wasm-split) tool adds this section if it's missing and splits off the debug information, so it isn't sent to your users. Download a prebuilt `wasm-split` binary from the [Symbolicator releases](https://github.com/getsentry/symbolicator/releases/), or build it from source with a recent Rust compiler.
+- [Sentry CLI](https://cli.sentry.dev/) 4.9.0 or later, to upload it. For source maps, it also adds a missing `build_id`.
+- **For DWARF:** our [wasm-split](https://github.com/getsentry/symbolicator/tree/master/crates/wasm-split) tool. Download a prebuilt `wasm-split` binary from the [Symbolicator releases](https://github.com/getsentry/symbolicator/releases/), or build it from source with a recent Rust compiler.
 
 ## Configure
 
-Sentry supports **Error Monitoring** for WebAssembly: it symbolicates WebAssembly frames in crash reports using the debug information files you upload. There's no Native SDK for WebAssembly, so Tracing, Logs, and Application Metrics aren't available through this guide. In the browser, the JavaScript SDK provides them.
+Sentry supports **Error Monitoring** for WebAssembly: it symbolicates WebAssembly frames in crash reports using the debug information files you upload. Tracing, Logs, and Application Metrics aren't available through this guide. In the browser, the JavaScript SDK provides them.
 
-### Add a Build ID and Split Debug Information
+A crash report from WebAssembly only contains byte offsets into your module. To turn them into readable stack traces, Sentry needs one of these from your compiler:
+
+- **DWARF** debug information, split off into a companion file. This gives you function names, file and line numbers, and inline frames.
+- A **source map** (`.wasm.map`), such as the one Emscripten writes with `-gsource-map`. This gives you file and line numbers, but fewer details than DWARF. See [Source Map Limitations](#source-map-limitations).
+
+Either way, Sentry matches the upload to your module by its `build_id` custom section, so the module you deploy needs one.
+
+### Option 1: DWARF
+
+Your compiler must output [WASM DWARF debug information](https://yurydelendik.github.io/webassembly-dwarf/) alongside the binary code. Then split the DWARF off your module, so it isn't sent to your users, and upload it (see [Upload Debug Information](#upload-debug-information)).
+
+#### Add a Build ID and Split Debug Information
 
 Once your compiler has produced a `.wasm` file, use `wasm-split` to add a `build_id` (if missing) and split the file into a debug information file and a final stripped `.wasm` file without debug information:
 
@@ -46,9 +58,68 @@ wasm-split /path/to/file.wasm -d /path/to/file.debug.wasm --strip
 
 This command modifies the `file.wasm` in place to add the `build_id`, then removes all debug information. The debug information is put in a `file.debug.wasm` file.
 
-### Upload Debug Information Files
+### Option 2: Source Map
 
-Upload `file.debug.wasm` to Sentry or make it available on a symbol server, as you would for other platforms. For more information, see [Debug Information Files](/platforms/native/guides/wasm/data-management/debug-files/).
+Generate a source map, make sure the module you deploy has a `build_id`, then upload the module with its source map (see [Upload Debug Information](#upload-debug-information)).
+
+#### Generate the Source Map
+
+With Emscripten, pass `-gsource-map` to write `app.wasm.map` next to `app.wasm`, and `-Wl,--build-id` to give the module a `build_id`:
+
+```shell
+emcc -O2 -gsource-map -Wl,--build-id --profiling-funcs app.c -o app.js
+```
+
+`--profiling-funcs` keeps the module's `name` section, which is where Sentry gets function names from. Without it, optimized builds show frames as `<unknown>`, with a file and line.
+
+#### Add a Build ID
+
+If your module has no `build_id`, for example because your toolchain doesn't support `-Wl,--build-id`, add one before you deploy the module:
+
+```shell
+sentry debug-files wasm split /path/to/app.wasm
+```
+
+This modifies `app.wasm` in place. The `build_id` goes after all other sections, so the offsets in the source map stay valid. Deploy this module, not the original.
+
+Skip this step if you upload with `sentry sourcemap inject` and `sentry sourcemap upload`: `inject` adds a missing `build_id` for you.
+
+#### Source Map Limitations
+
+- **Function names** come from the module's `name` section, so build with `--profiling-funcs` (see [Generate the Source Map](#generate-the-source-map)). Without a `name` section, which optimized Emscripten builds leave out by default, frames show as `<unknown>`.
+- **Inline frames** aren't shown. Standard source maps don't describe inlining. The [Scopes proposal](https://github.com/tc39/ecma426/blob/main/proposals/scopes.md) adds it, but Sentry doesn't support it yet.
+- **Source context** isn't shown: Sentry doesn't read `sourcesContent` from the map.
+- **Version 3 source maps only**: Sentry rejects other versions and index maps (with `sections`) on upload.
+- **DWARF takes precedence**: if the module also contains DWARF, Sentry uses it and ignores the source map.
+- **Maps inside `.zip` archives**: the CLI uploads the module from the archive, but not its map, and doesn't warn. Extract the archive first, so the map is next to its module.
+- **Safari** doesn't report byte offsets for WebAssembly frames, so frames from Safari stay unresolved.
+
+### Upload Debug Information
+
+Upload with Sentry CLI.
+
+**DWARF:** upload `file.debug.wasm`, or make it available on a symbol server, as you would for other platforms. See [Debug Information Files](/platforms/native/guides/wasm/data-management/debug-files/).
+
+```shell
+sentry debug-files upload /path/to/file.debug.wasm
+```
+
+**Source map:** upload the folder that contains your module. Sentry CLI uploads each `.wasm` file with the `<name>.wasm.map` next to it. Use either option:
+
+**With `debug-files upload`:** you need a module that already has a `build_id` (see [Add a Build ID](#add-a-build-id)). It skips a module without one, along with its map. Add `--no-upload` to see what it would upload.
+
+```shell
+sentry debug-files upload /path/to/build
+```
+
+**With `sourcemap inject` and `sourcemap upload`:** `inject` adds a random `build_id` to each module that doesn't have one, editing the `.wasm` file in place. Run it after the build and before you deploy, so the module you deploy has the same `build_id` as the map you upload. `upload` also adds a missing `build_id`. With `--no-rewrite`, it doesn't, and reports each module without one instead.
+
+```shell
+sentry sourcemap inject /path/to/build
+sentry sourcemap upload /path/to/build
+```
+
+Sentry lists uploaded source maps under **Settings > Debug Files** and in the **WebAssembly Source Maps** section of **Settings > Source Maps**.
 
 ### Report Crashes From the Browser
 
