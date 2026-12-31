@@ -76,7 +76,7 @@ To bypass the hook once without marking the file, use `SKIP=trailing-slashes git
 
 ## Agent Skills
 
-Managed skills in `.agents/skills/` are not checked in. Run `make develop` (or `npx -y @sentry/dotagents install`) to install them before relying on skills like `/brand-guidelines` or `/commit`.
+Managed skills in `.agents/skills/` are not checked in. Run `make develop` (or `npx -y @sentry/dotagents --project install`) to install them before relying on skills like `/brand-guidelines` or `/commit`.
 
 ## Developer Documentation (develop-docs/)
 
