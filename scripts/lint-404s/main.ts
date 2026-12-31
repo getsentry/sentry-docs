@@ -7,6 +7,7 @@ import {unified} from 'unified';
 import {visit} from 'unist-util-visit';
 import {fileURLToPath} from 'url';
 
+import {collectAnchors, getLinkAnchor} from './anchors';
 import {isInternalUrl, localizeUrl, resolveLinkUrl} from './url';
 
 const baseUrlIndex = process.argv.indexOf('--base-url');
@@ -16,6 +17,8 @@ const baseURL = new URL(
     : 'http://localhost:3000/'
 );
 type Link = {href: string; innerText: string};
+type LinkProblem = 'not-found' | 'missing-anchor';
+type BrokenLink = Link & {problem: LinkProblem};
 
 const trimSlashes = (s: string) => s.replace(/(^\/|\/$)/g, '');
 
@@ -142,7 +145,30 @@ async function main() {
   const pathInfo = pathFilter ? ` in /${pathFilter}` : '';
   console.log('Checking 404s on %d pages%s', slugsToCheck.length, pathInfo);
 
-  const all404s: {page404s: Link[]; slug: string}[] = [];
+  const allBrokenLinks: {brokenLinks: BrokenLink[]; slug: string}[] = [];
+
+  // Anchors of each page, keyed by slug. `null` means the page did not load.
+  const pageAnchors = new Map<string, Promise<Set<string> | null>>();
+
+  function getPageAnchors(url: URL): Promise<Set<string> | null> {
+    const slug = trimSlashes(url.pathname);
+    let anchors = pageAnchors.get(slug);
+    if (!anchors) {
+      const pageUrl = new URL(url);
+      pageUrl.hash = '';
+      anchors = fetchWithFollow(pageUrl).then(async response =>
+        response.ok
+          ? collectAnchors(
+              unified()
+                .use(rehypeParse)
+                .parse(await response.text())
+            )
+          : null
+      );
+      pageAnchors.set(slug, anchors);
+    }
+    return anchors;
+  }
 
   // check if the slug equivalent of the href is in the sitemap
   const isInSitemap = (href: string) => {
@@ -170,22 +196,40 @@ async function main() {
     );
   }
 
-  async function is404(link: Link, pageUrl: URL): Promise<boolean> {
+  async function checkLink(
+    link: Link,
+    pageUrl: URL,
+    checkAnchors: boolean
+  ): Promise<LinkProblem | null> {
     const resolvedUrl = resolveLinkUrl(link.href, pageUrl);
     if (!resolvedUrl) {
-      return true;
+      return 'not-found';
     }
     if (shouldSkipLink(link.href, resolvedUrl)) {
-      return false;
+      return null;
     }
 
     const fullUrl = localizeUrl(resolvedUrl, baseURL, canonicalOrigin);
+    // `/platform-redirect/` sends readers to the page in `next` for the platform
+    // they pick, so the anchor belongs to a page this check cannot know.
+    const anchor =
+      !checkAnchors || trimSlashes(fullUrl.pathname) === 'platform-redirect'
+        ? null
+        : getLinkAnchor(fullUrl);
+
+    if (anchor !== null) {
+      const anchors = await getPageAnchors(fullUrl);
+      if (!anchors) {
+        return 'not-found';
+      }
+      return anchors.has(anchor) ? null : 'missing-anchor';
+    }
 
     if (isInSitemap(fullUrl.href)) {
-      return false;
+      return null;
     }
     const resp = await fetchWithFollow(fullUrl);
-    return resp.status >= 400 && resp.status < 500;
+    return resp.status >= 400 && resp.status < 500 ? 'not-found' : null;
   }
 
   const pageLimit = pLimit(20);
@@ -196,12 +240,13 @@ async function main() {
         const now = performance.now();
         const pageResponse = await fetchWithFollow(pageUrl.href);
         if (!pageResponse.ok) {
-          all404s.push({
+          allBrokenLinks.push({
             slug,
-            page404s: [
+            brokenLinks: [
               {
                 href: pageUrl.href,
                 innerText: `Sitemap page returned ${pageResponse.status}`,
+                problem: 'not-found',
               },
             ],
           });
@@ -211,30 +256,34 @@ async function main() {
 
         const links: Link[] = [];
         const tree = unified().use(rehypeParse).parse(html);
+        if (!pageAnchors.has(slug)) {
+          pageAnchors.set(slug, Promise.resolve(collectAnchors(tree)));
+        }
         visit(tree, 'element', node => {
           const href = node.properties.href;
           if (node.tagName === 'a' && typeof href === 'string') {
             links.push({href, innerText: toString(node)});
           }
         });
-        const page404s = (
+        // API reference text comes from the API schema in getsentry/sentry, so
+        // anchors there can't be fixed in this repo.
+        const checkAnchors = !slug.startsWith('api/');
+        const brokenLinks = (
           await Promise.all(
             links.map(async link => {
-              const is404_ = await is404(link, pageUrl);
-              return [link, is404_] as [Link, boolean];
+              const problem = await checkLink(link, pageUrl, checkAnchors);
+              return problem ? {...link, problem} : null;
             })
           )
-        )
-          .filter(([_, is404_]) => is404_)
-          .map(([link]) => link);
+        ).filter((link): link is BrokenLink => link !== null);
 
-        if (page404s.length) {
-          all404s.push({slug, page404s});
+        if (brokenLinks.length) {
+          allBrokenLinks.push({slug, brokenLinks});
         }
 
         if (showProgress) {
           console.log(
-            page404s.length ? '❌' : '✅',
+            brokenLinks.length ? '❌' : '✅',
             `in ${(performance.now() - now).toFixed(1).padStart(4, '0')} ms | ${slug}`
           );
         }
@@ -242,22 +291,27 @@ async function main() {
     )
   );
 
-  if (all404s.length === 0) {
-    console.log('\n🎉 No 404s found');
+  if (allBrokenLinks.length === 0) {
+    console.log('\n🎉 No 404s or missing anchors found');
     return false;
   }
-  const numberOf404s = all404s.map(x => x.page404s.length).reduce((a, b) => a + b, 0);
+  const brokenLinks = allBrokenLinks.flatMap(x => x.brokenLinks);
+  const numberOf404s = brokenLinks.filter(x => x.problem === 'not-found').length;
+  const numberOfMissingAnchors = brokenLinks.length - numberOf404s;
   console.log(
-    '\n❌ Found %d %s across %d %s',
+    '\n❌ Found %d %s and %d %s across %d %s',
     numberOf404s,
     numberOf404s === 1 ? '404' : '404s',
-    all404s.length,
-    all404s.length === 1 ? 'page' : 'pages'
+    numberOfMissingAnchors,
+    numberOfMissingAnchors === 1 ? 'missing anchor' : 'missing anchors',
+    allBrokenLinks.length,
+    allBrokenLinks.length === 1 ? 'page' : 'pages'
   );
-  for (const {slug, page404s} of all404s) {
+  for (const {slug, brokenLinks: pageBrokenLinks} of allBrokenLinks) {
     console.log('\n🌐', new URL(`${slug}/`, baseURL).href);
-    for (const link of page404s) {
-      console.log(`    - [${link.innerText}](${link.href})`);
+    for (const link of pageBrokenLinks) {
+      const note = link.problem === 'missing-anchor' ? ' (missing anchor)' : '';
+      console.log(`    - [${link.innerText}](${link.href})${note}`);
     }
   }
 
