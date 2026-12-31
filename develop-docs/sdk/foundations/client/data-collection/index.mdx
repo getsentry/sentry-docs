@@ -2,12 +2,15 @@
 title: Data Collection
 description: Configuration for what data SDKs collect by default, including technical context, PII, and sensitive data.
 spec_id: sdk/foundations/client/data-collection
-spec_version: 0.21.1
+spec_version: 0.22.0
 spec_status: candidate
 spec_depends_on:
   - id: sdk/foundations/client
     version: ">=1.0.0"
 spec_changelog:
+  - version: 0.22.0
+    date: 2026-12-30
+    summary: Let users pass regexes as allow and deny terms, so they can match key names exactly. SDKs use a regex as written, except that header names match case-insensitively. String terms keep the partial, case-insensitive match.
   - version: 0.21.1
     date: 2026-12-28
     summary: Clarify that `httpHeaders.request` and `httpHeaders.response` apply to both incoming and outgoing traffic.
@@ -249,6 +252,34 @@ For key-value data (HTTP headers, cookies, URL query params), key names are **al
 
 SDKs **MUST** perform a **partial, case-insensitive match** when comparing key names against the denylist. A key is treated as sensitive if any denylist term appears as a substring in the key name (e.g., the term `auth` matches `Authorization` and `X-Auth-Token`).
 
+The same rule applies to string terms that users pass in `denyList` and `allowList` mode. SDKs **MUST NOT** treat a string term as a regex.
+
+#### Regex Terms
+
+A string term can match more keys than the user wants. For example, the allow term `id` also allows `userId` and `video_id`. To match exactly, users can pass a regex as a term.
+
+SDKs **SHOULD** accept regexes as allow and deny terms when the language has a regex type. SDKs for languages without one accept string terms only.
+
+- A regex term matches if it matches any part of the key name, like JavaScript `String.prototype.search()`, Java `Matcher.find()`, or Python `re.search()`. `/id/` matches `user_id`. Users add anchors to match the whole key.
+- SDKs **MUST** test regex terms against key names only, never against values or a whole cookie header, query string, or URL.
+- SDKs **MUST** use the regex as written and **MUST NOT** add anchors or flags. `/^id$/` doesn't match the key `ID`, `/^id$/i` does.
+- Exception: header names are case-insensitive in HTTP, so SDKs **MUST** match regex terms against them case-insensitively. `/^X-Request-Id$/` matches the header `x-request-id`.
+- SDKs **MUST** test query param keys after decoding them, and all other keys as received.
+- The result for a key **MUST NOT** depend on earlier tests, even when the user passes a flag that makes the regex stateful, like JavaScript `g`.
+- If a term is neither a string nor a regex, or testing it fails, SDKs **MUST** filter the value.
+- Users can mix strings and regexes in one `terms` list when the language allows it.
+- The sensitive denylist still applies. A key that matches it is filtered even when a regex term allows it.
+
+```pseudocode
+init({
+  dataCollection: {
+    urlQueryParams: { mode: "allowList", terms: [/^id$/i, "page"] },
+  },
+})
+```
+
+For `?id=5&userId=7&page=2&pageSize=10`, the SDK sends the values of `id`, `page`, and `pageSize`, and filters `userId`.
+
 #### Sensitive Denylist
 
 The following terms **MUST** be included in the sensitive denylist and applied to headers, cookie names, and query param keys. For cookies and URL query params that arrive as an unparsed string, see [Cookies and URL Query Params](#cookies-and-url-query-params).
@@ -474,7 +505,7 @@ For key-value data (cookies, headers, URL query params), key names are **always 
 |------|----------|
 | **Off** | Do not collect this category at all — no keys or values are attached. |
 | **DenyList** (default) | Collect all key names and values. Replace values for keys matching the built-in sensitive denylist with `"[Filtered]"`. When additional terms are provided, they extend the built-in denylist. |
-| **AllowList** | Collect all key names. **Only** keys in the provided terms list send their real value; all others are replaced with `"[Filtered]"`. Sensitive denylist scrubbing still applies — keys matching a sensitive pattern are always scrubbed even if they appear in the allow list. |
+| **AllowList** | Collect all key names. **Only** keys that match a provided term send their real value; all others are replaced with `"[Filtered]"`. Sensitive denylist scrubbing still applies — keys matching a sensitive pattern are always scrubbed even if they appear in the allow list. |
 
 DenyList and AllowList modes are mutually exclusive. The type **SHOULD** make it impossible to set both simultaneously.
 
@@ -483,8 +514,8 @@ DenyList and AllowList modes are mutually exclusive. The type **SHOULD** make it
 ```pseudocode
 struct KeyValueCollectionBehavior {
     mode: "off" | "denyList" | "allowList"  // default: "denyList"
-    terms?: string[]  // deny or allow terms depending on mode; omit when mode is "off" or when
-                      // using denyList mode with only the built-in denylist
+    terms?: (string | Regex)[]  // deny or allow terms depending on mode; omit when mode is "off" or
+                                // when using denyList mode with only the built-in denylist
 }
 ```
 
@@ -493,7 +524,8 @@ struct KeyValueCollectionBehavior {
 | `{ mode: "denyList" }` or omitted | Collect all. Built-in denylist scrubs sensitive values. |
 | `{ mode: "off" }` | Do not collect — no keys or values attached. |
 | `{ mode: "denyList", terms: ["x-custom"] }` | Collect all. Built-in denylist + `"x-custom"` scrub values. |
-| `{ mode: "allowList", terms: ["x-request-id"] }` | Only `x-request-id` sends its real value; all others filtered. |
+| `{ mode: "allowList", terms: ["x-request-id"] }` | Only keys containing `x-request-id` (any case) send their real value; all others filtered. |
+| `{ mode: "allowList", terms: [/^x-request-id$/i] }` | Only `x-request-id` (any case) sends its real value; all others filtered. See [Regex Terms](#regex-terms). |
 
 <Expandable title="Language-specific type examples for key-value collection">
 
@@ -501,7 +533,7 @@ struct KeyValueCollectionBehavior {
 
 ```typescript
 // TS SDKs MAY also accept this shorthand union type:
-type CollectBehavior = boolean | { allow: string[] } | { deny: string[] };
+type CollectBehavior = boolean | { allow: (string | RegExp)[] } | { deny: (string | RegExp)[] };
 // true         → { mode: "denyList" }
 // false        → { mode: "off" }
 // { deny: [] } → { mode: "denyList", terms: [] }
@@ -531,7 +563,7 @@ type KeyValueCollectionBehavior struct {
 @dataclass
 class KeyValueCollectionBehavior:
     mode: Literal["off", "denyList", "allowList"] = "denyList"
-    terms: list[str] = field(default_factory=list)
+    terms: list[str | re.Pattern[str]] = field(default_factory=list)
 ```
 
 **Java**
@@ -605,7 +637,7 @@ SDKs **MAY** additionally accept a single `KeyValueCollectionBehavior` for `http
 
   ```typescript
   // With type union shorthand (type `CollectBehavior` also used for key-value filtering):
-  type CollectBehavior = boolean | { allow: string[] } | { deny: string[] };
+  type CollectBehavior = boolean | { allow: (string | RegExp)[] } | { deny: (string | RegExp)[] };
 
   type HeaderConfig = {
     request?: CollectBehavior;
@@ -723,7 +755,7 @@ Pass the `dataCollection` option to the SDK's `init` function. All fields are op
 ```pseudocode
 struct KeyValueCollectionBehavior {
     mode: "off" | "denyList" | "allowList"  // default: "denyList"
-    terms?: string[]
+    terms?: (string | Regex)[]
 }
 
 init({
