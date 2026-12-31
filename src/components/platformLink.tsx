@@ -114,7 +114,7 @@ export function PlatformLink({
   let href: string;
   if (currentPlatformOrGuide) {
     if (fallbackPlatform) {
-      const pathParts = to.split('/').filter(Boolean);
+      const pathParts = to.split('#')[0].split('/').filter(Boolean);
       const platformsToCheck = getPlatformsWithFallback(rootNode, currentPlatformOrGuide);
       let contentExistsInChain = false;
 
