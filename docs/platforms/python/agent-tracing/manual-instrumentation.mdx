@@ -48,6 +48,25 @@ Complex values (messages, tool definitions, arrays) must be **JSON strings** —
 
 Prompt, response, and tool content can contain PII. The SDK doesn't filter attributes you set manually, so the `data_collection` option doesn't affect them. Decide what to record before you set these attributes. To learn how automatic integrations handle this data, see <PlatformLink to="/agent-tracing/#privacy-controls">Privacy Controls</PlatformLink>.
 
+### Trace Independent Conversations in a Worker
+
+A long-running worker can reuse the same trace across conversations, even when you set different conversation IDs. If the worker starts a conversation without an incoming trace or an active span, use `isolation_scope()` to keep its trace context separate from other conversations. Call `new_trace()` once inside that scope before the first turn.
+
+```python
+import sentry_sdk
+import sentry_sdk.ai
+
+
+async def handle_conversation(conversation_id, turns, run_agent):
+    with sentry_sdk.isolation_scope():
+        sentry_sdk.new_trace()
+        sentry_sdk.ai.set_conversation_id(conversation_id)
+        for turn in turns:
+            await run_agent(turn)  # Creates the invoke_agent span for this turn.
+```
+
+If each turn runs in a separate job, calling `new_trace()` in every job splits the conversation across traces. Reuse the conversation ID to group those traces in Sentry. To keep a single trace, <PlatformLink to="/tracing/distributed-tracing/">propagate the trace context</PlatformLink> between jobs.
+
 ## AI Request Span
 
 This span represents a request to an LLM model or service that generates a response based on the input prompt.
