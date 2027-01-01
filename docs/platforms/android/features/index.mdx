@@ -5,52 +5,63 @@ sidebar_hidden: true
 description: "Learn about the features of Sentry's Android SDK."
 ---
 
-Sentry's Android SDK enables automatic reporting of errors and exceptions, and identifies performance issues in your application. The below, is a list of features that are available as part of this SDK.
+Sentry's Android SDK reports Java, Kotlin, and native crashes in one place, traces your app's performance, records user sessions, and connects them to the rest of Sentry. It runs on Android 5.0 (API level 21) and later.
 
-<Expandable title="Already using Sentry for Android? Here are some recent highlights">
+## Errors and Crashes
 
-We released <PlatformLink to="/tracing/instrumentation/perf-v2/">Performance-V2</PlatformLink>,
-a set of experimental features to give you more details about app start performance and frame delay on a span level.
+- Error tracking for Java and Kotlin exceptions, and C and C++ crashes through the <PlatformLink to="/configuration/using-ndk/">Android NDK</PlatformLink>
+  - <PlatformLink to="/configuration/tombstones/">Tombstones</PlatformLink> for richer native crash details on Android 12 and later
+- <PlatformLink to="/responsiveness/">Responsiveness</PlatformLink> with <PlatformLink to="/responsiveness/fatal-anrs/">Application Not Responding (ANR)</PlatformLink> detection and ANR profiling
+  - <PlatformLink to="/responsiveness/anr-warnings/">ANR warnings</PlatformLink> from the system on Android 17 and later
+- <PlatformLink to="/integrations/okhttp/#http-client-errors">HTTP client errors</PlatformLink> captured as error events
+- Readable stack traces with <PlatformLink to="/enhance-errors/proguard/">ProGuard and R8 deobfuscation</PlatformLink>
 
-We released <PlatformLink to="/enhance-errors/source-context/">Source Context</PlatformLink>, which shows snippets of code around the location of stack frames.
+## Tracing and Performance
 
-Let us know if you have feedback by filing a <Link to="https://github.com/getsentry/sentry-java/issues/new?assignees=&labels=Platform%3A+Android%2CType%3A+Bug&template=bug_report_android.yml">GitHub issue</Link>.
+- <PlatformLink to="/tracing/">Tracing</PlatformLink> to see where work fails or slows down
+  - <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/">Automatic instrumentation</PlatformLink> for activities and user interactions
+  - Integrations for <PlatformLink to="/integrations/okhttp/">OkHttp</PlatformLink>, <PlatformLink to="/integrations/ktor-client/">Ktor Client</PlatformLink>, Apollo, <PlatformLink to="/integrations/room-and-sqlite/">Room and SQLite</PlatformLink>, <PlatformLink to="/integrations/file-io/">file I/O</PlatformLink>, <PlatformLink to="/integrations/fragment/">fragments</PlatformLink>, <PlatformLink to="/integrations/navigation/">navigation</PlatformLink>, and <PlatformLink to="/integrations/jetpack-compose/">Jetpack Compose</PlatformLink>
+- <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#app-start-instrumentation">App start</PlatformLink> for cold and warm starts
+- <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#slow-and-frozen-frames">Slow and frozen frames</PlatformLink>, and <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#time-to-initial-display">time to initial</PlatformLink> and <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#time-to-full-display">full display</PlatformLink>
+  - <Link to="/product/dashboards/sentry-dashboards/mobile/mobile-vitals/">Mobile Vitals</Link> dashboards
+- <PlatformLink to="/tracing/trace-propagation/">Distributed tracing</PlatformLink> from your app into your backend services
+- <PlatformLink to="/configuration/webview/">WebView tracing</PlatformLink> that connects web content to your app's traces
+- <PlatformLink to="/profiling/">Profiling</PlatformLink>, using Perfetto traces on Android 15 and later
 
-</Expandable>
+## Session Replay
 
-- Native Development Kit (NDK), the set of tools that allows you to use C and C++ with Android.
-- Events <PlatformLink to="/enriching-events/context/">enriched with device data</PlatformLink>.
-- Offline caching. (If a device is offline, we'll send a report once the application has been restarted.)
-- <PlatformLink to="/enriching-events/breadcrumbs/#automatic-breadcrumbs">Automatic breadcrumbs</PlatformLink> for:
-  - Android activity lifecycle events.
-  - Application lifecycle events.
-  - System events such as: low battery, low storage space, airplane mode started, shutdown, changes of the configuration, and so forth.
-  - Application component callbacks.
-  - User Interactions such as: view click, scroll, swipe, and so on.
-  - Android <PlatformLink to="/configuration/integrations/fragment/">fragment</PlatformLink> lifecycle events.
-  - <PlatformLink to="/configuration/integrations/okhttp/">OkHttp</PlatformLink> requests.
-  - <PlatformLink to="/configuration/integrations/apollo/">Apollo</PlatformLink> requests.
-  - <PlatformLink to="/configuration/integrations/timber/">Timber logs</PlatformLink>.
-  - <PlatformLink to="/configuration/integrations/navigation/">Navigation destination</PlatformLink> changes.
-- <Link to="/product/releases/health/">Release health</Link>, tracking crash-free users and sessions.
-- <PlatformLink to="/enriching-events/attachments/">Attachments</PlatformLink> that can enrich your event by storing additional files, such as config or log files.
-- <PlatformLink to="/user-feedback/">Feedback</PlatformLink>, providing the ability to collect user information when an event occurs.
-- <Link to="/product/dashboards/sentry-dashboards/">Tracing</Link> that can track:
-    - Android activity transactions.
-    - User interaction transactions such as: view click, scroll, swipe, and so on.
-    - <PlatformLink to="/configuration/integrations/navigation/">Navigation transactions</PlatformLink>.
-    - Android <PlatformLink to="/configuration/integrations/fragment/">fragment spans</PlatformLink>.
-    - <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#app-start-instrumentation">Cold and warm app starts</PlatformLink>.
-    - <PlatformLink to="/tracing/instrumentation/automatic-instrumentation/#slow-and-frozen-frames">Slow and frozen frames</PlatformLink>.
-    - <PlatformLink to="/configuration/integrations/okhttp/">OkHttp request spans</PlatformLink>.
-    - <PlatformLink to="/configuration/integrations/room-and-sqlite/">SQLite query spans</PlatformLink>.
-    - <PlatformLink to="/configuration/integrations/file-io/">File I/O spans</PlatformLink>.
-    - <PlatformLink to="/configuration/integrations/apollo/">Apollo request spans</PlatformLink>.
-    - Distributed tracing through <PlatformLink to="/configuration/integrations/okhttp/">OkHttp</PlatformLink> and <PlatformLink to="/configuration/integrations/apollo/">Apollo</PlatformLink> integrations.
-- <PlatformLink to="/responsiveness/fatal-anrs/">Application Not Responding (ANR)</PlatformLink>, reported if the application is blocked for more than five seconds.
-- <PlatformLink to="/configuration/memory-limiter/">Memory Limiter</PlatformLink>, which reports process kills caused by Android's per-app memory limits on supported devices.
-- <PlatformLink to="/configuration/integrations/okhttp/#http-client-errors">HTTP Client Errors</PlatformLink>.
-- <PlatformLink to="/enriching-events/screenshots/">Screenshot attachments for errors</PlatformLink>.
-- <PlatformLink to="/enriching-events/viewhierarchy/">View Hierarchy attachments for errors</PlatformLink>.
-- Code samples provided in both Kotlin and Java (since the Android SDK uses both languages).
-- A <Link to="https://github.com/getsentry/sentry-java/tree/main/sentry-samples/sentry-samples-android">sample application</Link> for our Android users.
+- <PlatformLink to="/session-replay/">Session Replay</PlatformLink> on Android 8.0 (API level 26) and later to see what users did before, during, and after an error
+
+## Logs and Metrics
+
+- <PlatformLink to="/logs/">Logs</PlatformLink> connected to your errors and traces
+  - Integrations for <PlatformLink to="/integrations/timber/">Timber</PlatformLink> and <PlatformLink to="/integrations/logcat/">Logcat</PlatformLink>
+- <PlatformLink to="/metrics/">Metrics</PlatformLink> for counters, gauges, and distributions
+
+## Feedback
+
+- <PlatformLink to="/user-feedback/">Feedback</PlatformLink> to collect feedback from your users, paired with the original event
+
+## Releases and Builds
+
+- <Link to="/product/releases/health/">Release health</Link> for crash-free users and sessions
+- <PlatformLink to="/size-analysis/">Size analysis</PlatformLink> to find what makes your app bigger
+- <PlatformLink to="/build-distribution/">Build distribution</PlatformLink> (beta) to internal teams and beta testers
+- <PlatformLink to="/snapshots/">Snapshots</PlatformLink> (beta) to catch visual changes in your UI
+- <PlatformLink to="/configuration/gradle/">Sentry Android Gradle Plugin</PlatformLink> for automatic instrumentation and mapping file and debug symbol upload
+
+## Context on Every Event
+
+- <PlatformLink to="/enriching-events/context/">Context</PlatformLink> with device data
+- <PlatformLink to="/enriching-events/breadcrumbs/#automatic-breadcrumbs">Automatic breadcrumbs</PlatformLink> for activity, fragment, and app lifecycle, system events, and user interactions
+- <PlatformLink to="/enriching-events/screenshots/">Screenshots</PlatformLink> and <PlatformLink to="/enriching-events/viewhierarchy/">view hierarchy</PlatformLink> for errors
+- <PlatformLink to="/enriching-events/attachments/">Attachments</PlatformLink> such as config or log files
+- <PlatformLink to="/enhance-errors/source-context/">Source context</PlatformLink> with snippets of code around each stack frame
+- <PlatformLink to="/feature-flags/">Feature flag</PlatformLink> evaluations on error events
+- <PlatformLink to="/integrations/">Integrations</PlatformLink> that add breadcrumbs for HTTP requests, navigation, and logs, such as OkHttp, Ktor Client, Apollo, Navigation, and Timber
+
+## Platform Support
+
+- Android 5.0 (API level 21) or later
+- Java and Kotlin, with code samples in both
+- Offline caching: events are stored while the device is offline and sent when the app restarts
