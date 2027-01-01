@@ -24,6 +24,7 @@ import rehypePrismPlus from 'rehype-prism-plus';
 import remarkGfm from 'remark-gfm';
 import remarkMdxImages from 'remark-mdx-images';
 
+import {apiCategoryMetaDescription, apiMetaDescription} from './build/apiMetaDescription';
 import getAppRegistry from './build/appRegistry';
 import getPackageRegistry from './build/packageRegistry';
 import {apiCategories} from './build/resolveOpenAPI';
@@ -255,12 +256,14 @@ async function getDocsFrontMatterUncached(): Promise<FrontMatter[]> {
   categories.forEach(category => {
     frontMatter.push({
       title: category.name,
+      description: apiCategoryMetaDescription(category),
       slug: `api/${category.slug}`,
     });
 
     category.apis.forEach(api => {
       frontMatter.push({
         title: api.name,
+        description: apiMetaDescription(api.descriptionMarkdown),
         slug: `api/${category.slug}/${api.slug}`,
       });
     });

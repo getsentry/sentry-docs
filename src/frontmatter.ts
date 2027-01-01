@@ -5,6 +5,7 @@ import matter from 'gray-matter';
 import yaml from 'js-yaml';
 import {limitFunction} from 'p-limit';
 
+import {apiCategoryMetaDescription, apiMetaDescription} from './build/apiMetaDescription';
 import {apiCategories} from './build/resolveOpenAPI';
 import getAllFilesRecursively from './files';
 import {readGuideConfig, shouldInheritCommonContent} from './guideConfig';
@@ -116,12 +117,14 @@ export async function getDocsFrontMatterFromDirectory(
     categories.forEach(category => {
       allFrontMatter.push({
         title: category.name,
+        description: apiCategoryMetaDescription(category),
         slug: `api/${category.slug}`,
       });
 
       category.apis.forEach(api => {
         allFrontMatter.push({
           title: api.name,
+          description: apiMetaDescription(api.descriptionMarkdown),
           slug: `api/${category.slug}/${api.slug}`,
         });
       });
