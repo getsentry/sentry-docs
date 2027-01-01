@@ -31,6 +31,7 @@ import {DOCS_ORIGIN, DOCTREE_FILENAME, isDeveloperDocs} from '../src/docsSite.mj
 import {frameworkNodes} from './platform-frameworks.mjs';
 import {rehypeExpandCodeTabs} from './rehype-expand-code-tabs.mjs';
 import {selectMarkdownContent} from './md-export-content.mjs';
+import {deleteStaleR2Objects} from './md-export-r2.mjs';
 import {replaceCurrentUrlTokens} from './markdown-keywords.mjs';
 
 // Default values for code keyword placeholders (e.g. ___PUBLIC_DSN___) that are
@@ -954,6 +955,33 @@ async function createWork() {
         toUpload.map(([key, data]) => limit(() => uploadToCFR2(s3Client, key, data)))
       );
       console.log(`📤 Uploaded ${toUpload.length} modified files to R2`);
+    }
+  }
+
+  // Delete R2 objects for pages that were moved or removed since the last build
+  if (hasR2) {
+    const generatedKeys = new Set(allPaths);
+    if (generatedKeys.size === 0) {
+      console.warn(
+        '⚠️ Skipping R2 stale-object cleanup because no markdown files were generated.'
+      );
+    } else {
+      const s3Client = getS3Client();
+      const {staleCount, deletedCount, errors} = await deleteStaleR2Objects({
+        s3Client,
+        bucket: R2_BUCKET,
+        existingKeys: existingFilesOnR2.keys(),
+        generatedKeys,
+      });
+      if (staleCount > 0) {
+        console.log(`🗑️ Deleted ${deletedCount}/${staleCount} stale files from R2`);
+      }
+      if (errors.length > 0) {
+        console.warn(
+          `⚠️ Failed to delete ${errors.length} stale files from R2:`,
+          errors.map(e => `${e.Key} (${e.Code})`).join(', ')
+        );
+      }
     }
   }
 
