@@ -19,6 +19,8 @@ The browser sends its events to a path on your own origin derived from the DSN, 
 
 If your server doesn't run a Sentry JavaScript SDK, or you want the tunnel as a route in your app, [set up the tunnel manually](#setting-up-the-tunnel-manually) instead.
 
+If a static host serves your site and you don't have a server, see [Static Sites](#static-sites).
+
 <Alert level="warning">
   The tunnel only works while the server SDK is enabled. Without a DSN, or with
   `enabled: false`, the browser's events are lost.
@@ -211,6 +213,52 @@ export default Sentry.withSentry(
 ```
 
 </PlatformSection>
+
+### Finding the Tunnel Path
+
+If something in front of your server routes requests by path, such as a CDN rule or a Cloudflare Worker route, it needs to know the tunnel path. All Sentry server SDKs for JavaScript export `getTunnelPath`, which returns the path for a DSN:
+
+```bash
+node -p "require('@sentry/cloudflare').getTunnelPath('___PUBLIC_DSN___')"
+```
+
+<Alert level="warning">
+  The path changes when the DSN changes. Update your route at the same time, or
+  the browser's events are lost. To keep the path the same, [use a fixed
+  path](#using-a-fixed-path).
+</Alert>
+
+### Static Sites
+
+A static site has no server to forward the events, but a small function on your site's domain can do it. If your domain is on Cloudflare, use a Worker that only runs on the tunnel path. Your site can stay on any host, for example GitHub Pages.
+
+Create a Worker that calls `handleTunnelRequest`. It works without `withSentry` or `serveTunnelIntegration`, which keeps the Worker small:
+
+```javascript {filename:worker.js}
+import { handleTunnelRequest } from "@sentry/cloudflare";
+
+export default {
+  fetch(request) {
+    return handleTunnelRequest(request, {
+      allowedDsns: ["___PUBLIC_DSN___"],
+    });
+  },
+};
+```
+
+Route the [tunnel path](#finding-the-tunnel-path) on your domain to the Worker. Without a wildcard, the route matches only that path, so the rest of your site doesn't go through the Worker:
+
+```jsonc {filename:wrangler.jsonc}
+{
+  "name": "sentry-tunnel",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [{ "pattern": "example.com/qpo967", "zone_name": "example.com" }],
+}
+```
+
+Deploy the Worker, then set `tunnel: true` in your browser `Sentry.init` and deploy your site.
 
 ### What the Tunnel Forwards
 
