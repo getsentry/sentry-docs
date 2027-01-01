@@ -82,6 +82,34 @@ const { injectedJavaScriptBeforeContentLoaded, onMessage } = sentryWebViewProps(
 
 </Alert>
 
+### Connect Web Views Automatically
+
+<Alert>
+
+The `webViewTracing` option is available from React Native SDK version `8.41.0`.
+
+</Alert>
+
+Instead of calling `sentryWebViewProps` for each web view, you can set the `webViewTracing` option. Every `react-native-webview` `<WebView>` in your app then injects the trace for pages on the allowed hosts, without changes to the code that renders it:
+
+```javascript
+import * as Sentry from "@sentry/react-native";
+
+Sentry.init({
+  dsn: "___PUBLIC_DSN___",
+  webViewTracing: {
+    allowedHosts: ["example.com"],
+  },
+});
+```
+
+This option requires [Sentry's Metro config](/platforms/react-native/manual-setup/metro/), which the [Sentry wizard](/platforms/react-native/#install) sets up: `withSentryConfig` in `metro.config.js`, or `getSentryExpoConfig` in Expo projects. It resolves `react-native-webview` to a version of its `WebView` that applies the option. No native setup is needed, and it works the same on Android and iOS. Restart Metro after upgrading the SDK.
+
+- Hosts are matched the same way as the ones passed to `sentryWebViewProps`. Every `<WebView>` is covered, including the ones in your dependencies, so only list hosts whose content you control.
+- Each web view gets the trace that's active when it mounts.
+- A web view that uses `sentryWebViewProps` keeps the hosts passed to it.
+- Only `react-native-webview` is supported, as with `sentryWebViewProps`. For web views created in native code, use the [Apple](/platforms/apple/configuration/webview/) or [Android](/platforms/android/configuration/webview/) SDK directly.
+
 The trace is connected on the web page's initial load. Client-side navigations within a single-page app in the web view start their own traces, as they do in a regular browser.
 
 The React Native app and the web project can report to different Sentry projects — as long as they're in the same organization, the trace view stitches the transactions together by trace ID.
