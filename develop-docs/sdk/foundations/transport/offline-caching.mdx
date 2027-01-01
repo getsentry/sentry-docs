@@ -12,7 +12,117 @@ sidebar_order: 5
 
 ## Overview
 
-Also known as "Buffer to Disk". SDKs write envelopes to disk before attempting to send, so that they can be retried in the event of a temporary network failure. SDKs **MUST** implement a cap on the number of stored envelopes. This feature is mostly useful on mobile and desktop apps, where stable connectivity is often not available.
+SDKs write envelopes to disk before sending them so they can retry after a temporary network failure. This is also known as "Buffer to Disk". SDKs **MUST** limit the cache by total size or, if they don't support a byte limit, by envelope count (see [Cache Limits](#cache-limits)).
+
+## Cache Limits
+
+Envelope sizes vary widely. Most are a few kilobytes, but envelopes with screenshots, view hierarchies, or other attachments can be several megabytes. A byte limit lets users control disk usage without estimating envelope sizes.
+
+### Options
+
+SDKs **SHOULD** expose `max_cache_size`. SDKs that don't support `max_cache_size` **MUST** expose `max_cache_items` instead. SDKs **MUST NOT** expose both options except as described in [Migrating Existing SDKs](#migrating-existing-sdks).
+
+| Option | Type | Default | Description |
+|---|---|---|---|
+| `max_cache_size` | `int` | `268435456` (256 MiB) | Maximum total size of cached envelopes, in bytes. |
+| `max_cache_items` | `int` | `100` | Maximum number of cached envelopes. Only for SDKs without `max_cache_size`. |
+| `max_cache_age` | duration | Not set: 90 or 30 days, depending on the envelope's items | Maximum age of a cached envelope. Can only shorten the default ages in [Maximum Age](#maximum-age). **MAY** be supported. |
+
+The 256 MiB default accommodates the [largest envelope Relay currently accepts](/sdk/foundations/envelopes/#size-limits) (200 MiB after decompression) and leaves room for additional envelopes. Users can set a smaller limit. See [Envelopes Larger Than the Limit](#envelopes-larger-than-the-limit) for how SDKs handle envelopes that don't fit.
+
+In one minute offline, the Android sample app cached 678 KiB with Session Replay, one log and one metric per second, and four handled errors with attachments. At that rate, 256 MiB would hold about 6.4 hours of telemetry.
+
+SDKs **SHOULD** use the platform's naming convention, for example `maxCacheSize` or `MaxCacheSize`, and a 64-bit integer type where available so users can set limits above 2 GiB.
+
+For either `max_cache_size` or `max_cache_items`:
+
+- `0` disables caching. The SDK **MUST NOT** write envelopes to the cache and **MUST** handle them as described in [Envelopes Larger Than the Limit](#envelopes-larger-than-the-limit).
+- Setting `max_cache_size` to the platform's maximum integer value effectively removes the byte limit. It doesn't change any internal envelope limit.
+- If the value is negative, the SDK **MUST** ignore it, use the default, and log a warning in debug mode.
+
+### Enforcing the Limits
+
+Before writing an envelope that can fit in the cache, SDKs **MUST** evict the oldest envelopes until the cache, including the new envelope, meets the applicable limits:
+
+- With `max_cache_size`: the total size stays within `max_cache_size` and the count stays within any internal envelope limit.
+- With `max_cache_items`: the count stays within `max_cache_items`.
+
+SDKs with `max_cache_size` **MAY** enforce a non-configurable envelope limit to bound the number of files on disk or the memory used by the cache index. If they do, SDKs **MUST** document the limit and explain that it can trigger eviction before the cache reaches `max_cache_size`.
+
+SDKs **MUST NOT** evict envelopes to meet a target delivery time. For example, 256 MiB can hold 131,072 envelopes of 2 KiB each. At the [recommended delay of 100 ms](#additional-capabilities) between sends, the delays alone add about 3 hours and 38 minutes. SDKs **SHOULD** send [crashes first](#sending-order) and continue sending the remaining envelopes in the background without blocking app startup.
+
+SDKs **SHOULD** also enforce the applicable limits at initialization. The cache can exceed them after an app update lowers a limit, after an SDK update introduces `max_cache_size`, or after envelopes were written without enforcement (see [Crash Handling](#crash-handling)).
+
+SDKs **SHOULD NOT** list the cache directory or read file metadata for every cached envelope on each write. Instead, SDKs **SHOULD** build an index of the cached envelopes (for example, file name, size, write time, maximum age, and the session ID of any session update the envelope contains) when the SDK initializes, and keep it up to date as they write and delete envelopes. The session ID lets the SDK find the envelope that receives a moved `init` flag without reading other envelopes (see [Eviction Order](#eviction-order)).
+
+### Maximum Age
+
+Sentry's retention period limits how long cached data is useful. Relay corrects error timestamps older than the project's retention period to the time it received them, and rejects logs, spans, and trace metrics older than their retention period. SDKs **SHOULD** delete cached envelopes that are older than a default maximum age:
+
+- **90 days** for envelopes that contain an event item, such as `event`, `transaction`, or `feedback`.
+- **30 days** for all other envelopes, for example those containing only logs, spans, trace metrics, sessions, replays, profiles, check-ins, or client reports.
+
+These ages work as follows:
+
+- The age of an envelope is the time since it was written to the cache, for example the file's modification time.
+- An envelope with items of different types gets the longest maximum age of its items, so an event isn't deleted because it shares an envelope with a log.
+- SDKs **SHOULD** determine the maximum age when they write the envelope and record it in the index or the file name, so they don't have to parse envelopes later. SDKs **MAY** read the envelope's item headers when they build the index at initialization.
+- SDKs **SHOULD** delete expired envelopes when the SDK initializes, and **MAY** also delete them at other times, such as before writing an envelope.
+- When an envelope is deleted because it's too old, the rules in [Eviction Order](#eviction-order) for client reports and session integrity apply.
+
+SDKs **MAY** expose a `max_cache_age` option to shorten these defaults, for example to delete cached data sooner for privacy reasons or on devices with little storage. When the user sets it:
+
+- The maximum age of each envelope is the shorter of `max_cache_age` and the envelope's default. For example, with `max_cache_age` set to 60 days, envelopes with an event item expire after 60 days and all others still after 30 days.
+- The SDK **MUST** apply it to envelopes already in the cache, including those written before the user set or changed it.
+- SDKs **SHOULD** use the platform's duration type, or seconds where the platform has none.
+- Values longer than the defaults don't extend them, because Sentry rejects or corrects older data once it's sent. If the value is longer than 90 days, SDKs **SHOULD** log a warning in debug mode.
+- If the value is `0` or negative, SDKs **MUST** ignore it, use the defaults, and log a warning in debug mode.
+
+### Measuring Size
+
+- The size of an envelope is the size of its file on disk, as reported by the file system. If the SDK compresses envelopes before writing them, the compressed size counts.
+- Only cached envelope files count toward either limit. Files the SDK keeps in the cache directory for other purposes, such as session files, crash markers, or another SDK's data (for example, a native SDK's database directory), **MUST NOT** count toward the limits and **MUST NOT** be deleted to satisfy them.
+- SDKs **SHOULD** read file sizes from file system metadata and **SHOULD NOT** read or parse envelopes only to measure them.
+
+### Eviction Order
+
+SDKs **MUST** delete envelopes from oldest to newest, ordered by the time they were written to the cache, and **MUST** delete only as many envelopes as needed to satisfy the applicable limits.
+
+When an envelope is deleted to satisfy either limit or the [Maximum Age](#maximum-age), SDKs:
+
+- **MUST** record a [client report](/sdk/telemetry/client-reports/) with the discard reason `cache_overflow` for the items in the deleted envelope.
+- **MUST** preserve session integrity: if the deleted envelope contains a session update with `init: true`, the SDK **MUST** move the `init` flag to the next remaining session update for the same session, so release health stays correct.
+- **SHOULD** read only the deleted envelope and, when it moves the `init` flag, the one envelope that receives it, found through the session ID in the index. SDKs **SHOULD NOT** read the other cached envelopes to find it, because the cost grows with the total size of the cache.
+
+### Sending Order
+
+When sending cached envelopes, for example after the SDK initializes or the device comes back online, SDKs **SHOULD** send envelopes that contain a crash first, then the rest from oldest to newest. With a large cache, a crash from the previous run otherwise waits behind every older envelope, and a crash during app start may not be sent before the app crashes again.
+
+Sending order **MUST NOT** change [Eviction Order](#eviction-order): SDKs still delete crash envelopes by the time they were written, like every other envelope.
+
+### Envelopes Larger Than the Limit
+
+If a single envelope is larger than `max_cache_size`, it can never fit in the cache. The same applies to every envelope when `max_cache_items` or `max_cache_size` is `0`. In that case, SDKs:
+
+- **MUST NOT** delete other cached envelopes to make room for it.
+- **MUST NOT** write it to the cache.
+- **SHOULD** still try to send it directly without persisting it, if the transport supports that. If the SDK can't send it, it **MUST** discard it and record a client report with the discard reason `cache_overflow`.
+- **SHOULD** log a warning in debug mode that the envelope exceeded `max_cache_size`, unless caching is disabled because an option is `0`.
+
+### Migrating Existing SDKs
+
+SDKs moving to a byte limit **MUST** deprecate `max_cache_items` before removing it. Until removal, SDKs **MUST** honor the configured `max_cache_items` instead of applying an internal envelope limit.
+
+- SDKs that expose only `max_cache_items` **MUST** remove it in the same major release that introduces `max_cache_size`.
+- SDKs that already expose both options **MUST** remove `max_cache_items` in the next major release.
+
+Users migrating from `max_cache_items` should choose a disk budget in bytes. There's no direct conversion from an envelope count because envelope sizes vary.
+
+SDKs **SHOULD** also ship changes to default limits, [Maximum Age](#maximum-age), and the meaning of `0` in a major release. For example, sentry-native currently treats `0` as "no limit" rather than "cache nothing".
+
+### Crash Handling
+
+Writing to the cache while the app crashes is time-sensitive, and some crash handlers are restricted to async-signal-safe operations. When writing an envelope from a crash handler, SDKs **MAY** skip enforcing the limits and enforce them the next time the SDK initializes. Because eviction is oldest-first, the crash envelope is the newest and is deleted last.
 
 ## Dealing With Network Failures
 
