@@ -92,6 +92,8 @@ export type APICategory = {
 
   /** description is a string of markdown with possible links */
   description?: string;
+  /** The tag's own description, for page metadata only. Set even when `description` isn't. */
+  tagDescription?: string;
 };
 
 // Slashes become separators: an endpoint slug must be one URL segment, because the
@@ -156,6 +158,7 @@ async function apiCategoriesUncached(): Promise<APICategory[]> {
       name: tag.sidebarName || tag.name,
       slug: slugify(tag.name),
       description: tag.displayDescription ? tag.description : undefined,
+      tagDescription: tag.description,
       apis: [],
     };
   });
